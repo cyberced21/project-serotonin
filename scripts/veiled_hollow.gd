@@ -408,9 +408,8 @@ func _place_rocks() -> void:
 			node.name = String(node.save_id)
 			var a := TAU * (k + 0.5) / kinds.size() + 0.4
 			var w: Vector2 = c + Vector2.from_angle(a) * rr * 0.55
-			var pool: Vector3 = r["pool"]
-			for step in 8:  # (round the pool, not in it)
-				if pool.z <= 0.0 or w.distance_to(Vector2(pool.x, pool.y)) > pool.z + 0.9:
+			for step in 12:  # (round the pool and out of the way in, not in them)
+				if not _in_the_way(r, w):
 					break
 				a += 0.3
 				w = c + Vector2.from_angle(a) * rr * 0.55
@@ -423,6 +422,18 @@ func _place_rocks() -> void:
 			node.position = Vector3(w.x, room_floor(r, w) - 0.05, w.y)
 			node.rotation.y = a * 3.1
 			add_child(node)
+
+
+## A rock at `w` would sit in the room's pool or in front of a way in or out.
+func _in_the_way(r: Dictionary, w: Vector2) -> bool:
+	var pool: Vector3 = r["pool"]
+	if pool.z > 0.0 and w.distance_to(Vector2(pool.x, pool.y)) < pool.z + 0.9:
+		return true
+	for t in _tunnels:
+		for end: Vector2 in [t["a"], t["b"]]:
+			if w.distance_to(end) < t["half"] + 2.6:
+				return true
+	return false
 
 
 func _place_seams() -> void:

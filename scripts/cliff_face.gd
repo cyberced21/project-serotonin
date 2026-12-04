@@ -7,7 +7,8 @@ extends Node3D
 ## taller than MIN_WALL it stands pieces along it, side by side and overlapping, in rows stacked up
 ## to the top, each pushed back so its face sits at the wall's foot; boulders lie at the foot.
 ## `gaps` (x, z, radius) are left open: a cave's mouth. The same `seed`, the same face every time.
-## The pieces have no collision of their own: the cut land is the wall.
+## The cut land is the wall; the pieces and boulders, standing proud of it, are solid too (a
+## convex hull each, so you don't walk into the rock).
 
 ## [scene, size (m: along the wall, up, deep)] as tools/blender/frostveil_rocks.py printed them.
 const PIECES := [
@@ -41,6 +42,7 @@ const GUARD_OUT := 1.9
 @export var jumps := PackedVector3Array()
 
 static var _meshes := {}
+static var _hulls := {}  # mesh path -> its convex hull's points
 
 
 func _ready() -> void:
@@ -104,7 +106,9 @@ func _stand(at: Vector2, along: Vector2, out: Vector2, wall: float, width: float
 		var back := size.z * scale.z * 0.5 - 0.3 + r * 0.6
 		var p := at + out * (back + rng.randf_range(-0.3, 0.3)) + along * rng.randf_range(-0.8, 0.8)
 		var y := floor_height - 0.4 + r * row_h
-		_add(piece[0], Transform3D(basis, Vector3(p.x, y, p.y)))
+		var xform := Transform3D(basis, Vector3(p.x, y, p.y))
+		if _add(piece[0], xform):
+			_solid(piece[0], xform)
 		pieces += 1
 
 
@@ -113,7 +117,10 @@ func _boulder(terrain: Terrain3D, at: Vector2, rng: RandomNumberGenerator) -> vo
 		return
 	var s := rng.randf_range(0.6, 1.4)
 	var basis := Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3.ONE * s)
-	_add(BOULDERS[rng.randi() % BOULDERS.size()], Transform3D(basis, Vector3(at.x, _height(terrain, at) - 0.25 * s, at.y)))
+	var path: String = BOULDERS[rng.randi() % BOULDERS.size()]
+	var xform := Transform3D(basis, Vector3(at.x, _height(terrain, at) - 0.25 * s, at.y))
+	if _add(path, xform):
+		_solid(path, xform)
 
 
 ## A low boulder on top of the wall, solid: the guard.
@@ -152,6 +159,29 @@ func _add(path: String, xform: Transform3D) -> MeshInstance3D:
 	m.transform = xform
 	add_child(m)
 	return m
+
+
+## A body round a piece: its mesh's convex hull, put where the piece stands (scale and all: a
+## physics body mustn't be scaled, so the points are).
+func _solid(path: String, xform: Transform3D) -> void:
+	if not _hulls.has(path):
+		var hull := _mesh(path).create_convex_shape(true, true) as ConvexPolygonShape3D
+		_hulls[path] = hull.points if hull else PackedVector3Array()
+	var pts: PackedVector3Array = _hulls[path]
+	if pts.is_empty():
+		return
+	var placed := PackedVector3Array()
+	placed.resize(pts.size())
+	for i in pts.size():
+		placed[i] = xform * pts[i]
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = placed
+	var body := StaticBody3D.new()
+	body.name = "Rock"
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
 
 
 func _in_gap(at: Vector2, reach: float) -> bool:

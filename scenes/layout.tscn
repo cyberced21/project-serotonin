@@ -405,7 +405,7 @@ transform = Transform3D(-0.9711343, 0, 0.23853339, 0, 1, 0, -0.23853339, 0, -0.9
 save_id = &"pine_3"
 
 [node name="Pine4" type="StaticBody3D" parent="Points" instance=ExtResource("13_n067m")]
-transform = Transform3D(-0.4909038, 0, -0.8712138, 0, 1, 0, 0.8712138, 0, -0.4909038, 24, 3.5137608, 12)
+transform = Transform3D(-0.4909038, 0, -0.8712138, 0, 1, 0, 0.8712138, 0, -0.4909038, 24, 3.9635167, 12)
 save_id = &"pine_4"
 
 [node name="Pine5" type="StaticBody3D" parent="Points" instance=ExtResource("13_n067m")]
@@ -2229,31 +2229,31 @@ save_id = &"grove_1_006"
 [node name="Grove2" type="Node3D" parent="Patches"]
 
 [node name="grove_2_000" type="StaticBody3D" parent="Patches/Grove2" instance=ExtResource("10_k7dwp")]
-transform = Transform3D(0.19482243, 0, -0.98083854, 0, 1, 0, 0.98083854, 0, 0.19482243, -27.352192, 11.35, 23.435686)
+transform = Transform3D(-0.89055264, 0, 0.45488024, 0, 1, 0, -0.45488024, 0, -0.89055264, -22.918816, 11.35, 24.860466)
 save_id = &"grove_2_000"
 
-[node name="grove_2_001" type="StaticBody3D" parent="Patches/Grove2" instance=ExtResource("12_a6dxe")]
-transform = Transform3D(-0.29311055, 0, -0.9560785, 0, 1, 0, 0.9560785, 0, -0.29311055, -42.952305, 24.311966, 18.516405)
+[node name="grove_2_001" type="StaticBody3D" parent="Patches/Grove2" instance=ExtResource("10_k7dwp")]
+transform = Transform3D(0.19482243, 0, -0.98083854, 0, 1, 0, 0.98083854, 0, 0.19482243, -27.352192, 11.35, 23.435686)
 save_id = &"grove_2_001"
 
 [node name="grove_2_002" type="StaticBody3D" parent="Patches/Grove2" instance=ExtResource("10_k7dwp")]
-transform = Transform3D(-0.9975702, 0, -0.06966817, 0, 1, 0, 0.06966817, 0, -0.9975702, -34.401592, 22.390675, 14.122979)
+transform = Transform3D(-0.51820153, 0, 0.8552585, 0, 1, 0, -0.8552585, 0, -0.51820153, -26.760784, 22.201187, 14.489523)
 save_id = &"grove_2_002"
 
-[node name="grove_2_003" type="StaticBody3D" parent="Patches/Grove2" instance=ExtResource("10_k7dwp")]
-transform = Transform3D(-0.2189436, 0, 0.9757375, 0, 1, 0, -0.9757375, 0, -0.2189436, -24.59584, 21.460058, 15.064932)
+[node name="grove_2_003" type="StaticBody3D" parent="Patches/Grove2" instance=ExtResource("1_1n5bp")]
+transform = Transform3D(0.9917769, 0, 0.12797904, 0, 1, 0, -0.12797904, 0, 0.9917769, -30.725859, 22.631617, 11.908843)
 save_id = &"grove_2_003"
 
 [node name="grove_2_004" type="StaticBody3D" parent="Patches/Grove2" instance=ExtResource("12_a6dxe")]
-transform = Transform3D(-0.7080063, 0, -0.7062061, 0, 1, 0, 0.7062061, 0, -0.7080063, -42.92507, 24.985537, 12.158068)
+transform = Transform3D(-0.29311055, 0, -0.9560785, 0, 1, 0, 0.9560785, 0, -0.29311055, -42.952305, 24.311966, 18.516405)
 save_id = &"grove_2_004"
 
 [node name="grove_2_005" type="StaticBody3D" parent="Patches/Grove2" instance=ExtResource("10_k7dwp")]
-transform = Transform3D(0.8789773, 0, -0.4768636, 0, 1, 0, 0.4768636, 0, 0.8789773, -32.21903, 22.407587, 10.246043)
+transform = Transform3D(-0.9975702, 0, -0.06966817, 0, 1, 0, 0.06966817, 0, -0.9975702, -34.401592, 23.094688, 14.122979)
 save_id = &"grove_2_005"
 
-[node name="grove_2_006" type="StaticBody3D" parent="Patches/Grove2" instance=ExtResource("10_k7dwp")]
-transform = Transform3D(0.8135721, 0, -0.58146405, 0, 1, 0, 0.58146405, 0, 0.8135721, -35.148045, 22.889439, 22.712763)
+[node name="grove_2_006" type="StaticBody3D" parent="Patches/Grove2" instance=ExtResource("12_a6dxe")]
+transform = Transform3D(-0.7080063, 0, -0.7062061, 0, 1, 0, 0.7062061, 0, -0.7080063, -42.92507, 24.854284, 12.158068)
 save_id = &"grove_2_006"
 
 [node name="Grove3" type="Node3D" parent="Patches"]
@@ -2721,15 +2721,15 @@ transform = Transform3D(0.38038427, 0, 0.9248285, 0, 1, 0, -0.9248285, 0, 0.3803
 save_id = &"outcrop_2_000"
 
 [node name="outcrop_2_001" type="StaticBody3D" parent="Patches/Outcrop2" instance=ExtResource("11_8uhmp")]
-transform = Transform3D(-0.89055264, 0, 0.45488024, 0, 1, 0, -0.45488024, 0, -0.89055264, 16.145384, 17.270466, -12.024323)
+transform = Transform3D(-0.89055264, 0, 0.45488024, 0, 1, 0, -0.45488024, 0, -0.89055264, 16.145384, 17.273996, -12.024323)
 save_id = &"outcrop_2_001"
 
 [node name="outcrop_2_002" type="StaticBody3D" parent="Patches/Outcrop2" instance=ExtResource("11_8uhmp")]
-transform = Transform3D(0.19482243, 0, -0.98083854, 0, 1, 0, 0.98083854, 0, 0.19482243, 13.632198, 18.586641, -12.832001)
+transform = Transform3D(0.19482243, 0, -0.98083854, 0, 1, 0, 0.98083854, 0, 0.19482243, 13.632198, 18.590496, -12.832001)
 save_id = &"outcrop_2_002"
 
 [node name="outcrop_2_003" type="StaticBody3D" parent="Patches/Outcrop2" instance=ExtResource("11_8uhmp")]
-transform = Transform3D(-0.51820153, 0, 0.8552585, 0, 1, 0, -0.8552585, 0, -0.51820153, 13.967451, 20.771952, -17.903397)
+transform = Transform3D(-0.51820153, 0, 0.8552585, 0, 1, 0, -0.8552585, 0, -0.51820153, 13.967451, 20.773184, -17.903397)
 save_id = &"outcrop_2_003"
 
 [node name="outcrop_2_004" type="StaticBody3D" parent="Patches/Outcrop2" instance=ExtResource("11_8uhmp")]

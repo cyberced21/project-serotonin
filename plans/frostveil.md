@@ -136,6 +136,45 @@ relax pass smooths anything steep). No map editor UI in this pass.
   boxes overlap (either side of a cascade). Test: `test_terrain_shapes` (a raised tarn and stream:
   dug as deep as asked, nothing spills). `test_creek` fails before and after this work (the
   user's lake edits, known).
+- **Phase 3 (cliff):** `cliff` shape in the layout (a polygon, its floor `height`, `fill` to raise
+  the floor where the land dips under it, `gaps` left open in the rock, `jumps` left open in the
+  guard). The generator cuts the land to the floor; a mask keeps the wall, the floor and a 3 m lip
+  band out of the relax pass, the vale, channel banks and road grading. CliffFace stands the
+  picked granite pieces along every wall taller than 1.6 m and guards walls over 4 m with
+  boulders. As of phase 8 the pieces and the foot boulders are solid (a convex hull each), and the
+  road router won't run a path over a cliff wall.
+- **Phase 4 (falls, Veilwater):** Snowcup Tarn (23.4 m), the 12 m falls into the Frostveil pool
+  (3.2 m deep), and Veilwater stepping down in six stretches (`levels` + `steps`) to the clearing
+  pond, a cascade at each step. Falls: curved painterly sheet, spray, foam ring, mist for the tall
+  one. The switchback trail goes from the peak path round the gorge's east side down to its floor.
+- **Phase 5 (the Veiled Hollow):** a `caves` list in the layout (by hand; the map editor keeps
+  it). Deviation: the shell is **built in Godot, not Blender**: HollowShell, surface nets over a
+  signed-distance field of rooms and tunnels, baked once by `tools/bake_layout.gd` into
+  `models/frostveil/veiled_hollow_shell*.res` (16k triangles, about 3 s). The mouth is a terrain
+  hole behind the falls with a rock frame and a wet ledge. Three chambers (the Curtain, the Melt
+  Hall, the Frost Vault): ore rocks (every other one Frost-touched), regrowing seams (OreWall,
+  4 layers, back in 15 min), two frozen plugs (OreWall faces gated copper then iron, giving way
+  after two layers), three side pockets with a geode or a fossil. Its own BiomeMood (`hollow`),
+  found on entering, then labelled on the map. The Melt Hall stream was left out, and the cave
+  pools are decoration (WaterBody depth reads the terrain, not the shell).
+- **Phase 6 (sound):** each Falls carries its own bed where its water lands: the roar for the tall
+  one (to 75 m), a close babble at each cascade; in the Hollow the roar drops to under half and
+  loses its top (LoopBed.cutoff_hz 700 Hz); the Hollow's own bed is the sea-cave hum.
+- **Phase 7 (small moments):** a `spots` list in the layout, built by ValleySpots in code: the ford's
+  stepping stones and a log seat, the fishing bend (reeds, birds, a log seat), the cold camp under a
+  lone pine (stone ring, charred sticks, bedroll, a note pointing at the cave), berries on the
+  switchbacks, the lookout log by the tarn. **The goat is left out** (it'd be the only new model:
+  a picks page first).
+- **Phase 8 (checks):** `test_frostveil` walks the trail up (real physics), jumps into the pool,
+  checks Veilwater's wading depth (never over the swim depth, cascade plunge pools aside), walks in
+  off the ledge, finds the Hollow on the map, bounces a stone pick off the first plug, breaks it
+  with copper (open over a save), and sits on a log. Found and fixed: the trail ran over two cliff
+  walls; a rock in the walk-in; water and grass over the terrain hole; cliff rock you walked
+  through. `audit_world` leftovers here: log seats read "nothing to sit on" (as the Haven's log),
+  icicles "float" (they hang from the shell), plug and seam colliders reach into the rock behind
+  them, path lamps on the new trails float like the shepherd's path's (not Frostveil's).
+  Six cliff pieces still read SOLID?: they sit wholly in the land behind the wall (BURIED too),
+  so there is nothing to see or bump. Screenshots and the perf check need a game window: not done.
 
 ## Later (not this pass)
 

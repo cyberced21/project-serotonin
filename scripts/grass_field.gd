@@ -128,7 +128,7 @@ func _build(key: Vector2i) -> MultiMeshInstance3D:
 			continue
 		p.y = h
 		var n: Vector3 = _terrain.data.get_normal(p)
-		if n.y < min_normal_y:
+		if not n.is_finite() or n.y < min_normal_y:  # (beside a hole in the land, a cave's mouth: no normal)
 			continue
 		var id: int = _terrain.data.get_control_base_id(p)
 		if id in SceneryScatter.BARE_TEXTURES:

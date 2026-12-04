@@ -1243,6 +1243,8 @@ func _road_grid(h: PackedFloat32Array, baked: Array[Vector2]) -> AStarGrid2D:
 			if w.distance_to(_quarry_c) < WorldMap.QUARRY_WALLS[0] + 1.0:
 				cost += ROUTE_WATER_COST
 			cost += _rim(w) * 4.0
+			if _on_cliff_wall(w, r):  # (a cliff's wall is no way up or down: plans/frostveil.md)
+				cost += ROUTE_WATER_COST
 			grid.set_point_weight_scale(Vector2i(cx, cy), cost)
 	for p in baked:
 		var c := _world_cell(p)
@@ -1794,3 +1796,15 @@ func _check_mill() -> void:
 		var msg := "the mill's wheel is %.0f m from the creek: it won't turn in water there" % (d - WorldMap.CREEK_HALF_WIDTH)
 		_report["warnings"].append({"msg": msg, "at": [at.x, at.y], "ref": "watermill"})
 		print("WARNING: " + msg)
+
+
+## True if any of a route cell (`w` its middle, `r` half its side) is a cliff's wall.
+func _on_cliff_wall(w: Vector2, r: float) -> bool:
+	if _cliff_mask.is_empty():
+		return false
+	for dz in [-r, 0.0, r]:
+		for dx in [-r, 0.0, r]:
+			var p := _pixel(w + Vector2(dx, dz))
+			if p >= 0 and p < _cliff_mask.size() and _cliff_mask[p] == 1:
+				return true
+	return false

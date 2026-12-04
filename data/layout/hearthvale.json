@@ -33,7 +33,7 @@
 		{"center":[-51,34],"depth":2.2,"fish":["trout","char"],"id":"snowcup_tarn","level":23.4,"lilies":0,"name":"Snowcup Tarn","radius":7,"reeds":6,"seed":71,"shape":"circle","stones":10,"type":"pond"},
 		{"depth":3.2,"fish":["trout","trout","grayling"],"id":"frostveil_pool","level":11.35,"lilies":0,"name":"Frostveil pool","points":[[-35.3,29.5],[-30,27.5],[-23,28],[-19,32],[-18,38],[-21,44],[-28,46],[-35.3,44]],"reeds":3,"seed":72,"shape":"polygon","shelf":1.6,"stones":12,"type":"pond"},
 		{"depth":0.7,"fish":true,"id":"veilwater","levels":[23.4,11.35,9.0,6.6,4.2,1.9,-0.15],"name":"Veilwater","points":[[-45,35],[-40.5,36],[-38.3,36],[-27,36],[-18,41],[-13,44],[-8,48],[-3,52],[3,56],[10,60],[24,74],[42,88],[58,88]],"steps":[2,5,6,7,8,9],"type":"river","vale":6,"width":3.5},
-		{"id":"frostveil_trail","join":"peak_path","name":"The trail down to Frostveil Falls","points":[[-66,16],[-40,6],[-18,4],[2,12],[-6,24]],"route":true,"type":"path"},
+		{"id":"frostveil_trail","join":"peak_path","name":"The trail down to Frostveil Falls","points":[[-66,16],[-40,6],[-18,4],[2,12],[1.5,21],[-6,24.5]],"route":true,"type":"path"},
 		{"id":"falls_walk","name":"The walk up to the falls","points":[[46,62],[18,70],[-4,64],[-16,55],[-25,50]],"route":true,"type":"path"}
 	],
 	"caves": [
