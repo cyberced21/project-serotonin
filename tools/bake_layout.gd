@@ -619,7 +619,9 @@ func _pond(s: Dictionary) -> Node3D:
 	var body := Area3D.new()
 	body.name = String(s.get("id", "pond")).to_pascal_case()
 	body.set_script(load("res://scripts/water_body.gd"))
-	body.position = Vector3(c.x, 0, c.y)
+	var level := float(s.get("level", -0.15))  # (LayoutWater.level_of: the water line, or its own)
+	body.position = Vector3(c.x, level + 0.15, c.y)
+	body.set("surface_height", level)
 	body.collision_layer = 0
 	body.collision_mask = 0
 	var vol := CollisionShape3D.new()
@@ -677,6 +679,7 @@ func _river(s: Dictionary) -> Node3D:
 	river.set("points", _pts(s["points"]))
 	river.set("width", float(s.get("width", 4.0)))
 	river.set("has_fish", bool(s.get("fish", true)))
+	river.set("water_level", float(s.get("level", -0.15)))
 	return river
 
 

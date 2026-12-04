@@ -3,9 +3,11 @@ extends RefCounted
 ## The map editor's water (plans/terrain-editing.md): the map's layout's "terrain" ponds
 ## and rivers, read once for everything that needs them: the terrain generator digs them, the
 ## layout bake gives them their water, the creek leaves its surface out where it runs into one.
-## Every water sits at LEVEL, like the creek's.
-##   pond   {id, shape: "circle", center, radius | shape: "polygon", points; depth, shelf?, fish?}
-##   river  {id, points (a line, smoothed: WorldMap.spline), width, depth, vale?, fish?}
+## Water sits at LEVEL, like the creek's, unless it says `level` (plans/frostveil.md: a tarn up a
+## mountain, a pool under a waterfall, each stretch of a stream that steps down): then the land
+## round it is eased to that height both ways (raised into banks where it's lower), not only down.
+##   pond   {id, shape: "circle", center, radius | shape: "polygon", points; depth, shelf?, fish?, level?}
+##   river  {id, points (a line, smoothed: WorldMap.spline), width, depth, vale?, fish?, level?}
 
 ## Keep in sync with tools/generate_test_terrain.gd's WATER_LEVEL and Creek.WATER_LEVEL.
 const LEVEL := -0.15
@@ -39,6 +41,16 @@ static func ponds() -> Array[Dictionary]:
 static func rivers() -> Array[Dictionary]:
 	_load()
 	return _rivers
+
+
+## The height of a pond's or river's surface: its `level`, or LEVEL.
+static func level_of(s: Dictionary) -> float:
+	return float(s.get("level", LEVEL))
+
+
+## Whether a pond or river sits at its own height (its land is eased to it both ways).
+static func raised(s: Dictionary) -> bool:
+	return s.has("level")
 
 
 ## How far `w` is from pond `p`'s shore: negative inside, positive outside (m).

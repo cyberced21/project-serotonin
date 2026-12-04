@@ -27,6 +27,8 @@ const WAVES := 0.06
 ## Half the channel's width (m) and whether its stretches hold fish.
 var half_width := WorldMap.CREEK_HALF_WIDTH
 var fish := true
+## The height of its water (a river may sit at its own: LayoutWater `level`, plans/frostveil.md).
+var level := WATER_LEVEL
 
 
 func _ready() -> void:
@@ -104,10 +106,10 @@ func _build_surface(pts: PackedVector2Array) -> void:
 			continue
 		var na := across(pts, k) * (half_width + SURFACE_MARGIN)
 		var nb := across(pts, k + 1) * (half_width + SURFACE_MARGIN)
-		var al := Vector3(a.x - na.x, WATER_LEVEL, a.y - na.y)
-		var ar := Vector3(a.x + na.x, WATER_LEVEL, a.y + na.y)
-		var bl := Vector3(b.x - nb.x, WATER_LEVEL, b.y - nb.y)
-		var br := Vector3(b.x + nb.x, WATER_LEVEL, b.y + nb.y)
+		var al := Vector3(a.x - na.x, level, a.y - na.y)
+		var ar := Vector3(a.x + na.x, level, a.y + na.y)
+		var bl := Vector3(b.x - nb.x, level, b.y - nb.y)
+		var br := Vector3(b.x + nb.x, level, b.y + nb.y)
 		# the way downstream at each end, in the vertex colour (the shader runs its ripples and
 		# streaks along it)
 		var down_a := _flow_color(across(pts, k))
@@ -142,11 +144,11 @@ func _build_stretches(pts: PackedVector2Array) -> void:
 		n += 1
 		var body := WaterBody.new()
 		body.name = "Stretch%d" % n
-		body.position = Vector3((a.x + b.x) * 0.5, 0.0, (a.y + b.y) * 0.5)
+		body.position = Vector3((a.x + b.x) * 0.5, level - WATER_LEVEL, (a.y + b.y) * 0.5)
 		body.rotation.y = atan2(b.x - a.x, b.y - a.y)  # its box's length (Z) along the creek
 		body.collision_layer = 0
 		body.collision_mask = 0
-		body.surface_height = WATER_LEVEL
+		body.surface_height = level
 		var down := (b - a).normalized()
 		body.flow = Vector3(down.x, 0.0, down.y) * FLOW
 		body.wave_scale = WAVES

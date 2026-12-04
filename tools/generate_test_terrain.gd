@@ -570,7 +570,8 @@ func _pond(w: Vector2, h: float, pond: Dictionary, shore: FastNoiseLite) -> floa
 	if w.distance_to(_pond_centre(pond)) > float(pond.get("reach", pond.get("radius"))) + 12.0:
 		return h  # (well clear of it: the shore's noise is 2 m at most, the land eases over 8)
 	var e := _shore_edge(pond, w, shore)
-	h *= smoothstep(2.0, 8.0, e.x)
+	var rim := _rim_height(pond)  # (0 at the water line; a raised pond's land eases to its own)
+	h = rim + (h - rim) * smoothstep(2.0, 8.0, e.x)
 	var bed := _bed(pond, e)
 	return minf(h, bed) if not is_nan(bed) else h
 
@@ -582,13 +583,20 @@ static func _bed(pond: Dictionary, e: Vector2) -> float:
 	var bowl := 1.0 - smoothstep(-e.y, 1.5, e.x)  # 1 mid-pond, 0 past the shore
 	if bowl <= 0.0:
 		return NAN
+	var rim := _rim_height(pond)
 	var depth := float(pond["depth"])
 	if depth <= SHELF_DEPTH:
-		return (WATER_LEVEL - depth) * bowl
+		return rim + (WATER_LEVEL - depth) * bowl
 	var shelf := minf(SHORE_SHELF, e.y * 0.5)  # (a small pond's shelf is narrower)
 	var wade := 1.0 - smoothstep(-shelf, 1.5, e.x)
 	var drop := 1.0 - smoothstep(-e.y, -shelf, e.x)
-	return (WATER_LEVEL - SHELF_DEPTH) * wade - (depth - SHELF_DEPTH) * drop
+	return rim + (WATER_LEVEL - SHELF_DEPTH) * wade - (depth - SHELF_DEPTH) * drop
+
+
+## The height of the land at a pond's shore: 0 for water at WATER_LEVEL, a raised pond's own
+## (LayoutWater `level`) a little above its water.
+static func _rim_height(pond: Dictionary) -> float:
+	return float(pond.get("level", WATER_LEVEL)) - WATER_LEVEL
 
 
 ## How far `w` is out from the pond's (wandering) shore, m (negative inside), and how far in from
@@ -612,10 +620,15 @@ static func _pond_centre(pond: Dictionary) -> Vector2:
 func _redig_ponds(h: PackedFloat32Array) -> void:
 	_pond_mask.resize(SX * SZ)
 	for pond in LayoutWater.ponds():
+		var raised := LayoutWater.raised(pond)
 		_for_pixels_near(pond["centre"], float(pond["reach"]) + 4.0, func(i: int, w: Vector2) -> void:
-			var bed := _bed(pond, _shore_edge(pond, w, _shore))
+			var e := _shore_edge(pond, w, _shore)
+			var bed := _bed(pond, e)
 			if not is_nan(bed):
 				h[i] = minf(h[i], bed)
+				_pond_mask[i] = 1
+			elif raised and e.x < 2.5:  # (its rim, which the relax pass may have worn down: water must not spill)
+				h[i] = maxf(h[i], _rim_height(pond))
 				_pond_mask[i] = 1)
 
 
@@ -983,7 +996,8 @@ func _carve_creek(h: PackedFloat32Array) -> void:
 			_creek_mask[i] = 1)
 	for r in LayoutWater.rivers():
 		var depth := float(r.get("depth", 1.6))
-		_carve_channel(h, r["pts"], r["half"], RIVER_BANK, func(_w: Vector2) -> float: return depth)
+		_carve_channel(h, r["pts"], r["half"], RIVER_BANK, func(_w: Vector2) -> float: return depth,
+				LayoutWater.level_of(r), LayoutWater.raised(r))
 		print("terrain shape %s (river) carved" % r.get("id", "?"))
 
 
@@ -1011,7 +1025,10 @@ func _creek_fords() -> PackedVector2Array:
 ## A channel along `pts`: a rounded bed under the water (`depth(w)` deep in the middle), soft banks
 ## easing up to the ground over `bank` m. Level water the whole way, so the bed only ever goes down.
 ## The channel and its inner banks go in the creek's mask (the relax pass and the roads leave them).
-func _carve_channel(h: PackedFloat32Array, pts: PackedVector2Array, half: float, bank: float, depth: Callable) -> void:
+## Its water sits at `level`; `raised` (a stream at its own height) also lifts banks that are lower
+## than its water, so it can't spill.
+func _carve_channel(h: PackedFloat32Array, pts: PackedVector2Array, half: float, bank: float, depth: Callable,
+		level := WATER_LEVEL, raised := false) -> void:
 	var nearest: Dictionary[int, float] = {}
 	for p in pts:
 		_for_pixels_near(p, half + bank, func(i: int, w: Vector2) -> void:
@@ -1025,11 +1042,12 @@ func _carve_channel(h: PackedFloat32Array, pts: PackedVector2Array, half: float,
 			_creek_mask[i] = 1
 		if d < half:
 			var u := d / half
-			h[i] = minf(h[i], WATER_LEVEL - float(depth.call(w)) * (0.5 + 0.5 * cos(PI * u)))  # (easing in flat at its edges: no ledge)
+			h[i] = minf(h[i], level - float(depth.call(w)) * (0.5 + 0.5 * cos(PI * u)))  # (easing in flat at its edges: no ledge)
 		else:
 			var t := smoothstep(half, half + bank, d)
-			var top := WATER_LEVEL + 0.15 + (d - half) * 0.15
-			h[i] = minf(h[i], lerpf(top, h[i], t))
+			var top := level + 0.15 + (d - half) * 0.15
+			var eased := lerpf(top, h[i], t)
+			h[i] = eased if raised else minf(h[i], eased)
 
 
 ## Whether `w` is on a layout river's channel or banks (by its points: near enough for the router).
@@ -1042,7 +1060,7 @@ func _near_river(w: Vector2) -> bool:
 
 ## A river's vale (before the relax pass): the land along it eased down to just above the water
 ## over its `vale` m each side, so it runs through hills the way the creek runs through the rim.
-## Only ever lowers.
+## Only ever lowers, unless it sits at its own `level` (then the land is eased to it both ways).
 func _river_vale(h: PackedFloat32Array, r: Dictionary) -> void:
 	var half: float = r["half"]
 	var vale := float(r.get("vale", LayoutWater.VALE))
@@ -1054,9 +1072,11 @@ func _river_vale(h: PackedFloat32Array, r: Dictionary) -> void:
 			var d := w.distance_to(p)
 			if d < nearest.get(i, INF):
 				nearest[i] = d)
-	var top := WATER_LEVEL + 0.25
+	var top := LayoutWater.level_of(r) + 0.25
+	var raised := LayoutWater.raised(r)
 	for i in nearest:
-		h[i] = minf(h[i], lerpf(top, h[i], smoothstep(half, half + vale, nearest[i])))
+		var eased := lerpf(top, h[i], smoothstep(half, half + vale, nearest[i]))
+		h[i] = eased if raised else minf(h[i], eased)
 
 
 ## What the water came out like, for the report (and test_terrain_shapes): each river's bed down
@@ -1066,18 +1086,31 @@ func _report_water(h: PackedFloat32Array) -> void:
 	for r in LayoutWater.rivers():
 		var lo := INF
 		var hi := -INF
-		for p: Vector2 in r["pts"]:
-			var b := WATER_LEVEL - _sample(h, p)
+		var level := LayoutWater.level_of(r)
+		var bank := INF  # (the lowest bank just past the channel, over its water: below 0 it spills)
+		var pts: PackedVector2Array = r["pts"]
+		for k in pts.size():
+			var p := pts[k]
+			var b := level - _sample(h, p)
 			lo = minf(lo, b)
 			hi = maxf(hi, b)
-		rivers[String(r.get("id", "?"))] = {"shallowest": snappedf(lo, 0.01), "deepest": snappedf(hi, 0.01)}
+			if k > 3 and k < pts.size() - 4:  # (not its ends: it runs in and out of other water there)
+				var along := (pts[k + 1] - pts[k - 1]).normalized()
+				var side := Vector2(-along.y, along.x) * (float(r["half"]) + 1.0)
+				bank = minf(bank, minf(_sample(h, p + side), _sample(h, p - side)) - level)
+		rivers[String(r.get("id", "?"))] = {"shallowest": snappedf(lo, 0.01), "deepest": snappedf(hi, 0.01), "bank": snappedf(bank, 0.01)}
 	var ponds := {}
 	for p in LayoutWater.ponds():
 		var deepest := [0.0]  # (an Array: the lambda sets it)
-		_for_pixels_near(p["centre"], p["reach"], func(i: int, w: Vector2) -> void:
+		var level := LayoutWater.level_of(p)
+		var rim := [INF]  # (the lowest land just past its shore, over its water: below 0 it spills)
+		_for_pixels_near(p["centre"], float(p["reach"]) + 4.0, func(i: int, w: Vector2) -> void:
+			var e := _shore_edge(p, w, _shore).x
 			if LayoutWater.shore_distance(p, w) < 0.0:
-				deepest[0] = maxf(deepest[0], WATER_LEVEL - h[i]))
-		ponds[String(p.get("id", "?"))] = {"deepest": snappedf(deepest[0], 0.01)}
+				deepest[0] = maxf(deepest[0], level - h[i])
+			elif e > 1.6 and e < 2.4:
+				rim[0] = minf(rim[0], h[i] - level))
+		ponds[String(p.get("id", "?"))] = {"deepest": snappedf(deepest[0], 0.01), "rim": snappedf(rim[0], 0.01)}
 	_report["rivers"] = rivers
 	_report["layout_ponds"] = ponds
 
@@ -1155,7 +1188,8 @@ func _road_grid(h: PackedFloat32Array, baked: Array[Vector2]) -> AStarGrid2D:
 					_sample(h, w + Vector2(0, r)) - _sample(h, w - Vector2(0, r))).length() / ROUTE_CELL
 			var cost := 1.0 + ROUTE_SLOPE_COST * g * g
 			# (under the water line: the bowl's floor and the flats sit at 0, just above it)
-			if _sample(h, w) < WATER_LEVEL - 0.05 and _creek_mask[_pixel(w)] == 0:
+			# (a raised pond, up a hill, is water too: its mask says so)
+			if (_sample(h, w) < WATER_LEVEL - 0.05 or _pond_mask[_pixel(w)] == 1) and _creek_mask[_pixel(w)] == 0:
 				cost += ROUTE_WATER_COST
 			elif _creek_mask[_pixel(w)] == 1:
 				cost += ROUTE_CREEK_COST  # (crossing it is fine: a bridge or a ford; running along it isn't)

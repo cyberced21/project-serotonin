@@ -112,12 +112,16 @@ func depth_here(pos: Vector3) -> float:
 	return maxf(surface_height - ground, 0.0)
 
 
+## Where two waters' boxes overlap at a step (a stream's stretches either side of a cascade, a pool
+## under a waterfall: plans/frostveil.md) the lower one is the water there: the higher one can't
+## reach over ground below its surface.
 static func surface_at(tree: SceneTree, pos: Vector3) -> WaterBody:
+	var best: WaterBody = null
 	for w in tree.get_nodes_in_group("water"):
 		var body := w as WaterBody
-		if body and body.depth_here(pos) > 0.0:
-			return body
-	return null
+		if body and (best == null or body.surface_height < best.surface_height) and body.depth_here(pos) > 0.0:
+			best = body
+	return best
 
 
 static func depth_at(tree: SceneTree, pos: Vector3) -> float:

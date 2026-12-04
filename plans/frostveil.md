@@ -116,6 +116,27 @@ relax pass smooths anything steep). No map editor UI in this pass.
    Hollow on the map. `tools/audit_world.gd`, screenshots, a perf check at the falls and in the
    cave. Headless runs only; ask before any game window.
 
+## Picked (2026-12-04, on the picks page)
+
+- **Rock kit: C, blocky granite.** Poly Haven (CC0) Namaqualand Cliff 01 (8.3 x 4.4 x 5 m, 177k
+  tris) and 02 (20 x 6.6 x 7.2 m, 364k tris) at 2k textures; Namaqualand Boulders 01, Boulder 02 and
+  04 at 1k. Warm desert brown as scanned: tinted toward grey for Frostpeak, cut down in Blender.
+  Downloaded to `E:\Godot\downloads\frostveil-pick\rocks`.
+- **Roar:** Freesound 321886, "Waterfall" by nsmusic (CC0, 64 s).
+- **Cascade:** Freesound 433589, "Stream River Water Up Close" by jackthemurray (CC0, 69 s).
+- **Cave hum:** Freesound 376710, "Cornish Seacave" by plantmonkey (CC0, 110 s).
+- The sounds are Freesound's high-quality previews (128 kbps MP3), in `...\frostveil-pick\full`.
+
+## As built
+
+- **Phase 2 (stepped water):** a layout pond or river can say `level`. The generator digs it under
+  that level and eases its land to it both ways (so a raised pond gets a rim and a raised stream
+  gets banks), and puts the rim back after the relax pass. The bake builds its WaterBody, surface
+  and River at that height. `WaterBody.surface_at` picks the lowest surface where two waters'
+  boxes overlap (either side of a cascade). Test: `test_terrain_shapes` (a raised tarn and stream:
+  dug as deep as asked, nothing spills). `test_creek` fails before and after this work (the
+  user's lake edits, known).
+
 ## Later (not this pass)
 
 - Map editor tools: draw a cliff line, set water levels, place falls and caves.

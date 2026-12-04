@@ -10,12 +10,15 @@ extends Creek
 @export var points := PackedVector2Array()
 @export var width := 4.0
 @export var has_fish := true
+## The height of its water: LayoutWater's LEVEL, or its own (a stretch of a stream that steps down).
+@export var water_level := WATER_LEVEL
 
 
 func _ready() -> void:
 	add_to_group("river")
 	half_width = maxf(width * 0.5, 0.5)
 	fish = has_fish
+	level = water_level
 	if points.size() >= 2:
 		_build(WorldMap.spline(Array(points), false))
 
