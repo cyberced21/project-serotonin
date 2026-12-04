@@ -12,6 +12,9 @@ extends Area3D
 ## The current (m/s, world space, downstream): rivers carry a float down it and station-holding
 ## fish face up into it. Zero for ponds and lakes.
 @export var flow := Vector3.ZERO
+## If set, the water's shore (world XZ, a little past it): only inside it is wet, not the whole box
+## (a raised pond's box would reach over lower ground beside it: plans/frostveil.md).
+@export var outline := PackedVector2Array()
 ## How big its waves are (Waves, plans/water.md): 1 is the lake's chop. Below 0: by its size (a
 ## wide water gets the chop, a pond a gentle ripple). Its Surface is told (the shader's `waves`).
 @export var wave_scale := -1.0
@@ -96,7 +99,9 @@ func surface_y(pos: Vector3) -> float:
 func contains(pos: Vector3) -> bool:
 	var local := _box.global_transform.affine_inverse() * pos
 	var half := (_box.shape as BoxShape3D).size / 2.0
-	return absf(local.x) <= half.x and absf(local.z) <= half.z
+	if absf(local.x) > half.x or absf(local.z) > half.z:
+		return false
+	return outline.is_empty() or Geometry2D.is_point_in_polygon(Vector2(pos.x, pos.z), outline)
 
 
 ## Water depth at `pos`: surface height minus the terrain height there (0 if dry or outside).

@@ -27,7 +27,14 @@
 		{"area":"clearing","center":[66,86],"depth":2.5,"fish":["perch","perch","trout","pike"],"id":"pond","lilies":14,"name":"Clearing pond","radius":9,"reeds":9,"seed":7,"shape":"circle","stones":12,"type":"pond"},
 		{"area":"lake","center":[38.9,346.7],"depth":5,"fish":["trout","trout","perch","char","char"],"id":"lake","lilies":20,"name":"Stillwater (the lake)","radius":42.2,"reeds":14,"seed":31,"shape":"circle","stones":18,"type":"pond"},
 		{"height":5,"id":"raise_1","name":"Hill / hollow","points":[[-47.4,318.8],[-104,278],[-106,338.1],[-47.4,348],[-48.8,311.8]],"shape":"polygon","soft":10,"type":"raise"},
-		{"depth":1.6,"fish":true,"id":"river_1","name":"River","points":[[38.3,306.9],[32.5,249.1],[5.1,247.4],[3.3,292.3],[-43.3,326.4]],"type":"river","width":4}
+		{"depth":1.6,"fish":true,"id":"river_1","name":"River","points":[[38.3,306.9],[32.5,249.1],[5.1,247.4],[3.3,292.3],[-43.3,326.4]],"type":"river","width":4},
+		{"fill":true,"height":11.5,"id":"frostveil_gorge","gaps":[[-35.5,36,3]],"jumps":[[-37.4,41.5,1.6]],"name":"Frostveil gorge (cliff)","points":[[-33,24],[-26,19],[-16,16],[-6,17],[-2,20],[-6,26],[-10,31],[-14,36],[-17,42],[-20,48],[-22,53],[-27,54],[-31,51],[-34,46],[-35.5,40],[-35.5,32]],"shape":"polygon","type":"cliff"},
+		{"center":[-51,34],"height":23.6,"id":"snowcup_shore","name":"Snowcup Tarn's shores","radius":11,"shape":"circle","soft":10,"type":"flat"},
+		{"center":[-51,34],"depth":2.2,"fish":["trout","char"],"id":"snowcup_tarn","level":23.4,"lilies":0,"name":"Snowcup Tarn","radius":7,"reeds":6,"seed":71,"shape":"circle","stones":10,"type":"pond"},
+		{"depth":3.2,"fish":["trout","trout","grayling"],"id":"frostveil_pool","level":11.35,"lilies":0,"name":"Frostveil pool","points":[[-35.3,29.5],[-30,27.5],[-23,28],[-19,32],[-18,38],[-21,44],[-28,46],[-35.3,44]],"reeds":3,"seed":72,"shape":"polygon","shelf":1.6,"stones":12,"type":"pond"},
+		{"depth":0.7,"fish":true,"id":"veilwater","levels":[23.4,11.35,9.0,6.6,4.2,1.9,-0.15],"name":"Veilwater","points":[[-45,35],[-40.5,36],[-38.3,36],[-27,36],[-18,41],[-13,44],[-8,48],[-3,52],[3,56],[10,60],[24,74],[42,88],[58,88]],"steps":[2,5,6,7,8,9],"type":"river","vale":6,"width":3.5},
+		{"id":"frostveil_trail","join":"peak_path","name":"The trail down to Frostveil Falls","points":[[-66,16],[-40,6],[-18,4],[2,12],[-6,24]],"route":true,"type":"path"},
+		{"id":"falls_walk","name":"The walk up to the falls","points":[[46,62],[18,70],[-4,64],[-16,55],[-25,50]],"route":true,"type":"path"}
 	],
 	"patches": [
 		{"area":"pinewood","biome":"pinewood","center":[61,-62.5],"count":18,"ground":["forest"],"id":"forest_spot1","inner":0,"items":{"birch":1.8,"pine":2},"name":"Pinewood Trees, spot 1","radius":22.5,"seed":400,"shape":"circle","spacing":5},
@@ -201,8 +208,8 @@
 		{"area":"clearing","at":[44,65.5],"id":"rock_3","save_id":"rock_3","type":"rock","yaw":300.8},
 		{"area":"clearing","at":[56,75.5],"id":"rock_4","save_id":"rock_4","type":"rock","yaw":171.3},
 		{"area":"clearing","at":[36,75.5],"id":"rock_5","save_id":"rock_5","type":"rock","yaw":229.8},
-		{"area":"clearing","at":[12,64],"id":"birch_1","save_id":"birch_1","type":"birch","yaw":22.9},
-		{"area":"clearing","at":[9,72],"id":"birch_2","save_id":"birch_2","type":"birch","yaw":114.6},
+		{"area":"clearing","at":[18,60],"id":"birch_1","save_id":"birch_1","type":"birch","yaw":22.9},
+		{"area":"clearing","at":[7,78],"id":"birch_2","save_id":"birch_2","type":"birch","yaw":114.6},
 		{"area":"clearing","at":[14,79],"id":"birch_3","save_id":"birch_3","type":"birch","yaw":189.1},
 		{"area":"clearing","at":[6,58],"id":"birch_4","save_id":"birch_4","type":"birch","yaw":286.5},
 		{"area":"clearing","at":[16,85],"id":"birch_5","save_id":"birch_5","type":"birch","yaw":63},

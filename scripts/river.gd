@@ -12,6 +12,10 @@ extends Creek
 @export var has_fish := true
 ## The height of its water: LayoutWater's LEVEL, or its own (a stretch of a stream that steps down).
 @export var water_level := WATER_LEVEL
+## A stream that steps down (plans/frostveil.md): its stretches' heights, from the source down, and
+## the index (in `points`) of the point where each drop is.
+@export var levels := PackedFloat32Array()
+@export var steps := PackedInt32Array()
 
 
 func _ready() -> void:
@@ -20,7 +24,11 @@ func _ready() -> void:
 	fish = has_fish
 	level = water_level
 	if points.size() >= 2:
-		_build(WorldMap.spline(Array(points), false))
+		var pts := WorldMap.spline(Array(points), false)
+		var lv := LayoutWater.stretch_levels({"level": water_level, "levels": Array(levels), "steps": Array(steps)}, Array(points), pts)
+		point_levels = lv[0]
+		drops = lv[1]
+		_build(pts)
 
 
 func _pools() -> Array[Vector2]:

@@ -29,6 +29,15 @@ var half_width := WorldMap.CREEK_HALF_WIDTH
 var fish := true
 ## The height of its water (a river may sit at its own: LayoutWater `level`, plans/frostveil.md).
 var level := WATER_LEVEL
+## A stream that steps down: its water height at each point of its line (empty: `level` all the way)
+## and the points where it drops (the first point of each lower stretch: LayoutWater.stretch_levels).
+var point_levels := PackedFloat32Array()
+var drops := PackedInt32Array()
+
+
+## The water's height at point k of its line.
+func level_at(k: int) -> float:
+	return level if point_levels.is_empty() else point_levels[clampi(k, 0, point_levels.size() - 1)]
 
 
 func _ready() -> void:
@@ -40,6 +49,7 @@ func _ready() -> void:
 func _build(pts: PackedVector2Array) -> void:
 	_build_surface(pts)
 	_build_stretches(pts)
+	_build_falls(pts)
 	_build_road_bridges.call_deferred(pts)
 
 
@@ -102,14 +112,16 @@ func _build_surface(pts: PackedVector2Array) -> void:
 	for k in pts.size() - 1:
 		var a := pts[k]
 		var b := pts[k + 1]
-		if _covered(a) and _covered(b):
+		if (_covered(a) and _covered(b)) or drops.has(k + 1):  # (no surface across a drop: the falls are there)
 			continue
 		var na := across(pts, k) * (half_width + SURFACE_MARGIN)
 		var nb := across(pts, k + 1) * (half_width + SURFACE_MARGIN)
-		var al := Vector3(a.x - na.x, level, a.y - na.y)
-		var ar := Vector3(a.x + na.x, level, a.y + na.y)
-		var bl := Vector3(b.x - nb.x, level, b.y - nb.y)
-		var br := Vector3(b.x + nb.x, level, b.y + nb.y)
+		var ya := level_at(k)
+		var yb := level_at(k + 1)
+		var al := Vector3(a.x - na.x, ya, a.y - na.y)
+		var ar := Vector3(a.x + na.x, ya, a.y + na.y)
+		var bl := Vector3(b.x - nb.x, yb, b.y - nb.y)
+		var br := Vector3(b.x + nb.x, yb, b.y + nb.y)
 		# the way downstream at each end, in the vertex colour (the shader runs its ripples and
 		# streaks along it)
 		var down_a := _flow_color(across(pts, k))
@@ -136,27 +148,52 @@ static func _flow_color(right: Vector2) -> Color:
 
 func _build_stretches(pts: PackedVector2Array) -> void:
 	var n := 0
-	for k in range(0, pts.size() - 1, SEGMENT):
+	# (a stretch never spans a drop: each sits at its own height)
+	var starts: Array[int] = []
+	var bounds := [0]
+	for d in drops:
+		bounds.append(d)
+	bounds.append(pts.size() - 1)
+	for j in bounds.size() - 1:
+		for k in range(bounds[j], bounds[j + 1], SEGMENT):
+			starts.append(k)
+	for si in starts.size():
+		var k := starts[si]
 		var a := pts[k]
-		var b := pts[mini(k + SEGMENT, pts.size() - 1)]
+		var end := mini(k + SEGMENT, pts.size() - 1)
+		for d in drops:
+			if d > k and d < end:
+				end = d
+		var b := pts[end]
 		if _covered(a) and _covered(b):
 			continue
 		n += 1
 		var body := WaterBody.new()
 		body.name = "Stretch%d" % n
-		body.position = Vector3((a.x + b.x) * 0.5, level - WATER_LEVEL, (a.y + b.y) * 0.5)
+		var here := level_at(k)
+		# (its box reaches half a metre past each end, but not past a lip: over the drop is the water below)
+		var past := 0.0 if drops.has(end) else 0.5
+		var down := (b - a).normalized()
+		var mid := (a + b) * 0.5 + down * (past - 0.5) * 0.5
+		body.position = Vector3(mid.x, here - WATER_LEVEL, mid.y)
 		body.rotation.y = atan2(b.x - a.x, b.y - a.y)  # its box's length (Z) along the creek
 		body.collision_layer = 0
 		body.collision_mask = 0
-		body.surface_height = level
-		var down := (b - a).normalized()
+		body.surface_height = here
 		body.flow = Vector3(down.x, 0.0, down.y) * FLOW
 		body.wave_scale = WAVES
+		if not drops.is_empty():  # (a stepped stream runs by cliffs: wet only along its own channel, not its whole box)
+			var line := pts.slice(k, end + 1)
+			if drops.has(end):  # (stopping just short of the lip)
+				line[line.size() - 1] -= down * 0.3
+			var corridor := Geometry2D.offset_polyline(line, half_width + 1.5, Geometry2D.JOIN_ROUND, Geometry2D.END_BUTT)
+			if not corridor.is_empty():
+				body.outline = corridor[0]
 		var volume := CollisionShape3D.new()
 		volume.name = "Volume"
 		volume.position.y = -1.75
 		var box := BoxShape3D.new()
-		box.size = Vector3(half_width * 2.0 + 4.0, 4.5, a.distance_to(b) + 1.0)  # (down past the pools' 3 m)
+		box.size = Vector3(half_width * 2.0 + 4.0, 4.5, a.distance_to(b) + 0.5 + past)  # (down past the pools' 3 m)
 		volume.shape = box
 		body.add_child(volume)
 		var schools: Array[FishSpecies] = []
@@ -177,3 +214,24 @@ func _build_stretches(pts: PackedVector2Array) -> void:
 static func across(pts: PackedVector2Array, k: int) -> Vector2:
 	var along := (pts[mini(k + 1, pts.size() - 1)] - pts[maxi(k - 1, 0)]).normalized()
 	return Vector2(-along.y, along.x)
+
+
+## Falling water at each drop (Falls, plans/frostveil.md): from the end of the stretch above, as
+## wide as the stream (a tall one fans wider).
+func _build_falls(pts: PackedVector2Array) -> void:
+	for j in drops.size():
+		var d := drops[j]
+		if d <= 0 or d >= pts.size():
+			continue
+		var top := level_at(d - 1)
+		var drop := top - level_at(d)
+		if drop <= 0.05:
+			continue
+		var dir := pts[mini(d + 2, pts.size() - 1)] - pts[maxi(d - 2, 0)]
+		var falls := Falls.new()
+		falls.name = "Falls%d" % (j + 1)
+		falls.drop = drop
+		falls.width = maxf(half_width * 2.0, 2.0 + drop * 0.3)
+		falls.forward = Vector3(dir.x, 0.0, dir.y).normalized()
+		falls.position = Vector3(pts[d].x, top, pts[d].y)
+		add_child(falls)

@@ -6,8 +6,10 @@ extends RefCounted
 ## Water sits at LEVEL, like the creek's, unless it says `level` (plans/frostveil.md: a tarn up a
 ## mountain, a pool under a waterfall, each stretch of a stream that steps down): then the land
 ## round it is eased to that height both ways (raised into banks where it's lower), not only down.
+## A river can also step down (cascades and waterfalls): `levels` [one per stretch, from its source
+## down] and `steps` [the index of the point (in `points`) where each drop is, one fewer].
 ##   pond   {id, shape: "circle", center, radius | shape: "polygon", points; depth, shelf?, fish?, level?}
-##   river  {id, points (a line, smoothed: WorldMap.spline), width, depth, vale?, fish?, level?}
+##   river  {id, points (a line, smoothed: WorldMap.spline), width, depth, vale?, fish?, level? | levels?, steps?}
 
 ## Keep in sync with tools/generate_test_terrain.gd's WATER_LEVEL and Creek.WATER_LEVEL.
 const LEVEL := -0.15
@@ -37,7 +39,8 @@ static func ponds() -> Array[Dictionary]:
 
 
 ## The layout's rivers: each its shape as written, plus `ctrl` (its points, Vector2s), `pts` (the
-## smoothed line, about 1 m apart) and `half` (half its width, m).
+## smoothed line, about 1 m apart), `half` (half its width, m), `levels_pts` (its water height at
+## each of `pts`) and `drops` (the indices into `pts` where it steps down).
 static func rivers() -> Array[Dictionary]:
 	_load()
 	return _rivers
@@ -50,7 +53,36 @@ static func level_of(s: Dictionary) -> float:
 
 ## Whether a pond or river sits at its own height (its land is eased to it both ways).
 static func raised(s: Dictionary) -> bool:
-	return s.has("level")
+	return s.has("level") or s.has("levels")
+
+
+## A river's water height at each of its smoothed points (`pts`), and the indices of the points where
+## it drops (the first point of each lower stretch): [PackedFloat32Array, PackedInt32Array].
+## `ctrl` is its points as drawn, `pts` the smoothed line.
+static func stretch_levels(s: Dictionary, ctrl: Array, pts: PackedVector2Array) -> Array:
+	var out := PackedFloat32Array()
+	out.resize(pts.size())
+	var drops := PackedInt32Array()
+	var levels: Array = s.get("levels", [])
+	var steps: Array = s.get("steps", [])
+	if levels.size() < 2 or steps.size() != levels.size() - 1:
+		out.fill(level_of(s))
+		return [out, drops]
+	var j := 0  # (the smoothed line runs through the drawn points in order)
+	for st in steps:
+		var c: Vector2 = ctrl[clampi(int(st), 0, ctrl.size() - 1)]
+		var best := j
+		for k in range(j, pts.size()):
+			if pts[k].distance_squared_to(c) < pts[best].distance_squared_to(c):
+				best = k
+		drops.append(best)
+		j = best
+	var stretch := 0
+	for k in pts.size():
+		while stretch < drops.size() and k >= drops[stretch]:
+			stretch += 1
+		out[k] = float(levels[stretch])
+	return [out, drops]
 
 
 ## How far `w` is from pond `p`'s shore: negative inside, positive outside (m).
@@ -126,6 +158,9 @@ static func _load() -> void:
 				r["ctrl"] = ctrl
 				r["pts"] = WorldMap.spline(ctrl, false)
 				r["half"] = maxf(float(s.get("width", 4.0)) * 0.5, 0.5)
+				var lv := stretch_levels(s, ctrl, r["pts"])
+				r["levels_pts"] = lv[0]  # (its water height at each smoothed point)
+				r["drops"] = lv[1]  # (where it steps down: the first point of each lower stretch)
 				_rivers.append(r)
 
 

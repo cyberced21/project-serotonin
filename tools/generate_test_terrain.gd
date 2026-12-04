@@ -221,6 +221,12 @@ var LAYOUT := Maps.layout()
 var TERRAIN_APPLIED := Maps.path("applied")
 ## A flat's or a hill's edge eases into the land over this much (m), unless it says otherwise.
 const SHAPE_SOFT := 10.0
+## A cliff's wall (plans/frostveil.md): the land eases from its top down to the cut floor over this
+## much (m) unless it says: near sheer. Rock pieces dress it (the bake: Cliffs).
+const CLIFF_SOFT := 1.5
+## How far past a cliff's soft edge (m) its lip is kept from the relax pass (which would wear the
+## top of the wall back into a slope).
+const CLIFF_KEEP := 3.0
 
 ## Hand-placed things other than the resource nodes (buildings, props, ruins) stand on the flats
 ## at height 0; the run lists any whose ground is off by more than this.
@@ -240,6 +246,10 @@ var _swell := FastNoiseLite.new()  # the field's rolling swells
 var _edge := FastNoiseLite.new()   # ragged biome borders
 var _creek_mask := PackedByteArray()  # 1 on the creek's channel and inner banks (and the rivers')
 var _pond_mask := PackedByteArray()  # 1 in the layout's ponds (dug again after the relax pass)
+## The layout's cliffs (plans/frostveil.md): 1 on a cliff's wall, 2 on the floor it was cut down to,
+## 3 on the land just past its top (CLIFF_KEEP). The relax pass leaves all three alone; raised water
+## never fills in a wall or a floor.
+var _cliff_mask := PackedByteArray()
 var _ramp_top: Array[float] = []   # per quarry wall: angle of its ramp's top end
 var _ramp_span: Array[float] = []  # per quarry wall: angle its ramp covers
 var _layout_terrain: Array = []  # the map editor's terrain shapes
@@ -285,6 +295,7 @@ func _run() -> void:
 			var w := _world(x, y)
 			h[y * SX + x] = _biomes(w, base[y * SX + x]) + (_peak(w) + _rim(w)) * _off_quarry(w)
 	_glades(h)
+	_cliff_mask.resize(SX * SZ)
 	_layout_shapes(h)
 	_level_pads(h)
 	_relax(h)
@@ -542,7 +553,8 @@ func _relax(h: PackedFloat32Array) -> void:
 			var w := _world(x, y)
 			var crags := 1.0 - smoothstep(PEAK_RADIUS * 0.6, PEAK_RADIUS * 1.0, w.distance_to(PEAK_CENTER))
 			var i := y * SX + x
-			var keep := _in_pit(w) or (not _creek_mask.is_empty() and _creek_mask[i] == 1) or (not _pond_mask.is_empty() and _pond_mask[i] == 1)
+			var keep := _in_pit(w) or (not _creek_mask.is_empty() and _creek_mask[i] == 1) or (not _pond_mask.is_empty() and _pond_mask[i] == 1) \
+					or (not _cliff_mask.is_empty() and _cliff_mask[i] != 0)
 			limit[y * SX + x] = 0.0 if keep else MAX_SLOPE + crags * PEAK_SLOPE
 	for pass_i in RELAX_PASSES:
 		var changed := 0
@@ -570,8 +582,11 @@ func _pond(w: Vector2, h: float, pond: Dictionary, shore: FastNoiseLite) -> floa
 	if w.distance_to(_pond_centre(pond)) > float(pond.get("reach", pond.get("radius"))) + 12.0:
 		return h  # (well clear of it: the shore's noise is 2 m at most, the land eases over 8)
 	var e := _shore_edge(pond, w, shore)
-	var rim := _rim_height(pond)  # (0 at the water line; a raised pond's land eases to its own)
-	h = rim + (h - rim) * smoothstep(2.0, 8.0, e.x)
+	var rim := _rim_height(pond)  # (0 at the water line)
+	var eased := rim + (h - rim) * smoothstep(2.0, 8.0, e.x)
+	# (a raised pond's land is only lifted into a rim: higher ground round it, a cliff over a pool,
+	# stays; a flat shape under it gives it gentle shores)
+	h = maxf(h, eased) if LayoutWater.raised(pond) else eased
 	var bed := _bed(pond, e)
 	return minf(h, bed) if not is_nan(bed) else h
 
@@ -627,7 +642,7 @@ func _redig_ponds(h: PackedFloat32Array) -> void:
 			if not is_nan(bed):
 				h[i] = minf(h[i], bed)
 				_pond_mask[i] = 1
-			elif raised and e.x < 2.5:  # (its rim, which the relax pass may have worn down: water must not spill)
+			elif raised and e.x < 2.5 and _creek_mask[i] == 0:  # (its rim, which the relax pass may have worn down: water must not spill; not across a stream running in or out)
 				h[i] = maxf(h[i], _rim_height(pond))
 				_pond_mask[i] = 1)
 
@@ -927,6 +942,10 @@ func _apply_route(r: Dictionary, h: PackedFloat32Array, ids: PackedByteArray, te
 		var w := _world(i % SX, i / SX)
 		if _in_pit(w) or _creek_mask[i] == 1:
 			continue  # the quarry keeps its walls; the creek runs on under a path (a ford)
+		if _cliff_mask[i] == 2:  # (a cliff's floor stays level: the path just runs across it)
+			if v.x <= hw and (tex == WorldMap.TEX_ROAD or ids[i] != WorldMap.TEX_ROAD):
+				ids[i] = tex
+			continue
 		if v.x <= hw:
 			h[i] = road
 			if tex == WorldMap.TEX_ROAD or ids[i] != WorldMap.TEX_ROAD:
@@ -997,7 +1016,7 @@ func _carve_creek(h: PackedFloat32Array) -> void:
 	for r in LayoutWater.rivers():
 		var depth := float(r.get("depth", 1.6))
 		_carve_channel(h, r["pts"], r["half"], RIVER_BANK, func(_w: Vector2) -> float: return depth,
-				LayoutWater.level_of(r), LayoutWater.raised(r))
+				r["levels_pts"], LayoutWater.raised(r))
 		print("terrain shape %s (river) carved" % r.get("id", "?"))
 
 
@@ -1025,19 +1044,22 @@ func _creek_fords() -> PackedVector2Array:
 ## A channel along `pts`: a rounded bed under the water (`depth(w)` deep in the middle), soft banks
 ## easing up to the ground over `bank` m. Level water the whole way, so the bed only ever goes down.
 ## The channel and its inner banks go in the creek's mask (the relax pass and the roads leave them).
-## Its water sits at `level`; `raised` (a stream at its own height) also lifts banks that are lower
-## than its water, so it can't spill.
+## Its water sits at WATER_LEVEL, or `levels` (one a point: LayoutWater `levels_pts`, a stream that
+## steps down takes the height of its nearest point); `raised` (a stream at its own height) also
+## lifts banks that are lower than its water, so it can't spill (never into a cliff's cut).
 func _carve_channel(h: PackedFloat32Array, pts: PackedVector2Array, half: float, bank: float, depth: Callable,
-		level := WATER_LEVEL, raised := false) -> void:
-	var nearest: Dictionary[int, float] = {}
-	for p in pts:
+		levels := PackedFloat32Array(), raised := false) -> void:
+	var nearest: Dictionary[int, Vector2] = {}  # cell -> (distance, nearest point)
+	for k in pts.size():
+		var p := pts[k]
 		_for_pixels_near(p, half + bank, func(i: int, w: Vector2) -> void:
 			var d := w.distance_to(p)
-			if d < nearest.get(i, INF):
-				nearest[i] = d)
+			if d < nearest.get(i, Vector2.INF).x:
+				nearest[i] = Vector2(d, k))
 	for i in nearest:
-		var d: float = nearest[i]
+		var d: float = nearest[i].x
 		var w := _world(i % SX, i / SX)
+		var level := WATER_LEVEL if levels.is_empty() else _level_near(levels, pts, int(nearest[i].y), w)
 		if d < half + 2.5:
 			_creek_mask[i] = 1
 		if d < half:
@@ -1047,7 +1069,17 @@ func _carve_channel(h: PackedFloat32Array, pts: PackedVector2Array, half: float,
 			var t := smoothstep(half, half + bank, d)
 			var top := level + 0.15 + (d - half) * 0.15
 			var eased := lerpf(top, h[i], t)
-			h[i] = eased if raised else minf(h[i], eased)
+			if _cliff_mask[i] != 2:  # (a cliff's floor stays level beside it)
+				h[i] = eased if raised and _cliff_mask[i] in [0, 3] else minf(h[i], eased)
+
+
+## A stepped river's water height for a cell nearest its point `k`: a lip point (where the level
+## steps down) is the lower stretch's only on its downstream side; upstream of it, still the upper
+## one (else the lip gets notched down to the pool below).
+static func _level_near(levels: PackedFloat32Array, pts: PackedVector2Array, k: int, w: Vector2) -> float:
+	if k > 0 and k + 1 < pts.size() and levels[k] < levels[k - 1] and (w - pts[k]).dot(pts[k + 1] - pts[k - 1]) < 0.0:
+		return levels[k - 1]
+	return levels[k]
 
 
 ## Whether `w` is on a layout river's channel or banks (by its points: near enough for the router).
@@ -1065,18 +1097,20 @@ func _river_vale(h: PackedFloat32Array, r: Dictionary) -> void:
 	var half: float = r["half"]
 	var vale := float(r.get("vale", LayoutWater.VALE))
 	var pts: PackedVector2Array = r["pts"]
-	var nearest: Dictionary[int, float] = {}
+	var levels: PackedFloat32Array = r["levels_pts"]
+	var nearest: Dictionary[int, Vector2] = {}  # cell -> (distance, nearest point)
 	for k in range(0, pts.size(), 2):  # (every other point: plenty this far out)
 		var p := pts[k]
 		_for_pixels_near(p, half + vale, func(i: int, w: Vector2) -> void:
 			var d := w.distance_to(p)
-			if d < nearest.get(i, INF):
-				nearest[i] = d)
-	var top := LayoutWater.level_of(r) + 0.25
+			if d < nearest.get(i, Vector2.INF).x:
+				nearest[i] = Vector2(d, k))
 	var raised := LayoutWater.raised(r)
 	for i in nearest:
-		var eased := lerpf(top, h[i], smoothstep(half, half + vale, nearest[i]))
-		h[i] = eased if raised else minf(h[i], eased)
+		var top := _level_near(levels, pts, int(nearest[i].y), _world(i % SX, i / SX)) + 0.25
+		var eased := lerpf(top, h[i], smoothstep(half, half + vale, nearest[i].x))
+		if _cliff_mask[i] != 2 or nearest[i].x < half:  # (a cliff's floor stays level beside it)
+			h[i] = eased if raised and _cliff_mask[i] in [0, 3] else minf(h[i], eased)
 
 
 ## What the water came out like, for the report (and test_terrain_shapes): each river's bed down
@@ -1086,15 +1120,21 @@ func _report_water(h: PackedFloat32Array) -> void:
 	for r in LayoutWater.rivers():
 		var lo := INF
 		var hi := -INF
-		var level := LayoutWater.level_of(r)
+		var levels: PackedFloat32Array = r["levels_pts"]
+		var drops: PackedInt32Array = r["drops"]
 		var bank := INF  # (the lowest bank just past the channel, over its water: below 0 it spills)
 		var pts: PackedVector2Array = r["pts"]
 		for k in pts.size():
 			var p := pts[k]
+			var level := levels[k]
 			var b := level - _sample(h, p)
-			lo = minf(lo, b)
-			hi = maxf(hi, b)
-			if k > 3 and k < pts.size() - 4:  # (not its ends: it runs in and out of other water there)
+			var near_drop := false  # (right at a step the bed is the lip: not counted, nor the banks there)
+			for dk in drops:
+				near_drop = near_drop or absi(k - dk) < 3
+			if not near_drop:
+				lo = minf(lo, b)
+				hi = maxf(hi, b)
+			if k > 3 and k < pts.size() - 4 and not near_drop and not LayoutWater.in_pond(p, float(r["half"]) + 2.0):
 				var along := (pts[k + 1] - pts[k - 1]).normalized()
 				var side := Vector2(-along.y, along.x) * (float(r["half"]) + 1.0)
 				bank = minf(bank, minf(_sample(h, p + side), _sample(h, p - side)) - level)
@@ -1108,7 +1148,7 @@ func _report_water(h: PackedFloat32Array) -> void:
 			var e := _shore_edge(p, w, _shore).x
 			if LayoutWater.shore_distance(p, w) < 0.0:
 				deepest[0] = maxf(deepest[0], level - h[i])
-			elif e > 1.6 and e < 2.4:
+			elif e > 1.6 and e < 2.4 and _creek_mask[i] == 0:  # (not where a stream runs in or out)
 				rim[0] = minf(rim[0], h[i] - level))
 		ponds[String(p.get("id", "?"))] = {"deepest": snappedf(deepest[0], 0.01), "rim": snappedf(rim[0], 0.01)}
 	_report["rivers"] = rivers
@@ -1500,7 +1540,7 @@ func _layout_shapes(h: PackedFloat32Array) -> void:
 				if r.get("id") == s.get("id"):
 					_river_vale(h, r)
 			continue
-		if type not in ["flat", "raise", "pond", "smooth"]:
+		if type not in ["flat", "raise", "pond", "smooth", "cliff"]:
 			continue
 		if (s.get("shape", "polygon") == "circle" and not s.has("center")) or (s.get("shape", "polygon") != "circle" and s.get("points", []).size() < 3):
 			continue
@@ -1511,11 +1551,12 @@ func _layout_shapes(h: PackedFloat32Array) -> void:
 			for p in LayoutWater.ponds():
 				if p.get("id") == s.get("id"):
 					pond = p
-		var soft := float(s.get("soft", SHAPE_SOFT))
-		var cells := _shape_cells(s, soft if type != "pond" else 10.0)
+		var soft := float(s.get("soft", CLIFF_SOFT if type == "cliff" else SHAPE_SOFT))
+		var cells := _shape_cells(s, 10.0 if type == "pond" else soft + CLIFF_KEEP if type == "cliff" else soft)
 		var dome: bool = type == "raise" and s.get("shape", "polygon") == "circle"
 		var blurred := PackedFloat32Array()
 		var rough := 0.0
+		var tallest := 0.0  # (a cliff's highest wall)
 		if type == "smooth":
 			blurred = _blurred(h, cells, maxi(int(round(float(s.get("strength", 4.0)))), 1))
 			rough = _roughness(h, s)
@@ -1524,6 +1565,19 @@ func _layout_shapes(h: PackedFloat32Array) -> void:
 				var w := _world(x, y)
 				var i := y * SX + x
 				match type:
+					"cliff":  # (cut down to its floor, only ever lowering: a sheer wall where the land was higher)
+						var k := _shape_weight(s, w, soft)
+						var cut := h[i] - lerpf(h[i], float(s.get("height", 0.0)), k)
+						if cut < 0.0 and k >= 1.0 and s.get("fill", false):  # (`fill`: a level floor, raised where the land dips under it)
+							h[i] -= cut
+							_cliff_mask[i] = 2
+						elif cut > 0.0:
+							h[i] -= cut
+							tallest = maxf(tallest, cut)
+							if cut > 0.3 or k >= 1.0:
+								_cliff_mask[i] = 2 if k >= 1.0 else 1
+						if _cliff_mask[i] == 0 and _shape_weight(s, w, soft + CLIFF_KEEP) > 0.0:
+							_cliff_mask[i] = 3  # (its lip: kept sharp)
 					"flat":
 						h[i] = lerpf(h[i], float(s.get("height", 0.0)), _shape_weight(s, w, soft))
 					"raise":
@@ -1540,6 +1594,10 @@ func _layout_shapes(h: PackedFloat32Array) -> void:
 					"smooth":
 						var b := blurred[(y - cells.position.y) * cells.size.x + (x - cells.position.x)]
 						h[i] = lerpf(h[i], b, _shape_weight(s, w, soft))
+		if type == "cliff":  # (how tall its walls came out: test_terrain_shapes)
+			if not _report.has("cliffs"):
+				_report["cliffs"] = {}
+			_report["cliffs"][String(s.get("id", "?"))] = {"tallest": snappedf(tallest, 0.01)}
 		if type == "smooth":  # (how bumpy it was and is: test_terrain_shapes)
 			if not _report.has("smoothed"):
 				_report["smoothed"] = {}

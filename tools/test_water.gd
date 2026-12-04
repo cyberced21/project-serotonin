@@ -65,10 +65,12 @@ func _run() -> void:
 		for k in range(0, pts.size(), 2):
 			var at := Vector3(pts[k].x, 0.0, pts[k].y)
 			var depth: float = water_script.depth_at(self, at)
+			if (r.get("drops", PackedInt32Array()) as PackedInt32Array).has(k):
+				continue  # (a lip: the edge of a waterfall)
 			if depth < 0.2:
 				dry += 1
 				print("  dry at (%.1f, %.1f)" % [at.x, at.z])
-			elif depth > 1.9:
+			elif depth > 1.9 and not layout_water.in_pond(pts[k], 1.0):  # (through a pond, the pond's depth)
 				deep += 1
 			var body: Node = water_script.surface_at(self, at)
 			if body and body.get_parent() == node and (body.get("flow") as Vector3).length() < 0.1:

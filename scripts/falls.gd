@@ -1,0 +1,178 @@
+class_name Falls
+extends Node3D
+## Falling water where a stream steps down (plans/frostveil.md): Frostveil Falls and the little
+## cascades on Veilwater, built by a River at each of its drops. Painterly and soft: a curved sheet
+## (shaders/falls.gdshader) arcing out from the lip and down into the water below, spray puffing
+## up where it lands, a ring of foam on the water there and, for a tall one, a cloud of mist that
+## catches the light. Placed at the lip (this node's position), falling along `forward`.
+
+const SHADER := preload("res://shaders/falls.gdshader")
+## A drop at least this tall (m) is a waterfall: mist, more spray, a wider sheet.
+const TALL := 5.0
+
+## How far it drops (m), how wide it is at the lip (m), and the way it falls (flat, unit).
+@export var drop := 2.0
+@export var width := 3.0
+@export var forward := Vector3.FORWARD
+
+static var _streaks: NoiseTexture2D
+static var _puff: GradientTexture2D
+
+
+func _ready() -> void:
+	add_to_group("falls")
+	_build_sheet()
+	_build_spray()
+	_build_foam()
+	if drop >= TALL:
+		_build_mist()
+
+
+## How far out from the lip the water lands (m): a tall fall throws further.
+func reach() -> float:
+	return 0.35 + drop * 0.18
+
+
+## Where the water lands, in world space.
+func landing() -> Vector3:
+	return global_position + forward * reach() + Vector3.DOWN * drop
+
+
+func _build_sheet() -> void:
+	var right := Vector3.UP.cross(forward).normalized()
+	var rows := clampi(int(drop * 2.0), 6, 30)
+	var cols := 6
+	var spread := width * (0.15 + drop * 0.02)  # (it fans out a little as it falls)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in rows:
+		for c in cols:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var v := float(r + corner.y) / rows
+				var u := float(c + corner.x) / cols
+				var out := reach() * (1.0 - pow(1.0 - v, 2.0))  # (thrown out, then falling: it arcs)
+				var w := width + spread * v
+				var p := forward * out + right * (u - 0.5) * w + Vector3.DOWN * (drop + 0.25) * v
+				st.set_uv(Vector2(u, v))
+				st.set_normal(-forward)
+				st.add_vertex(p)
+	var mat := ShaderMaterial.new()
+	mat.shader = SHADER
+	mat.set_shader_parameter(&"streaks", _streak_texture())
+	mat.set_shader_parameter(&"across", maxf(width * 0.9, 1.5))
+	var sheet := MeshInstance3D.new()
+	sheet.name = "Sheet"
+	sheet.mesh = st.commit()
+	sheet.material_override = mat
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sheet)
+
+
+func _build_spray() -> void:
+	var spray := GPUParticles3D.new()
+	spray.name = "Spray"
+	spray.amount = 70 if drop >= TALL else 14
+	spray.lifetime = 1.8 if drop >= TALL else 1.1
+	spray.position = forward * reach() + Vector3.DOWN * drop
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(width * 0.5, 0.1, 0.6)
+	pm.direction = Vector3.UP
+	pm.spread = 55.0
+	pm.initial_velocity_min = 0.6 if drop < TALL else 1.4
+	pm.initial_velocity_max = 1.6 if drop < TALL else 3.2
+	pm.gravity = Vector3(0, -1.6, 0)
+	pm.damping_min = 0.8
+	pm.damping_max = 1.6
+	pm.scale_min = 0.6
+	pm.scale_max = 1.4
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.4))
+	grow.add_point(Vector2(1, 1.6))
+	var grow_tex := CurveTexture.new()
+	grow_tex.curve = grow
+	pm.scale_curve = grow_tex
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.55))
+	fade.set_color(1, Color(1, 1, 1, 0.0))
+	var fade_tex := GradientTexture1D.new()
+	fade_tex.gradient = fade
+	pm.color_ramp = fade_tex
+	spray.process_material = pm
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * (1.1 if drop >= TALL else 0.6)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _puff_texture()
+	mat.albedo_color = Color(0.92, 0.95, 1.0)
+	quad.material = mat
+	spray.draw_pass_1 = quad
+	spray.visibility_aabb = AABB(Vector3(-width - 3, -1, -4), Vector3(width * 2 + 6, 6, 8))
+	add_child(spray)
+
+
+## A soft ring of foam on the water where it lands.
+func _build_foam() -> void:
+	var foam := MeshInstance3D.new()
+	foam.name = "Foam"
+	var quad := QuadMesh.new()
+	var r := width * 0.8 + drop * 0.25
+	quad.size = Vector2(r * 2.0, r * 2.0)
+	quad.orientation = PlaneMesh.FACE_Y
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = _puff_texture()
+	mat.albedo_color = Color(0.95, 0.97, 1.0, 0.7)
+	mat.roughness = 0.7
+	quad.material = mat
+	foam.mesh = quad
+	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	foam.position = forward * reach() + Vector3.DOWN * (drop - 0.03)
+	add_child(foam)
+
+
+## A tall fall's mist: a soft cloud over its pool, thickest low down.
+func _build_mist() -> void:
+	var mist := FogVolume.new()
+	mist.name = "Mist"
+	mist.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+	mist.size = Vector3(width + drop * 0.9, drop * 0.7, width + drop * 0.9)
+	var mat := FogMaterial.new()
+	mat.density = 0.35
+	mat.albedo = Color(0.95, 0.97, 1.0)
+	mat.height_falloff = 0.6
+	mat.edge_fade = 0.8
+	mist.material = mat
+	mist.position = forward * reach() + Vector3.DOWN * (drop - drop * 0.3)
+	add_child(mist)
+
+
+static func _streak_texture() -> NoiseTexture2D:
+	if _streaks == null:
+		var noise := FastNoiseLite.new()
+		noise.frequency = 0.02
+		noise.fractal_octaves = 3
+		_streaks = NoiseTexture2D.new()
+		_streaks.width = 128
+		_streaks.height = 512  # (stretched: streaks run down)
+		_streaks.seamless = true
+		_streaks.noise = noise
+	return _streaks
+
+
+static func _puff_texture() -> GradientTexture2D:
+	if _puff == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		_puff = GradientTexture2D.new()
+		_puff.gradient = g
+		_puff.fill = GradientTexture2D.FILL_RADIAL
+		_puff.fill_from = Vector2(0.5, 0.5)
+		_puff.fill_to = Vector2(0.5, 0.0)
+		_puff.width = 64
+		_puff.height = 64
+	return _puff

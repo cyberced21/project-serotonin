@@ -133,6 +133,8 @@ func _run() -> void:
 			water.add_child(_pond(s))
 		elif s.get("type", "") == "river" and s.get("points", []).size() >= 2:
 			water.add_child(_river(s))
+		elif s.get("type", "") == "cliff" and s.get("points", []).size() >= 3:
+			water.add_child(_cliff(s))
 
 	main.remove_child(world)
 	world.free()
@@ -658,16 +660,53 @@ func _pond(s: Dictionary) -> Node3D:
 	surface.name = "Surface"
 	surface.position = Vector3(0, -0.15, 0)
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var plane := PlaneMesh.new()
-	plane.size = size
-	plane.subdivide_width = int(size.x) - 1
-	plane.subdivide_depth = int(size.y) - 1
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/water.gdshader")
-	plane.material = mat
-	surface.mesh = plane
+	if s.has("level"):  # (a raised pond: its water only inside its shore, not over the land below it)
+		var shore := _shore_outline(s)
+		body.set("outline", shore)
+		surface.mesh = _shore_grid(shore, c, size, mat)
+	else:
+		var plane := PlaneMesh.new()
+		plane.size = size
+		plane.subdivide_width = int(size.x) - 1
+		plane.subdivide_depth = int(size.y) - 1
+		plane.material = mat
+		surface.mesh = plane
 	body.add_child(surface)
 	return body
+
+
+## A raised pond's shore, a little past where the generator digs it (world XZ).
+func _shore_outline(s: Dictionary) -> PackedVector2Array:
+	const PAST := 2.6
+	if s.get("shape", "circle" if s.has("center") else "polygon") == "circle":
+		var out := PackedVector2Array()
+		for k in 32:
+			out.append(_v2(s["center"]) + Vector2.from_angle(k * TAU / 32.0) * (float(s["radius"]) + PAST))
+		return out
+	var grown := Geometry2D.offset_polygon(_pts(s["points"]), PAST, Geometry2D.JOIN_ROUND)
+	return grown[0] if not grown.is_empty() else _pts(s["points"])
+
+
+## A water surface over `size` round `c` in 1 m squares, only those inside `shore` (world XZ),
+## in the pond's own space.
+func _shore_grid(shore: PackedVector2Array, c: Vector2, size: Vector2, mat: Material) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x0 := c.x - size.x * 0.5
+	var z0 := c.y - size.y * 0.5
+	for i in int(ceil(size.x)):
+		for j in int(ceil(size.y)):
+			if not Geometry2D.is_point_in_polygon(Vector2(x0 + i + 0.5, z0 + j + 0.5), shore):
+				continue
+			var a := Vector3(x0 + i - c.x, 0, z0 + j - c.y)
+			for q: Vector3 in [a, a + Vector3(1, 0, 0), a + Vector3(0, 0, 1), a + Vector3(1, 0, 0), a + Vector3(1, 0, 1), a + Vector3(0, 0, 1)]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(q.x, q.z))
+				st.add_vertex(q)
+	st.set_material(mat)
+	return st.commit()
 
 
 ## The water in a river (the generator carves its channel): a River, which builds its surface,
@@ -680,6 +719,8 @@ func _river(s: Dictionary) -> Node3D:
 	river.set("width", float(s.get("width", 4.0)))
 	river.set("has_fish", bool(s.get("fish", true)))
 	river.set("water_level", float(s.get("level", -0.15)))
+	river.set("levels", PackedFloat32Array(s.get("levels", [])))  # (a stream that steps down: LayoutWater)
+	river.set("steps", PackedInt32Array(s.get("steps", [])))
 	return river
 
 
@@ -691,3 +732,24 @@ func _write_report() -> void:
 		push_error("bake_layout: can't write %s" % report_path)
 		return
 	f.store_string(JSON.stringify({"baked": Time.get_datetime_string_from_system(), "nodes": baked, "warnings": warnings}, "\t"))
+
+
+## A cliff's rock face (plans/frostveil.md; the generator cuts the land): a CliffFace, which stands
+## the granite pieces along its walls where they're tall, leaving `gaps` ([[x, z, radius]]: a cave's
+## mouth) open.
+func _cliff(s: Dictionary) -> Node3D:
+	var face := Node3D.new()
+	face.name = String(s.get("id", "cliff")).to_pascal_case()
+	face.set_script(load("res://scripts/cliff_face.gd"))
+	face.set("points", _pts(s["points"]))
+	face.set("floor_height", float(s.get("height", 0.0)))
+	face.set("seed", int(s.get("seed", hash(s.get("id", "cliff")) % 1000)))
+	var gaps := PackedVector3Array()
+	for g in s.get("gaps", []):
+		gaps.append(Vector3(float(g[0]), float(g[1]), float(g[2])))
+	face.set("gaps", gaps)
+	var jumps := PackedVector3Array()  # ([[x, z, radius]]: where the guard along its top is left open)
+	for g in s.get("jumps", []):
+		jumps.append(Vector3(float(g[0]), float(g[1]), float(g[2])))
+	face.set("jumps", jumps)
+	return face
