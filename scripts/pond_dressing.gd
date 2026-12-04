@@ -69,6 +69,8 @@ func _dress() -> void:
 		if p == Vector3.INF or terrain == null:
 			continue
 		var ground: float = terrain.data.get_height(p)
+		if is_nan(ground):  # (a hole in the land: a cave's mouth by the water, plans/frostveil.md)
+			continue
 		_place(stone_model, Vector3(p.x, ground - 0.04, p.z), _rng.randf_range(0.6, 1.5), PaletteMaterial.ROCK)  # (weathered)
 
 

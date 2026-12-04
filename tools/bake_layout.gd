@@ -141,6 +141,12 @@ func _run() -> void:
 		out_root.add_child(caves)
 		for c in layout["caves"]:
 			caves.add_child(_cave(c))
+	if not layout.get("spots", []).is_empty():  # (a valley's small moments: ValleySpots)
+		var spots := Node3D.new()
+		spots.name = "Spots"
+		spots.set_script(load("res://scripts/valley_spots.gd"))
+		spots.set("spots", layout["spots"])
+		out_root.add_child(spots)
 
 	main.remove_child(world)
 	world.free()

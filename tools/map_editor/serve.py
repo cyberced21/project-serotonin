@@ -93,6 +93,8 @@ def write_layout(data, path):
         keys.insert(keys.index("lines"), "plots")
     if data.get("caves"):  # (caves: written by hand, kept as they are: plans/frostveil.md)
         keys.insert(keys.index("terrain") + 1, "caves")
+    if data.get("spots"):  # (a valley's small moments: by hand too, plans/frostveil.md)
+        keys.insert(keys.index("points") + 1, "spots")
     for i, key in enumerate(keys):
         rows = ["\t\t" + json.dumps(item, separators=(",", ":"), sort_keys=True) for item in data.get(key, [])]
         body = ("\n" + ",\n".join(rows) + "\n\t") if rows else ""

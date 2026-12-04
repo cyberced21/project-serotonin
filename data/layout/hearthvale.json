@@ -28,7 +28,7 @@
 		{"area":"lake","center":[38.9,346.7],"depth":5,"fish":["trout","trout","perch","char","char"],"id":"lake","lilies":20,"name":"Stillwater (the lake)","radius":42.2,"reeds":14,"seed":31,"shape":"circle","stones":18,"type":"pond"},
 		{"height":5,"id":"raise_1","name":"Hill / hollow","points":[[-47.4,318.8],[-104,278],[-106,338.1],[-47.4,348],[-48.8,311.8]],"shape":"polygon","soft":10,"type":"raise"},
 		{"depth":1.6,"fish":true,"id":"river_1","name":"River","points":[[38.3,306.9],[32.5,249.1],[5.1,247.4],[3.3,292.3],[-43.3,326.4]],"type":"river","width":4},
-		{"fill":true,"height":11.5,"id":"frostveil_gorge","gaps":[[-35.5,36,3]],"jumps":[[-37.4,41.5,1.6]],"name":"Frostveil gorge (cliff)","points":[[-33,24],[-26,19],[-16,16],[-6,17],[-2,20],[-6,26],[-10,31],[-14,36],[-17,42],[-20,48],[-22,53],[-27,54],[-31,51],[-34,46],[-35.5,40],[-35.5,32]],"shape":"polygon","type":"cliff"},
+		{"fill":true,"gaps":[[-35.5,36,3]],"height":11.5,"id":"frostveil_gorge","jumps":[[-37.4,41.5,1.6]],"name":"Frostveil gorge (cliff)","points":[[-33,24],[-26,19],[-16,16],[-6,17],[-2,20],[-6,26],[-10,31],[-14,36],[-17,42],[-20,48],[-22,53],[-27,54],[-31,51],[-34,46],[-35.5,40],[-35.5,32]],"shape":"polygon","type":"cliff"},
 		{"center":[-51,34],"height":23.6,"id":"snowcup_shore","name":"Snowcup Tarn's shores","radius":11,"shape":"circle","soft":10,"type":"flat"},
 		{"center":[-51,34],"depth":2.2,"fish":["trout","char"],"id":"snowcup_tarn","level":23.4,"lilies":0,"name":"Snowcup Tarn","radius":7,"reeds":6,"seed":71,"shape":"circle","stones":10,"type":"pond"},
 		{"depth":3.2,"fish":["trout","trout","grayling"],"id":"frostveil_pool","level":11.35,"lilies":0,"name":"Frostveil pool","points":[[-35.3,29.5],[-30,27.5],[-23,28],[-19,32],[-18,38],[-21,44],[-28,46],[-35.3,44]],"reeds":3,"seed":72,"shape":"polygon","shelf":1.6,"stones":12,"type":"pond"},
@@ -259,7 +259,22 @@
 		{"area":"village","at":[169.4,152.8],"id":"plot_empty_cottage_0","type":"veg_bed","yaw":4.3},
 		{"area":"village","at":[173.3,150.6],"id":"plot_empty_cottage_1","type":"barrel","yaw":-120.6},
 		{"area":"village","at":[180.4,153.4],"id":"plot_empty_cottage_6_0","type":"pumpkin","yaw":156},
-		{"area":"village","at":[184.3,151.2],"id":"plot_empty_cottage_6_1","type":"barrel","yaw":-28.2}
+		{"area":"village","at":[184.3,151.2],"id":"plot_empty_cottage_6_1","type":"barrel","yaw":-28.2},
+		{"at":[-15.2,28.2],"id":"camp_pine","save_id":"country_camp_pine","type":"pine","yaw":40},
+		{"at":[-31,7.6],"id":"trail_berries_1","type":"bush_berries","yaw":10},
+		{"at":[-29.4,8.4],"id":"trail_berries_2","type":"bush_berries","yaw":140},
+		{"at":[-27.8,7.7],"id":"trail_berries_3","type":"bush_berries","yaw":260}
+	],
+	"spots": [
+		{"at":[19.6,69.6],"count":5,"dir":[-0.96,0.27],"id":"veil_ford","spacing":1.0,"top":0.03,"type":"stones"},
+		{"at":[22.6,66.4],"id":"ford_log","type":"log","yaw":-45},
+		{"at":[0.9,52.7],"count":34,"id":"bend_reeds","radius":1.1,"type":"reeds"},
+		{"at":[2.5,50.0],"count":4,"id":"bend_birds","radius":4,"type":"birds"},
+		{"at":[2.6,50.4],"id":"bend_log","type":"log","yaw":-33.5},
+		{"at":[-12,27.2],"id":"camp_fire","type":"campfire"},
+		{"at":[-10.5,26.2],"id":"camp_bedroll","type":"bedroll","yaw":30},
+		{"at":[-11.4,28.6],"id":"camp_note","label":"the note","line":"Cold camp. Went back down for the ice picks. There's a way in behind the falls, off the wet ledge, and ore like you've never seen. Copper won't touch the second ice, mind. - R.","type":"note","yaw":20},
+		{"at":[-40.5,27.5],"id":"lookout_log","length":2.2,"type":"log","yaw":73}
 	],
 	"anchors": [
 		{"area":"village","at":[136.6,99.02],"id":"town_hall","node":"Village/TownHall","pad":12.2,"yard":{"props":[],"stations":[[[0.8,9.8],0.0,"ORATE",1],[[-12.6,22.9],180.0,"TEND",1],[[4.0,14.5],0.0,"ORATE",2]]},"yaw":0},
