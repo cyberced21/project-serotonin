@@ -112,8 +112,9 @@ func depth_here(pos: Vector3) -> float:
 	var ground := pos.y
 	if terrain and terrain.data:
 		var h: float = terrain.data.get_height(pos)
-		if not is_nan(h):
-			ground = h
+		if is_nan(h):  # (a hole in the land, a cave's mouth: plans/frostveil.md, no water in it)
+			return 0.0
+		ground = h
 	return maxf(surface_height - ground, 0.0)
 
 

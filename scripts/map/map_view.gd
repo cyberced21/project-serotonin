@@ -111,7 +111,7 @@ func _draw_ink() -> void:
 		var taken: Array[Rect2] = []
 		if player:
 			taken.append(Rect2(me - Vector2(14, 14), Vector2(28, 28)))
-		for l in data.labels:
+		for l in data.labels + VeiledHollow.map_labels():  # (the Hollow: once you've been in)
 			var px := world_to_px(l["pos"])
 			if not _visible_px(px, 20.0):
 				continue

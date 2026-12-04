@@ -253,6 +253,7 @@ var _cliff_mask := PackedByteArray()
 var _ramp_top: Array[float] = []   # per quarry wall: angle of its ramp's top end
 var _ramp_span: Array[float] = []  # per quarry wall: angle its ramp covers
 var _layout_terrain: Array = []  # the map editor's terrain shapes
+var _layout_caves: Array = []  # the layout's caves (plans/frostveil.md): their mouths are cut out of the land
 var _layout_roads: Array = []    # ...its roads and paths, as WorldMap.road_spec makes them
 
 
@@ -324,6 +325,9 @@ func _run() -> void:
 				var w := _world(x, y)
 				terrain.data.set_control_base_id(Vector3(w.x, 0, w.y), id)
 				painted += 1
+	for cave in _layout_caves:  # (a cave's mouth: the wall cut away where its tunnel runs in; VeiledHollow frames it)
+		for v in cave.get("mouth", {}).get("hole", []):
+			terrain.data.set_control_hole(Vector3(float(v[0]), 0, float(v[1])), true)
 	_report_moved(baked, h)
 	_report_slopes(h, ids)
 	_report_pads(h)
@@ -337,7 +341,7 @@ func _run() -> void:
 		if Maps.current() == Maps.DEFAULT:  # (main.tscn's own resource nodes are Hearthvale's)
 			_rebake_nodes(h)
 		var applied := FileAccess.open(TERRAIN_APPLIED, FileAccess.WRITE)  # (the editor re-runs this when either changes)
-		applied.store_string(JSON.stringify({"terrain": _layout_terrain, "anchors": LayoutAnchors.anchors(), "areas": WorldMap.areas(),
+		applied.store_string(JSON.stringify({"terrain": _layout_terrain, "caves": _layout_caves, "anchors": LayoutAnchors.anchors(), "areas": WorldMap.areas(),
 				"walkways": VillagePaths.walkways(_layout_path)}))
 		applied.close()
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DATA_DIR))
@@ -400,6 +404,7 @@ func _setup() -> void:
 	var layout: Variant = JSON.parse_string(FileAccess.get_file_as_string(_layout_path)) if FileAccess.file_exists(_layout_path) else null
 	if layout is Dictionary:
 		_layout_terrain = layout.get("terrain", [])
+		_layout_caves = layout.get("caves", [])
 		for p in LayoutWater.ponds():  # (a built-in pond the layout has: as the layout has it)
 			for k in _ponds.size():
 				if _ponds[k]["id"] == p.get("id"):

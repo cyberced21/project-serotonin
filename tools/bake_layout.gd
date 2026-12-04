@@ -135,6 +135,12 @@ func _run() -> void:
 			water.add_child(_river(s))
 		elif s.get("type", "") == "cliff" and s.get("points", []).size() >= 3:
 			water.add_child(_cliff(s))
+	if not layout.get("caves", []).is_empty():
+		var caves := Node3D.new()
+		caves.name = "Caves"
+		out_root.add_child(caves)
+		for c in layout["caves"]:
+			caves.add_child(_cave(c))
 
 	main.remove_child(world)
 	world.free()
@@ -753,3 +759,23 @@ func _cliff(s: Dictionary) -> Node3D:
 		jumps.append(Vector3(float(g[0]), float(g[1]), float(g[2])))
 	face.set("jumps", jumps)
 	return face
+
+
+## A cave (plans/frostveil.md): a VeiledHollow, built from its entry; its rock (HollowShell) is
+## built here, once, and saved beside the rock kit (VeiledHollow.SHELL) for the game to load.
+func _cave(s: Dictionary) -> Node3D:
+	var cave := Node3D.new()
+	cave.name = String(s.get("id", "cave")).to_pascal_case()
+	var hollow: GDScript = load("res://scripts/veiled_hollow.gd")  # (loaded, not named: autoloads it needs aren't up when this compiles)
+	cave.set_script(hollow)
+	cave.set("spec", s)
+	var started := Time.get_ticks_msec()
+	var built: Array = load("res://scripts/hollow_shell.gd").new(s).build()
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(built[1])
+	var id := String(s.get("id", "cave"))
+	var shell: String = hollow.SHELL
+	ResourceSaver.save(built[0], shell % [id, ""], ResourceSaver.FLAG_COMPRESS)
+	ResourceSaver.save(shape, shell % [id, "_shape"], ResourceSaver.FLAG_COMPRESS)
+	print("cave %s: shell of %d triangles in %d ms" % [id, (built[1] as PackedVector3Array).size() / 3, Time.get_ticks_msec() - started])
+	return cave

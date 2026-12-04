@@ -372,13 +372,22 @@ func from_dict(d: Dictionary) -> void:
 	global_position = Vector3(float(d["x"]), float(d["y"]), float(d["z"]))
 	# saved before the land was reshaped (plans/world.md)? never load under the ground (above it, you
 	# just land: you may be on a roof or a scaffold)
-	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
-	var ground: float = terrain.data.get_height(global_position) if terrain and terrain.data else NAN
-	if not is_nan(ground) and global_position.y < ground - 0.2:
-		global_position.y = ground + 0.1
+	_not_under_ground.call_deferred()  # (once the world's all in: a cave may be under it on purpose)
 	rotation.y = float(d.get("yaw", 0.0))
 	_pitch = float(d.get("pitch", 0.0))
 	reset_physics_interpolation()  # a teleport, not a move
+
+
+## A loaded save never leaves you under the ground (the land reshaped since), unless you're in a
+## cave there (VeiledHollow: plans/frostveil.md).
+func _not_under_ground() -> void:
+	if not is_inside_tree():
+		return
+	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
+	var ground: float = terrain.data.get_height(global_position) if terrain and terrain.data else NAN
+	if not is_nan(ground) and global_position.y < ground - 0.2 and not VeiledHollow.contains(global_position):
+		global_position.y = ground + 0.1
+		reset_physics_interpolation()
 
 
 ## Never start under the ground (a fresh world on a map whose land is higher where you start:

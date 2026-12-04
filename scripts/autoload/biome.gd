@@ -19,6 +19,7 @@ const MOODS := {
 	&"goldmeadow": preload("res://data/biomes/goldmeadow.tres"),
 	&"frostpeak": preload("res://data/biomes/frostpeak.tres"),
 	&"mine": preload("res://data/biomes/mine.tres"),
+	&"hollow": preload("res://data/biomes/hollow.tres"),
 }
 ## Anywhere below this height is the mine (plans/mine.md): its levels are built far under the
 ## quarry (Mine.LEVEL_Y).
@@ -86,6 +87,8 @@ func _process(delta: float) -> void:
 func biome_at(p: Vector3) -> StringName:
 	if p.y < MINE_BELOW:
 		return &"mine"
+	if VeiledHollow.contains(p):  # (the cave behind Frostveil Falls: plans/frostveil.md)
+		return &"hollow"
 	var w := Vector2(p.x, p.z)
 	if w.distance_to(WorldMap.quarry_center()) < WorldMap.QUARRY_WALLS[0] + WorldMap.QUARRY_APRON + 8.0:
 		return &"quarry"

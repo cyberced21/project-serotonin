@@ -81,7 +81,7 @@ func _shapes_whole(layout: Dictionary, catalog: Dictionary) -> void:
 		var t: String = pt["type"]
 		_check(catalog["gatherables"].has(t) or catalog["props"].has(t) or catalog["fixtures"].has(t), "point %s's %s is in the catalog" % [pt["id"], t])
 	for s in layout.get("terrain", []):
-		_check(s.get("type", "") in ["flat", "raise", "smooth", "pond", "river", "creek", "road", "path"], "terrain %s's type is known" % s["id"])
+		_check(s.get("type", "") in ["flat", "raise", "smooth", "pond", "river", "creek", "road", "path", "cliff"], "terrain %s's type is known" % s["id"])
 
 
 ## How many gatherables a baked patch holds: its nodes, or a stand's trees.
@@ -152,7 +152,9 @@ func _baked_in_step(layout: Dictionary, catalog: Dictionary, report: Dictionary)
 			_check(n != null, "%s %s has its water" % [s["type"], s["id"]])
 			if n and s["type"] == "river":
 				_check(n.get("points") is PackedVector2Array and n.get("points").size() == s["points"].size(), "river %s's water follows it" % s["id"])
-	_check((water.get_child_count() if water else 0) == waters, "every pond and river has its water, and nothing else")
+		elif s.get("type", "") == "cliff":  # (its rock face sits with the water it walls: plans/frostveil.md)
+			waters += 1
+	_check((water.get_child_count() if water else 0) == waters, "every pond and river has its water (and every cliff its face), and nothing else")
 	_check(gatherables == report.get("nodes", []).size(), "the report lists every gatherable (%d vs %d)" % [gatherables, report.get("nodes", []).size()])
 	baked.free()
 	# none clash with main.tscn's own (the places' orchard trees, the haven's flower...)

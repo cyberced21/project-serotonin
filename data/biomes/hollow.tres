@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BiomeMood" format=3]
+
+[ext_resource type="Script" path="res://scripts/biome_mood.gd" id="1_mood"]
+[ext_resource type="AudioStream" path="res://audio/ambience/hollow.mp3" id="2_sound"]
+
+[resource]
+script = ExtResource("1_mood")
+display_name = "The Veiled Hollow"
+subtitle = "Behind Frostveil Falls"
+fog_density = 1.6
+fog_tint = Color(0.32, 0.46, 0.62, 1)
+ambient = 0.32
+sun_tint = Color(0, 0, 0, 1)
+saturation = 0.9
+mist = 0.6
+shadow_tint = Color(0.86, 0.93, 1.12, 1)
+highlight_tint = Color(0.95, 1.0, 1.1, 1)
+ambience = ExtResource("2_sound")
+ambience_always = true

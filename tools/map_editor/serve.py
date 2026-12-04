@@ -91,6 +91,8 @@ def write_layout(data, path):
     keys = (["areas"] if "areas" in data else []) + (["labels"] if data.get("labels") else []) + ["terrain", "patches", "lines", "points", "anchors"]
     if data.get("plots"):  # (the town designer's plots: plans/town-designer.md; no empty list in a file without)
         keys.insert(keys.index("lines"), "plots")
+    if data.get("caves"):  # (caves: written by hand, kept as they are: plans/frostveil.md)
+        keys.insert(keys.index("terrain") + 1, "caves")
     for i, key in enumerate(keys):
         rows = ["\t\t" + json.dumps(item, separators=(",", ":"), sort_keys=True) for item in data.get(key, [])]
         body = ("\n" + ",\n".join(rows) + "\n\t") if rows else ""

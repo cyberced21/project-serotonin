@@ -27,6 +27,7 @@
 		creek: { label: "Creek", color: "#4a8fc8" },  // (Hearthvale's: one at most, its water one level surface)
 		road: { label: "Road", color: "#e2ded2" },
 		path: { label: "Path", color: "#b0875e" },
+		cliff: { label: "Cliff", color: "#8d939c" },  // (cut down to its floor, a sheer wall: plans/frostveil.md)
 	};
 	const HALF = { road: 2.5, path: 1.6 };  // (WorldMap.ROAD_HALF_WIDTH, PATH_HALF_WIDTH)
 	const half = (o) => (o.type === "river" ? (o.width ?? 4) / 2 : o.type === "creek" ? 2.4 : HALF[o.type]);
@@ -57,6 +58,7 @@
 		if (o.type === "raise") return o.height >= 0 ? `hill +${o.height} m` : `hollow ${o.height} m`;
 		if (o.type === "smooth") return `smoothed over ${o.strength ?? 4} m`;
 		if (o.type === "pond") return `pond ${o.depth} m deep`;
+		if (o.type === "cliff") return `cliff down to ${o.height} m`;
 		if (o.type === "river") return `river ${o.width ?? 4} m wide, ${o.depth ?? 1.6} m deep`;
 		if (o.type === "creek") return `the creek, ${(o.pools || []).length} pools`;
 		const was = laid(o);
@@ -338,7 +340,7 @@
 			const el = E.el;
 			const types = el("span", { class: "row" });
 			const rebuild = () => { E.setTool(E.tool); };
-			for (const t in TYPES) if (!isRoad({ type: t }) && t !== "creek") types.append(el("button", { class: t === brush.type ? "on" : "", onclick: () => { brush.type = t; corners = []; rebuild(); } }, TYPES[t].label));
+			for (const t in TYPES) if (!isRoad({ type: t }) && t !== "creek" && t !== "cliff") types.append(el("button", { class: t === brush.type ? "on" : "", onclick: () => { brush.type = t; corners = []; rebuild(); } }, TYPES[t].label));
 			box.append(types);
 			if (brush.type === "flat" || brush.type === "raise") {
 				const shapes = el("span", { class: "row" });

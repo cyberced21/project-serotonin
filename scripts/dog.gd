@@ -835,6 +835,9 @@ func _ground(p: Vector3) -> float:
 
 
 func _ground_or_nan(p: Vector3) -> float:
+	var cave := VeiledHollow.floor_at(p)  # (in the Hollow the floor is the cave's: plans/frostveil.md)
+	if not is_nan(cave):
+		return cave
 	if _terrain and _terrain.data:
 		return _terrain.data.get_height(p)
 	return NAN
