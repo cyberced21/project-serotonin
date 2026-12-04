@@ -23,5 +23,8 @@ level fix is `Ambience.TRIM`, its place in the mix `Ambience.MIX`.
 | chatter.mp3 | the village centre, by day | outdoor small french market | bruno.auzet | https://freesound.org/people/bruno.auzet/sounds/570913/ |
 | dog.mp3 | now and then from the village, by day | distant_dog | Heigh-hoo | https://freesound.org/people/Heigh-hoo/sounds/54545/ |
 | fire.mp3 | the smithy's forge, always | fire-crackling | jmehlferber | https://freesound.org/people/jmehlferber/sounds/370938/ |
+| falls.mp3 | Frostveil Falls' roar (Falls; muffled in the Veiled Hollow) | Waterfall | nsmusic | https://freesound.org/people/nsmusic/sounds/321886/ |
+| cascade.mp3 | Veilwater's cascades, at each step down (River) | Stream River Water Up Close | jackthemurray | https://freesound.org/people/jackthemurray/sounds/433589/ |
+| hollow.mp3 | the Veiled Hollow, always (its BiomeMood) | Cornish Seacave | plantmonkey | https://freesound.org/people/plantmonkey/sounds/376710/ |
 
 These replace the synthesized field / forest / quarry loops; `tools/synth_ambience.py` is history.

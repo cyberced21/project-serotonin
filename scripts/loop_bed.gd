@@ -17,6 +17,9 @@ var level := 0.0
 var positional := false
 var unit_size := 10.0
 var max_distance := 60.0
+## Positional beds: above this (Hz) the sound is cut away; lower it to muffle the bed (a waterfall
+## heard through rock: Falls in the Veiled Hollow).
+var cutoff_hz := 9000.0
 
 var _players: Array[Node] = []
 var _current := 0
@@ -33,7 +36,7 @@ func _ready() -> void:
 			p3.unit_size = unit_size
 			p3.max_distance = max_distance
 			p3.max_db = 0.0
-			p3.attenuation_filter_cutoff_hz = 9000.0
+			p3.attenuation_filter_cutoff_hz = cutoff_hz
 			p = p3
 		else:
 			p = AudioStreamPlayer.new()
@@ -53,6 +56,8 @@ func _process(_delta: float) -> void:
 			p.set("stream_paused", far)
 		if far:
 			return
+		for p in _players:
+			p.set("attenuation_filter_cutoff_hz", cutoff_hz)
 	var cur := _players[_current]
 	var nxt := _players[1 - _current]
 	if not cur.get("playing") and not nxt.get("playing"):

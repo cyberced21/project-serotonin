@@ -15,8 +15,22 @@ const TALL := 5.0
 @export var width := 3.0
 @export var forward := Vector3.FORWARD
 
+## Its sound (plans/frostveil.md, phase 6): a waterfall roars (audio/ambience/falls.mp3), heard far
+## and muffled through the rock in the Veiled Hollow; a cascade babbles (cascade.mp3) close by.
+const ROAR_UNIT := 9.0
+const ROAR_REACH := 75.0
+const BABBLE_UNIT := 2.0
+const BABBLE_REACH := 16.0
+## Heard from in the Hollow: the roar through the rock, low and dull.
+const MUFFLED_LEVEL := 0.45
+const MUFFLED_CUTOFF := 700.0
+const MUFFLE_RATE := 1.5
+
 static var _streaks: NoiseTexture2D
 static var _puff: GradientTexture2D
+
+var _bed: LoopBed
+var _muffle := 0.0
 
 
 func _ready() -> void:
@@ -26,6 +40,27 @@ func _ready() -> void:
 	_build_foam()
 	if drop >= TALL:
 		_build_mist()
+	_build_sound()
+
+
+func _build_sound() -> void:
+	var tall := drop >= TALL
+	_bed = Ambience.water_bed(&"falls" if tall else &"cascade", ROAR_UNIT if tall else BABBLE_UNIT,
+			ROAR_REACH if tall else BABBLE_REACH)
+	add_child(_bed)
+	_bed.position = forward * reach() + Vector3.DOWN * drop * 0.6  # (where the water lands, a bit up)
+	set_process(tall)
+
+
+## A waterfall heard from inside the Hollow, behind it: quieter, its brightness cut away.
+func _process(delta: float) -> void:
+	if not is_instance_valid(_bed):
+		return
+	var cam := get_viewport().get_camera_3d()
+	var inside := cam != null and VeiledHollow.contains(cam.global_position)
+	_muffle = move_toward(_muffle, 1.0 if inside else 0.0, delta * MUFFLE_RATE)
+	_bed.level = lerpf(1.0, MUFFLED_LEVEL, _muffle)
+	_bed.cutoff_hz = lerpf(9000.0, MUFFLED_CUTOFF, _muffle)
 
 
 ## How far out from the lip the water lands (m): a tall fall throws further.
