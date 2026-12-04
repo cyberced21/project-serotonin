@@ -104,6 +104,16 @@ func contains(pos: Vector3) -> bool:
 	return outline.is_empty() or Geometry2D.is_point_in_polygon(Vector2(pos.x, pos.z), outline)
 
 
+## True if `pos` is under the land (a metre or more below the ground over it: in a cave), where the
+## water over the cave's roof isn't yours to wade or swim in.
+static func under_land(tree: SceneTree, pos: Vector3) -> bool:
+	var terrain := tree.get_first_node_in_group("terrain") as Terrain3D
+	if terrain == null or terrain.data == null:
+		return false
+	var h: float = terrain.data.get_height(pos)
+	return not is_nan(h) and pos.y < h - 1.0
+
+
 ## Water depth at `pos`: surface height minus the terrain height there (0 if dry or outside).
 func depth_here(pos: Vector3) -> float:
 	if not contains(pos):

@@ -90,7 +90,7 @@ func _play(db: float, pitch: float, loudness := 0.6) -> void:
 
 func _ripple(size: float) -> void:
 	var water := WaterBody.surface_at(get_tree(), global_position)
-	if water:
+	if water and not WaterBody.under_land(get_tree(), global_position):
 		var p := global_position
 		WaterRipple.spawn(water, Vector3(p.x, water.surface_height, p.z), size)
 
@@ -100,7 +100,7 @@ func surface() -> StringName:
 	var feet := global_position
 	if Footbridge.on_bridge(get_tree(), feet):
 		return &"wood"
-	if WaterBody.depth_at(get_tree(), feet) > WET_DEPTH:
+	if WaterBody.depth_at(get_tree(), feet) > WET_DEPTH and not WaterBody.under_land(get_tree(), feet):
 		return &"water"
 	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
 	if terrain and terrain.data:

@@ -199,3 +199,11 @@ relax pass smooths anything steep). No map editor UI in this pass.
 Fine everywhere; the gorge view from the top is the heaviest (the scanned cliff pieces are ~12–18k triangles each, no LODs). The one 100 ms p99 at the pool is the grass ring building on arrival (a teleport), not steady state.
 
 Fixed from the shots: the cliff pieces were drawn two-sided, so their open backs showed black over the rim (now one-sided, and the top row is shallower); the log seats were a primitive cylinder with a green slab (now the Haven's mossy log, 0.65 scale, its palette). Left: a few thin rock slivers still show on the rim at the lookout; the shallow Veilwater shows the grass bed through it with a white shore line, which from above reads as an outlined strip of grass.
+
+## First playtest fixes (2026-12-04)
+
+- **Stuck in the pool.** Its `shelf` (how far in from the shore the bed reaches full depth) was 1.6 m: a 60° wall straight down to 3.2 m, too steep to walk and not steep enough to mantle. Now 4.0: a wadeable shelf ~2 m wide, then the drop. And swimming at a bed that rises ahead (Player `_bed_ahead`) lifts your float onto it, so the drop's slope doesn't hold you off the shallows: out on all 8 sides (test).
+- **No way into the cave on foot.** The only dry strip along the cliff foot to the ledge was blocked by a rock piece's collision. Now five stepping stones (`veil_steps`) cross the shallows from the gorge floor's south-west corner to the ledge, widened 1 m out over the water.
+- **Swimming in the cave.** Past the mouth you're under Veilwater's channel on the roof; the player and footsteps now ignore water when the land is overhead (`WaterBody.under_land`).
+- **Glitches on the rock face.** `cliff_b.glb` and `boulder_a.glb` were shattered by decimation (76 and 86 loose pieces): the fins and splinters. Walls use `cliff_a` only, boulders `boulder_b` + `boulders`, and loose specks under 2% of a scan are dropped on load (`CliffFace._whole`). Foot boulders only on the floor (at an inside corner one hung half up the next wall); shore stones and scenery keep off the cliff foot.
+- Left: one small lit patch on the SW wall where a piece shows through a hole in the one in front.

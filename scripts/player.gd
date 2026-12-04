@@ -554,7 +554,9 @@ func _move(delta: float) -> void:
 	var wish_dir := transform.basis * Vector3(input.x, 0.0, input.y)
 	var wish := Vector2(wish_dir.x, wish_dir.z)
 	var on_bridge := Footbridge.on_bridge(get_tree(), global_position)  # (over a ford, but dry)
-	var water: WaterBody = null if on_bridge else WaterBody.surface_at(get_tree(), global_position)
+	# (over a ford, but dry; or in a cave, under the stream on its roof)
+	var dry := on_bridge or WaterBody.under_land(get_tree(), global_position)
+	var water: WaterBody = null if dry else WaterBody.surface_at(get_tree(), global_position)
 	var water_depth := water.depth_here(global_position) if water else 0.0
 	# deep water is swum (a little less deep to stop, so the edge of the drop doesn't flicker). By how
 	# far your feet are under the surface, not the bed's height: that's coarse on a steep drop, and
@@ -662,12 +664,29 @@ func _swim(delta: float, water: WaterBody, input: Vector2, wish: Vector2) -> voi
 		# (springing to the wave's own rise and fall as well as its height, so you ride it, not trail it)
 		var rest_speed := 0.0 if is_nan(_float_rest) else (rest - _float_rest) / delta
 		_float_rest = rest
+		rest = maxf(rest, _bed_ahead(wish))  # (paddling at a slope up out of the deep: you find your feet on it)
 		var k := swim_buoyancy
 		velocity.y += ((rest - global_position.y) * k + (rest_speed - velocity.y) * 2.0 * sqrt(k)) * delta
 		velocity.x = horizontal.x
 		velocity.z = horizontal.y
 	move_and_slide()
 	camera.base_fov = _base_fov
+
+
+## Where the feet would stand on the bed just ahead, paddling `wish`, if it rises there out of the
+## deep within reach and isn't a wall (a wall is a mantle: jump at it); -INF if not. Without it a
+## drop's slope too steep to walk held you off the shallows you swam up to.
+func _bed_ahead(wish: Vector2) -> float:
+	if wish.length() < 0.3:
+		return -INF
+	var feet := global_position
+	var ahead := feet + Vector3(wish.x, 0.0, wish.y).normalized() * 0.7
+	var q := PhysicsRayQueryParameters3D.create(ahead + Vector3.UP * 1.0, ahead + Vector3.DOWN * 0.3, WORLD_MASK, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or hit["normal"].y < 0.35:
+		return -INF
+	var y: float = hit["position"].y
+	return y + 0.05 if y > feet.y and y - feet.y < 0.9 else -INF
 
 
 ## Breath (plans/water.md): it runs down while your head's under, BREATH_TIME to empty, and comes

@@ -11,12 +11,14 @@ extends Node3D
 ## convex hull each, so you don't walk into the rock).
 
 ## [scene, size (m: along the wall, up, deep)] as tools/blender/frostveil_rocks.py printed them.
+## (cliff_b.glb and boulder_a.glb are left out: decimating them broke them into dozens of loose
+## shards, which hung off the wall as fins and splinters.)
 const PIECES := [
 	["res://models/frostveil/cliff_a.glb", Vector3(8.28, 4.96, 4.39)],
-	["res://models/frostveil/cliff_b.glb", Vector3(20.22, 7.19, 6.61)],
 ]
-const BOULDERS := ["res://models/frostveil/boulder_a.glb", "res://models/frostveil/boulder_b.glb",
-		"res://models/frostveil/boulders.glb"]
+const BOULDERS := ["res://models/frostveil/boulder_b.glb", "res://models/frostveil/boulders.glb"]
+## Loose bits of a scan smaller than this share of its faces are dropped (_whole).
+const SPECK := 0.02
 ## Walls lower than this (m) get no rock: the land's own slope is enough.
 const MIN_WALL := 1.6
 ## How far out from the edge (m) the top of the wall is read.
@@ -117,6 +119,10 @@ func _stand(at: Vector2, along: Vector2, out: Vector2, wall: float, width: float
 func _boulder(terrain: Terrain3D, at: Vector2, rng: RandomNumberGenerator) -> void:
 	if _in_gap(at, 1.5):
 		return
+	# only on the floor: by an inside corner "in front of" one wall is up the next one, and the
+	# boulder hung half out of its face
+	if _height(terrain, at) > floor_height + 0.6 or not Geometry2D.is_point_in_polygon(at, points):
+		return
 	var s := rng.randf_range(0.6, 1.4)
 	var basis := Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)).scaled(Vector3.ONE * s)
 	var path: String = BOULDERS[rng.randi() % BOULDERS.size()]
@@ -210,7 +216,7 @@ static func _mesh(path: String) -> Mesh:
 			var inst := (load(path) as PackedScene).instantiate()
 			var found := inst.find_children("*", "MeshInstance3D", true, false)
 			if not found.is_empty():
-				mesh = (found[0] as MeshInstance3D).mesh.duplicate()
+				mesh = _whole((found[0] as MeshInstance3D).mesh)
 				# the scans are open behind: drawn two-sided, their insides showed black over the
 				# top of the cliff. One-sided, you see past the open back to the land it's sunk in.
 				for s in mesh.get_surface_count():
@@ -222,3 +228,48 @@ static func _mesh(path: String) -> Mesh:
 			inst.free()
 		_meshes[path] = mesh
 	return _meshes[path]
+
+
+## `mesh` without its specks: the triangles in pieces (joined at shared corners) smaller than SPECK
+## of the whole, which floated loose off the rock.
+static func _whole(mesh: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for surface in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(surface)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		# corners welded by position (a seam in the UVs splits a vertex but not the rock)
+		var weld := {}
+		var parent := PackedInt32Array()
+		var corner := PackedInt32Array()
+		corner.resize(v.size())
+		for i in v.size():
+			var key := Vector3i((v[i] * 1000.0).round())
+			if not weld.has(key):
+				weld[key] = parent.size()
+				parent.append(parent.size())
+			corner[i] = weld[key]
+		var root := func(x: int) -> int:
+			while parent[x] != x:
+				parent[x] = parent[parent[x]]
+				x = parent[x]
+			return x
+		var tris := idx.size() / 3
+		for t in tris:
+			var a: int = root.call(corner[idx[t * 3]])
+			for k in [1, 2]:
+				var b: int = root.call(corner[idx[t * 3 + k]])
+				if a != b:
+					parent[b] = a
+		var size := {}
+		for t in tris:
+			var r: int = root.call(corner[idx[t * 3]])
+			size[r] = int(size.get(r, 0)) + 1
+		var kept := PackedInt32Array()
+		for t in tris:
+			if size[root.call(corner[idx[t * 3]])] >= tris * SPECK:
+				kept.append_array(idx.slice(t * 3, t * 3 + 3))
+		arr[Mesh.ARRAY_INDEX] = kept
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.surface_set_material(surface, mesh.surface_get_material(surface))
+	return out

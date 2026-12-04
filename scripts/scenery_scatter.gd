@@ -202,6 +202,17 @@ static func keep_out_spots(tree: SceneTree, node_r: float, prop_r: float, margin
 		out.append(Vector3(at.x, at.z, float(f.call("footprint_radius")) + margin))
 	for k in tree.get_nodes_in_group("keep_clear"):  # (the hidden haven's glade: Haven)
 		out.append(k.call("keep_clear"))
+	# along a cliff's foot (CliffFace): its rock pieces stand there, and anything scattered under
+	# them poked out of the face
+	for c in tree.get_nodes_in_group("cliff_face"):
+		var pts: PackedVector2Array = c.get("points")
+		for e in pts.size():
+			var a := pts[e]
+			var b := pts[(e + 1) % pts.size()]
+			var length := maxf(a.distance_to(b), 0.01)
+			for k in ceili(length / 2.0) + 1:
+				var p := a.lerp(b, minf(k * 2.0 / length, 1.0))
+				out.append(Vector3(p.x, p.y, 1.5))
 	for row in tree.get_nodes_in_group("hedge_row"):  # the field hedges and walls (HedgeRow)
 		var line: PackedVector2Array = row.call("line")
 		for k in range(0, line.size(), 2):

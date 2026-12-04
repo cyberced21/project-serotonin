@@ -3,6 +3,8 @@ extends SceneTree
 ##   - the switchback trail walks, uphill from the gorge floor to the peak path
 ##   - off the jump spot on the cliff top you drop into the pool and come up swimming
 ##   - every stretch of Veilwater below the falls is wading depth
+##   - out of the pool whichever way you swim; on foot from the gorge floor over the stepping stones
+##     into the Hollow, never swimming
 ##   - from the wet ledge you walk into the Veiled Hollow (its mood, found: on the map from then on)
 ##   - a frozen plug bounces the wrong pick, takes the right one, and gives way: the next chamber
 ##     opens (and stays open over a save)
@@ -43,7 +45,9 @@ func _run() -> void:
 	await _trail()
 	await _jump()
 	_wade()
+	await _pool_ways_out()
 	await _hollow()
+	await _walk_to_the_cave()
 	await _plug()
 	await _moments()
 	print("test_frostveil: %s" % ("all passed" if _fails == 0 else "%d FAILED" % _fails))
@@ -168,6 +172,56 @@ func _wade() -> void:
 	_check(n > 20 and dry * 10 < n, "Veilwater has water all the way down from the pool")
 	var swim := float(player.get("swim_depth"))
 	_check(deep < swim, "...shallow enough to wade: never over %.2f m, where you'd swim (%.2f m)" % [swim, deep])
+
+
+## From the middle of the pool, paddling (and jumping) any way you like, you get out onto dry land.
+func _pool_ways_out() -> void:
+	var mid := Vector2(-27.0, 36.0)
+	var out := 0
+	for a in 8:
+		var d := Vector2.from_angle(a * TAU / 8.0)
+		var from := mid + d * 2.0
+		var to := mid + d * 20.0
+		player.call("teleport", Vector3(from.x, 11.0, from.y), Vector3(to.x, 11.0, to.y))
+		await _frames(20)
+		Input.action_press("move_up")
+		for i in 60 * 14:
+			var at := Vector2(player.global_position.x, player.global_position.z)
+			var to_go := to - at
+			player.rotation.y = atan2(-to_go.x, -to_go.y)
+			if i % 40 == 0:
+				Input.action_press("jump")
+			elif i % 40 == 6:
+				Input.action_release("jump")
+			await physics_frame
+			if at.distance_to(mid) > 12.0 or at.distance_to(to) < 1.0:
+				break
+		Input.action_release("move_up")
+		Input.action_release("jump")
+		var at := Vector2(player.global_position.x, player.global_position.z)
+		if not player.get("swimming") and at.distance_to(mid) > 9.0:
+			out += 1
+		else:
+			print("    held in the pool heading %d°, at (%.1f, %.1f)" % [a * 45, at.x, at.y])
+	_check(out == 8, "out of the pool every way you swim (%d of 8)" % out)
+
+
+## From the gorge floor over the stepping stones and along the wet ledge into the Hollow, walking:
+## never swimming (not even under the stream over the cave's roof).
+func _walk_to_the_cave() -> void:
+	var pts := PackedVector2Array([Vector2(-28, 25), Vector2(-32, 27.3), Vector2(-33.2, 29.4), Vector2(-33.75, 31.6),
+			Vector2(-34.2, 33.6), Vector2(-35.4, 34.4), Vector2(-37.2, 35.6), Vector2(-44, 35.6), Vector2(-48.5, 35.0)])
+	player.call("teleport", Vector3(pts[0].x, _ground(pts[0].x, pts[0].y) + 0.3, pts[0].y), Vector3(pts[1].x, 11.0, pts[1].y))
+	await _frames(20)
+	var swam := [false]
+	var watch := func() -> void:
+		if player.get("swimming"):
+			swam[0] = true
+	physics_frame.connect(watch)
+	var got: bool = await _walk(pts, 40.0)
+	physics_frame.disconnect(watch)
+	_check(got, "from the gorge floor over the stones into the Hollow, on foot")
+	_check(not swam[0], "...without swimming a stroke")
 
 
 func _hollow() -> void:
