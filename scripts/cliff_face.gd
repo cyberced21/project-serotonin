@@ -97,7 +97,9 @@ func _stand(at: Vector2, along: Vector2, out: Vector2, wall: float, width: float
 	for r in rows:
 		var piece: Array = PIECES[rng.randi() % PIECES.size()]
 		var size: Vector3 = piece[1]
-		var scale := Vector3(width / size.x, row_h * 1.15 / size.y, rng.randf_range(0.55, 0.8))
+		# (the top row shallower: its open back, standing proud of the land behind the rim, showed)
+		var deep := rng.randf_range(0.55, 0.8) if r < rows - 1 else rng.randf_range(0.3, 0.4)
+		var scale := Vector3(width / size.x, row_h * 1.15 / size.y, deep)
 		var flip := 1.0 if rng.randf() < 0.5 else -1.0  # (scanned all round: either face will do)
 		var x := Vector3(along.x, 0.0, along.y) * flip
 		var z := Vector3(out.x, 0.0, out.y) * flip
@@ -208,7 +210,15 @@ static func _mesh(path: String) -> Mesh:
 			var inst := (load(path) as PackedScene).instantiate()
 			var found := inst.find_children("*", "MeshInstance3D", true, false)
 			if not found.is_empty():
-				mesh = (found[0] as MeshInstance3D).mesh
+				mesh = (found[0] as MeshInstance3D).mesh.duplicate()
+				# the scans are open behind: drawn two-sided, their insides showed black over the
+				# top of the cliff. One-sided, you see past the open back to the land it's sunk in.
+				for s in mesh.get_surface_count():
+					var mat := mesh.surface_get_material(s) as BaseMaterial3D
+					if mat:
+						mat = mat.duplicate()
+						mat.cull_mode = BaseMaterial3D.CULL_BACK
+						mesh.surface_set_material(s, mat)
 			inst.free()
 		_meshes[path] = mesh
 	return _meshes[path]

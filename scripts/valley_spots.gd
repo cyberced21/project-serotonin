@@ -12,8 +12,9 @@ extends Node3D
 ##   birds     a few birds pecking about that fly up as you come near (Critters)
 ## Each sits on the ground (the terrain's height) unless it says `top`.
 
-const BARK := Color("6b5642")
-const MOSS := Color("7d8f4e")
+## The logs to sit on: the Haven's mossy log, smaller.
+const LOG_SCENE := preload("res://models/village/fx_haven_log.gltf")
+const LOG_SCALE := 0.65
 const CHAR := Color("2a2522")
 const ASH := Color("8b8680")
 const CLOTH := Color("8c5a3c")
@@ -113,25 +114,21 @@ static func _cylinder(r: float, h: float) -> CylinderShape3D:
 func _log(s: Dictionary) -> void:
 	var at := _v2(s["at"])
 	var yaw := deg_to_rad(float(s.get("yaw", 0.0)))
-	var length := float(s.get("length", 1.9))
-	var r := 0.22
 	var y := _ground(at)
+	var k := LOG_SCALE
+	var r := 0.3 * k  # (the Haven's log: 3.2 m long, 0.3 m round, lying along x, moss on top)
 	var box := BoxShape3D.new()
-	box.size = Vector3(length, r * 2.0, r * 2.0)
+	box.size = Vector3(3.2 * k, r * 2.0, r * 2.0)
 	var body := _body(Vector3(at.x, y, at.y), box, Vector3.UP * r * 0.85)
 	body.rotation.y = yaw
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = r * 0.92
-	trunk.bottom_radius = r
-	trunk.height = length
-	trunk.radial_segments = 9
-	var mi := _mesh(trunk, _mat(BARK), Vector3.UP * r * 0.85, body)
-	mi.rotation.z = PI * 0.5
-	var moss := BoxMesh.new()
-	moss.size = Vector3(length * 0.7, 0.05, r * 1.1)
-	_mesh(moss, _mat(MOSS), Vector3(0.1, r * 1.8, 0.0), body)
+	var model: Node3D = LOG_SCENE.instantiate()
+	model.scale = Vector3.ONE * k
+	model.position = Vector3.UP * -0.03
+	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = PaletteMaterial.for_mesh(m.mesh)  # (its colours, as the Haven's fixture paints it)
+	body.add_child(model)
 	var seat := Marker3D.new()
-	seat.position = Vector3(0.0, r * 1.75, 0.0)
+	seat.position = Vector3(0.0, 0.6 * k, 0.0)
 	body.add_child(seat)
 	seat.add_to_group("seat")
 	seat.set_meta(&"kind", &"log")

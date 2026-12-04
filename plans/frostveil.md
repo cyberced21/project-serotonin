@@ -182,3 +182,20 @@ relax pass smooths anything steep). No map editor UI in this pass.
 - More cliff bands and waterfalls across Hearthvale, if the test valley works.
 - A hidden dig face from the Hollow into the mine.
 - Finer terrain spacing (`plans/terrain-detail.md` step 2), if the cliffs still look jagged.
+
+## Screenshots and frame time (2026-12-04)
+
+`tools/frostveil_shots.gd` (windowed, screen 2) saves 15 shots to `docs/images/frostveil/` and prints the frame time standing at a few spots, vsync off, on the dev machine at 1080p:
+
+| spot | fps | mean | draws | tris |
+|---|---|---|---|---|
+| village (for comparison) | 101–111 | 9–10 ms | 1.7k | 1.2M |
+| falls from the pool | 91–100 | 10–11 ms | 1.0k | 3.3M |
+| gorge from the jump spot | 80–85 | 12 ms | 2.2k | 5.3M |
+| camp | 99–106 | 10 ms | 1.3k | 3.8M |
+| Hollow: curtain | 106–115 | 9 ms | 0.8k | 3.2M |
+| Hollow: melt hall | 118–126 | 8 ms | 0.6k | 3.0M |
+
+Fine everywhere; the gorge view from the top is the heaviest (the scanned cliff pieces are ~12–18k triangles each, no LODs). The one 100 ms p99 at the pool is the grass ring building on arrival (a teleport), not steady state.
+
+Fixed from the shots: the cliff pieces were drawn two-sided, so their open backs showed black over the rim (now one-sided, and the top row is shallower); the log seats were a primitive cylinder with a green slab (now the Haven's mossy log, 0.65 scale, its palette). Left: a few thin rock slivers still show on the rim at the lookout; the shallow Veilwater shows the grass bed through it with a white shore line, which from above reads as an outlined strip of grass.
