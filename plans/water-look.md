@@ -62,9 +62,12 @@ All four phases built and committed; after shots in `docs/images/water_look/afte
 - Tests: test_water, test_swim, test_frostveil, test_fishing pass; test_creek ("banks rise out of the
   water", 17 sunk) and test_dog (wading) fail as they did on the base commit 69c679f (checked: creek the same, dog 7 failures there vs 5 here).
 
+- Tuning pass (phase 6): finer falling streaks and more teal on the cascades, softer frayed edges;
+  a bigger, bolder churn where falls land; the terrain picks sand per pixel (lifted by noise, never
+  lowered), so banks no longer zigzag along the 1 m grid and no sand spots the dry meadows.
+  Frame time after it: 130 fps at the pool, 127 below the cascades; same test results.
+
 Left as it is / follow-ups:
-- The sandy river banks zigzag along the terrain's 1 m grid (the terrain shader's ragged texture
-  border, not the water); from above the lower Veilwater still reads as a strip between sand banks.
-- A cascade's curtain seen side-on from close by is quite white and flat.
+- From above the lower Veilwater still reads as a strip between sand banks.
 - The 12 m falls keeps its own sheet (the Hollow behind it); only its colour was matched.
 - `tools/water_shots.gd`'s lake spots now put the camera underwater (the lake was edited).

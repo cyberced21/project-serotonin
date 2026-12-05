@@ -81,7 +81,7 @@ func _exit_tree() -> void:
 
 ## How far round its landing (m) the water churns: a tall fall's wider.
 func churn_radius() -> float:
-	return width * 0.8 + drop * 0.25
+	return (width * 0.8 + drop * 0.25) * 1.3
 
 
 static func _push_churn() -> void:

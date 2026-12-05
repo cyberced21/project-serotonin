@@ -220,12 +220,19 @@ void fragment() {
 	n = normalize(mix(n, mesh_n + vec3(rip.x, 0.0, rip.y) * 3.0, smoothstep(0.5, 0.9, v_rapids)));
 	// white water: churning foam tumbling down (along the ribbon), broken across it
 	float white = 0.0;
+	float ragged = 0.5;  // (a curtain's frayed sides)
 	if (v_rapids > 0.001) {
 		float a = dot(v_world.xz, across);
 		float n1 = vnoise(vec2(a * 1.4, v_along * 1.1 - water_time * 2.6));
 		float n2 = vnoise(vec2(a * 3.1 + 5.0, v_along * 2.6 - water_time * 3.4));
 		float n3 = vnoise(vec2(a * 7.0 - 3.0, v_along * 5.5 - water_time * 4.3));
-		white = clamp(v_rapids * (0.2 + 0.95 * smoothstep(0.35, 0.8, n1 * 0.5 + n2 * 0.33 + n3 * 0.22)), 0.0, 1.0);
+		// down a curtain, fine streaks of white falling, long and thin, teal showing between
+		float fall = smoothstep(0.5, 0.9, v_rapids);
+		float streaks = smoothstep(0.5, 0.85, vnoise(vec2(a * 7.5, v_along * 0.6 - water_time * 3.2)) * 0.65
+				+ vnoise(vec2(a * 15.0 + 2.0, v_along * 1.1 - water_time * 4.1)) * 0.35);
+		float blobs = smoothstep(0.35, 0.8, n1 * 0.5 + n2 * 0.33 + n3 * 0.22);
+		white = clamp(v_rapids * (0.12 + mix(0.95, 0.4, fall) * blobs + 0.45 * streaks * fall), 0.0, 1.0);
+		ragged = n2;
 	}
 	// where falling water lands: foam boiling up at the centre, breaking into patches spreading out
 	if (churned > 0.001) {
@@ -238,7 +245,7 @@ void fragment() {
 				+ vnoise(v_world.xz * 3.3 - vec2(water_time * 1.1, water_time * 0.5)) * 0.4;
 		float fine = smoothstep(0.3, 0.7, vnoise(v_world.xz * 5.0 + vec2(-water_time * 1.6, water_time * 1.2)));
 		float c = pow(churned, 1.2);
-		white = max(white, clamp(c * 1.8 * (0.35 + 0.65 * boil) * (0.55 + 0.45 * fine)
+		white = max(white, clamp(c * 2.2 * (0.35 + 0.65 * boil) * (0.55 + 0.45 * fine)
 				+ smoothstep(0.42, 0.72, spread * 0.65 + boil * 0.35) * churned * 0.9 * fine, 0.0, 1.0));
 	}
 	if (!FRONT_FACING && v_rapids < 0.5) {
@@ -300,7 +307,7 @@ void fragment() {
 		foam *= smoothstep(0.35, 0.7, vnoise(v_world.xz * 2.4 - TIME * 0.06));
 		color = mix(color, foam_color, foam);
 		// white water: pale, churning, not see-through
-		float rush = max(white, smoothstep(0.3, 1.0, v_rapids) * 0.75);
+		float rush = max(white, smoothstep(0.3, 1.0, v_rapids) * 0.6);
 		color = mix(color, mix(rapids_color, foam_color, white), rush);
 		foam = max(foam, white);
 
@@ -312,7 +319,7 @@ void fragment() {
 		EMISSION = through * (1.0 - fresnel) * (1.0 - max(foam, rush)) + foam_color * white * 0.3 * under_light;  // (foam stays white in shade, by day)
 		ALPHA = smoothstep(0.0, shore_fade, thickness);  // (fading in from the shore)
 		// a curtain is there however thin the water behind it, frayed at its sides
-		float fray = smoothstep(0.0, 0.18, v_side + white * 0.08) * smoothstep(1.0, 0.82, v_side - white * 0.08);
+		float fray = smoothstep(0.0, 0.3, v_side + (ragged - 0.5) * 0.2) * smoothstep(1.0, 0.7, v_side - (ragged - 0.5) * 0.2);
 		ALPHA = mix(ALPHA, fray, smoothstep(0.5, 0.9, v_rapids));
 		ROUGHNESS = mix(0.06, 0.6, foam);  // a crisp mirror for the sky, sharp sun glints off the ripples
 		SPECULAR = 0.5;

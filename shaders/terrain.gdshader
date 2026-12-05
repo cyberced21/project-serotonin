@@ -103,6 +103,11 @@ uniform float rock_slope : hint_range(0.0, 1.0) = 0.68;
 // World heights (m).
 uniform float sand_height = -2.0;
 uniform float bed_height = -0.4;
+// The sand and the bed are judged by each pixel's own height, not each 1 m vertex's (a vertex's
+// choice made the shore step along the grid: plans/water-look.md), wandering this much (m) with the
+// sand's texture and in slow drifts, so the shore is ragged but follows the bank.
+uniform float shore_jitter = 0.07;
+uniform float shore_wander = 0.1;
 uniform float snow_height = 40.0;
 // Size (m) of the patches the two grass colours alternate in.
 uniform float patch_size = 7.0;
@@ -345,14 +350,14 @@ vec3 second_tint(float layer) {
 
 // What one terrain vertex is covered with, for the slope at this pixel: its colour, and the
 // ground_tex slice to texture it with (LAYER_*).
-void surface_at(vec2 cell, ivec3 c, float h, float slope, float wy, float snow_line, out vec3 col, out float layer) {
+void surface_at(vec2 cell, ivec3 c, float h, float hp, float slope, float wy, float snow_line, out vec3 col, out float layer) {
 	// two grasses in soft patches a few metres across
 	vec2 world = cell * _vertex_spacing;
 	float pick = smoothstep(0.42, 0.58, vnoise(world / patch_size));
 	col = mix(grass_color, grass_color_2, pick);
 	layer = LAYER_GRASS;
-	if (h < sand_height) { col = sand_color; layer = LAYER_SAND; }
-	if (h < bed_height) { col = bed_color; layer = LAYER_DIRT; }
+	if (hp < sand_height) { col = sand_color; layer = LAYER_SAND; }
+	if (hp < bed_height) { col = bed_color; layer = LAYER_DIRT; }
 	if (slope < dirt_slope) { col = dirt_color; layer = LAYER_DIRT; }
 	if (slope < rock_slope) { col = rock_color; layer = LAYER_ROCK; }
 	// higher up, snow clings to steeper ledges
@@ -392,8 +397,8 @@ void surface_at(vec2 cell, ivec3 c, float h, float slope, float wy, float snow_l
 			layer = level ? LAYER_PATH : LAYER_ROCK;
 		}
 		// under the water: silt over the shelves, mud in the deep (not the quarry's pit)
-		if (h < bed_height && id != quarry_texture && slope >= rock_slope) {
-			float deep = smoothstep(0.6, silt_depth, WATER_LEVEL - h);
+		if (hp < bed_height && id != quarry_texture && slope >= rock_slope) {
+			float deep = smoothstep(0.6, silt_depth, WATER_LEVEL - hp);
 			col = mix(mix(silt_color, bed_color, 0.35 + 0.4 * vnoise(world * 0.31)), bed_color, deep);
 			layer = deep > 0.5 ? LAYER_DIRT : LAYER_SAND;
 		}
@@ -449,6 +454,10 @@ void fragment() {
 	float snow_line = snow_height + (vnoise(w_vertex.xz / 23.0) - 0.5) * snow_wander;
 
 	vec2 p_top = w_vertex.xz * ground_scale;
+	// this pixel's height, for the shore's sand and bed (ragged, but not on the grid)
+	// (only ever lifted: dry grass never turns to sand, the sand only frays back from it)
+	float hp = w_vertex.y + ground(w_vertex.xz * 0.6, LAYER_SAND) * shore_jitter
+			+ vnoise(w_vertex.xz / 3.0) * shore_wander;
 
 	// Rock projected from three sides, so cliffs aren't smeared.
 	vec3 tw = pow(abs(w_normal), vec3(6.0));
@@ -477,7 +486,7 @@ void fragment() {
 		vec3 surface;
 		float layer;
 		float h = i == 0 ? h00 : i == 1 ? h10 : i == 2 ? h01 : h11;
-		surface_at(b + o, index_near(b, c0, inner, ivec2(i & 1, i >> 1)), h, slope, w_vertex.y, snow_line,
+		surface_at(b + o, index_near(b, c0, inner, ivec2(i & 1, i >> 1)), h, hp, slope, w_vertex.y, snow_line,
 				surface, layer);
 		vec4 t = layer == LAYER_ROCK ? rock_t : ground_texel(p_top, layer);
 		// the second material: the top height level (on cobbles, the bottom: the joints)
