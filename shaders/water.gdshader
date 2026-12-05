@@ -56,8 +56,18 @@ instance uniform float flow_speed = 0.0;
 // along it), COLOR.g = across it (0..1). The current carries the ripples and streaks along in two
 // phases a half period apart, cross-fading (a flow map), so they never smear where it speeds up.
 uniform float flow_period = 4.0;
+// Where falling water lands (Falls: x, y, z the landing, w how far round it the water churns, m;
+// w = 0 for none): the water there foams, bubbles and ripples harder, fading with distance.
+global uniform vec4 churn_0;
+global uniform vec4 churn_1;
+global uniform vec4 churn_2;
+global uniform vec4 churn_3;
+global uniform vec4 churn_4;
+global uniform vec4 churn_5;
+global uniform vec4 churn_6;
+global uniform vec4 churn_7;
 // White water: its churning foam, and the pale water between.
-uniform vec3 rapids_color : source_color = vec3(0.55, 0.76, 0.76);
+uniform vec3 rapids_color : source_color = vec3(0.42, 0.68, 0.68);
 global uniform float water_time;
 global uniform vec2 wind_direction;
 uniform float ripple_strength = 0.22;
@@ -126,6 +136,26 @@ vec2 ripples(vec2 p, float t) {
 	return g / float(N);
 }
 
+// How hard the water at `p` churns (0..1) from falling water landing near it, and (in `centre`) the
+// nearest landing's centre (XZ).
+float churn(vec3 p, out vec2 centre) {
+	vec4 spots[8] = vec4[](churn_0, churn_1, churn_2, churn_3, churn_4, churn_5, churn_6, churn_7);
+	float c = 0.0;
+	centre = p.xz;
+	for (int i = 0; i < 8; i++) {
+		vec4 s = spots[i];
+		if (s.w <= 0.0 || abs(p.y - s.y) > 1.2) {
+			continue;
+		}
+		float k = 1.0 - smoothstep(0.0, s.w, length(p.xz - s.xz));
+		if (k > c) {
+			c = k;
+			centre = s.xz;
+		}
+	}
+	return c;
+}
+
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -182,7 +212,9 @@ void fragment() {
 	} else {
 		rip = ripples(v_world.xz, water_time);
 	}
-	rip *= ripple_strength * 0.1 * (1.0 + v_rapids * 2.0);
+	vec2 landing;
+	float churned = churn(v_world, landing);
+	rip *= ripple_strength * 0.1 * (1.0 + v_rapids * 2.0 + churned * 3.5);
 	vec3 n = normalize(vec3(wave_n.x / wave_n.y - rip.x, 1.0, wave_n.z / wave_n.y - rip.y));
 	// down a cascade the surface is the curtain's own, roughened by the tumbling water
 	n = normalize(mix(n, mesh_n + vec3(rip.x, 0.0, rip.y) * 3.0, smoothstep(0.5, 0.9, v_rapids)));
@@ -193,7 +225,21 @@ void fragment() {
 		float n1 = vnoise(vec2(a * 1.4, v_along * 1.1 - water_time * 2.6));
 		float n2 = vnoise(vec2(a * 3.1 + 5.0, v_along * 2.6 - water_time * 3.4));
 		float n3 = vnoise(vec2(a * 7.0 - 3.0, v_along * 5.5 - water_time * 4.3));
-		white = clamp(v_rapids * (0.45 + 0.7 * smoothstep(0.25, 0.85, n1 * 0.5 + n2 * 0.33 + n3 * 0.22)), 0.0, 1.0);
+		white = clamp(v_rapids * (0.2 + 0.95 * smoothstep(0.35, 0.8, n1 * 0.5 + n2 * 0.33 + n3 * 0.22)), 0.0, 1.0);
+	}
+	// where falling water lands: foam boiling up at the centre, breaking into patches spreading out
+	if (churned > 0.001) {
+		vec2 off = v_world.xz - landing;
+		float r = length(off);
+		float ang = atan(off.y, off.x);
+		float spread = vnoise(vec2(r * 1.1 - water_time * 1.3, ang * 2.5 + r * 0.2)) * 0.6
+				+ vnoise(vec2(r * 2.6 - water_time * 2.0, ang * 5.0 - r * 0.4)) * 0.4;
+		float boil = vnoise(v_world.xz * 1.4 + vec2(water_time * 0.7, -water_time * 0.9)) * 0.6
+				+ vnoise(v_world.xz * 3.3 - vec2(water_time * 1.1, water_time * 0.5)) * 0.4;
+		float fine = smoothstep(0.3, 0.7, vnoise(v_world.xz * 5.0 + vec2(-water_time * 1.6, water_time * 1.2)));
+		float c = pow(churned, 1.2);
+		white = max(white, clamp(c * 1.8 * (0.35 + 0.65 * boil) * (0.55 + 0.45 * fine)
+				+ smoothstep(0.42, 0.72, spread * 0.65 + boil * 0.35) * churned * 0.9 * fine, 0.0, 1.0));
 	}
 	if (!FRONT_FACING && v_rapids < 0.5) {
 		// how near straight up you're looking at this bit of surface (bent a little by the ripples)
@@ -232,7 +278,7 @@ void fragment() {
 		}
 		// the bed through it: blurred and dulled the further the view goes through the water, then
 		// losing its light colour by colour
-		vec3 bed = textureLod(screen_tex, bent, clamp(path * bed_blur, 0.0, 4.5)).rgb;
+		vec3 bed = textureLod(screen_tex, bent, clamp(path * bed_blur, 0.0, 3.0)).rgb;
 		float luma = dot(bed, vec3(0.3, 0.55, 0.15));
 		bed = mix(bed, vec3(luma), clamp(path * bed_dull, 0.0, 0.85));
 		vec3 through = bed * exp(-absorb * path);
@@ -254,7 +300,7 @@ void fragment() {
 		foam *= smoothstep(0.35, 0.7, vnoise(v_world.xz * 2.4 - TIME * 0.06));
 		color = mix(color, foam_color, foam);
 		// white water: pale, churning, not see-through
-		float rush = max(white, smoothstep(0.3, 1.0, v_rapids) * 0.85);
+		float rush = max(white, smoothstep(0.3, 1.0, v_rapids) * 0.75);
 		color = mix(color, mix(rapids_color, foam_color, white), rush);
 		foam = max(foam, white);
 
@@ -263,7 +309,7 @@ void fragment() {
 
 		color = mix(color, color * 1.3 + vec3(0.03), streak * 0.45);  // (a river's slick lanes)
 		ALBEDO = color;
-		EMISSION = through * (1.0 - fresnel) * (1.0 - max(foam, rush)) + foam_color * white * 0.04;
+		EMISSION = through * (1.0 - fresnel) * (1.0 - max(foam, rush)) + foam_color * white * 0.3 * under_light;  // (foam stays white in shade, by day)
 		ALPHA = smoothstep(0.0, shore_fade, thickness);  // (fading in from the shore)
 		// a curtain is there however thin the water behind it, frayed at its sides
 		float fray = smoothstep(0.0, 0.18, v_side + white * 0.08) * smoothstep(1.0, 0.82, v_side - white * 0.08);

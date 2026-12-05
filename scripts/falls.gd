@@ -29,6 +29,12 @@ const MUFFLED_LEVEL := 0.45
 const MUFFLED_CUTOFF := 700.0
 const MUFFLE_RATE := 1.5
 
+## Where falling water lands the water below churns (plans/water-look.md): each Falls puts its
+## landing in one of the water shader's global `churn_0..7` (x, y, z: the landing; w: how far round
+## it the water churns, m). The first CHURN_SLOTS falls in the world get one.
+const CHURN_SLOTS := 8
+static var _churning: Array[Falls] = []
+
 static var _streaks: NoiseTexture2D
 static var _puff: GradientTexture2D
 
@@ -41,7 +47,8 @@ func _ready() -> void:
 	if sheet:
 		_build_sheet()
 	_build_spray()
-	_build_foam()
+	_churning.append(self)
+	_push_churn()
 	if drop >= TALL:
 		_build_mist()
 	_build_sound()
@@ -65,6 +72,25 @@ func _process(delta: float) -> void:
 	_muffle = move_toward(_muffle, 1.0 if inside else 0.0, delta * MUFFLE_RATE)
 	_bed.level = lerpf(1.0, MUFFLED_LEVEL, _muffle)
 	_bed.cutoff_hz = lerpf(9000.0, MUFFLED_CUTOFF, _muffle)
+
+
+func _exit_tree() -> void:
+	_churning.erase(self)
+	_push_churn()
+
+
+## How far round its landing (m) the water churns: a tall fall's wider.
+func churn_radius() -> float:
+	return width * 0.8 + drop * 0.25
+
+
+static func _push_churn() -> void:
+	for i in CHURN_SLOTS:
+		var spot := Vector4.ZERO
+		if i < _churning.size() and _churning[i].is_inside_tree():
+			var at := _churning[i].landing()
+			spot = Vector4(at.x, at.y, at.z, _churning[i].churn_radius())
+		RenderingServer.global_shader_parameter_set(StringName("churn_%d" % i), spot)
 
 
 ## How far out from the lip the water lands (m): a tall fall throws further.
@@ -160,26 +186,6 @@ func _build_spray() -> void:
 	spray.draw_pass_1 = quad
 	spray.visibility_aabb = AABB(Vector3(-width - 3, -1, -4), Vector3(width * 2 + 6, 6, 8))
 	add_child(spray)
-
-
-## A soft ring of foam on the water where it lands.
-func _build_foam() -> void:
-	var foam := MeshInstance3D.new()
-	foam.name = "Foam"
-	var quad := QuadMesh.new()
-	var r := width * 0.8 + drop * 0.25
-	quad.size = Vector2(r * 2.0, r * 2.0)
-	quad.orientation = PlaneMesh.FACE_Y
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_texture = _puff_texture()
-	mat.albedo_color = Color(0.95, 0.97, 1.0, 0.7)
-	mat.roughness = 0.7
-	quad.material = mat
-	foam.mesh = quad
-	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	foam.position = forward * reach() + Vector3.DOWN * (drop - 0.03)
-	add_child(foam)
 
 
 ## A tall fall's mist: a soft cloud over its pool, thickest low down.

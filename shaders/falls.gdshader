@@ -5,7 +5,8 @@ shader_type spatial;
 // frayed. Lit, so it takes the day's light; a touch of glow in the foam so it reads at dusk.
 render_mode blend_mix, cull_disabled, depth_draw_never, specular_schlick_ggx;
 
-uniform vec3 water_color : source_color = vec3(0.50, 0.70, 0.72);
+// (the same pale water as a cascade's white water: shaders/water.gdshader rapids_color)
+uniform vec3 water_color : source_color = vec3(0.55, 0.76, 0.76);
 uniform vec3 foam_color : source_color = vec3(0.94, 0.97, 1.0);
 uniform sampler2D streaks : repeat_enable, filter_linear_mipmap;
 // How fast it falls (UV per second at the bottom; it speeds up as it falls).
