@@ -130,7 +130,7 @@ shader_override_enabled = true
 shader_override = ExtResource("5_terrain_shader")
 show_checkered = false
 _shader_parameters = {
-&"sand_height": -0.05
+&"sand_height": -0.1
 }
 
 [sub_resource type="Resource" id="Layer_grass"]

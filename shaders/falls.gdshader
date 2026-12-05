@@ -14,7 +14,7 @@ uniform float speed = 0.55;
 // How many streaks across.
 uniform float across = 3.0;
 // See-through-ness of the clear water between the streaks.
-uniform float clear_alpha = 0.32;
+uniform float clear_alpha = 0.42;
 global uniform float water_time;
 
 void fragment() {
@@ -22,7 +22,9 @@ void fragment() {
 	float fall = UV.y * UV.y * 0.6 + UV.y * 0.4;  // (accelerating: the streaks stretch as they fall)
 	float s1 = texture(streaks, vec2(UV.x * across, fall * 1.1 - t * speed)).r;
 	float s2 = texture(streaks, vec2(UV.x * across * 2.3 + 0.37, fall * 2.4 - t * speed * 1.7)).r;
-	float streak = smoothstep(0.42, 0.78, s1 * 0.62 + s2 * 0.48);
+	// (and fine threads, like a cascade's: shaders/water.gdshader)
+	float s3 = texture(streaks, vec2(UV.x * across * 6.0 + 0.71, fall * 3.5 - t * speed * 2.3)).r;
+	float streak = smoothstep(0.42, 0.78, s1 * 0.55 + s2 * 0.4 + s3 * 0.22);
 	float lip = 1.0 - smoothstep(0.0, 0.14, UV.y);
 	float base = smoothstep(0.72, 1.0, UV.y);
 	float sides = smoothstep(0.0, 0.16, UV.x) * smoothstep(1.0, 0.84, UV.x);

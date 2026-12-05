@@ -62,6 +62,8 @@ uniform vec3 bed_color : source_color = vec3(0.36, 0.34, 0.24);
 uniform vec3 silt_color : source_color = vec3(0.62, 0.57, 0.42);
 // Below this much water (m) the bed is all mud.
 uniform float silt_depth = 2.5;
+// How much darker sand and silt are under the water (wet) than dry on the shore.
+uniform vec3 wet_sand = vec3(0.55, 0.6, 0.52);
 // Dirt paths: cells painted with this texture id (control map base texture; see
 // tools/generate_test_terrain.gd, or Terrain3D's texture paint tool) on walkable slopes.
 uniform vec3 path_color : source_color = vec3(0.66, 0.50, 0.34);
@@ -356,7 +358,9 @@ void surface_at(vec2 cell, ivec3 c, float h, float hp, float slope, float wy, fl
 	float pick = smoothstep(0.42, 0.58, vnoise(world / patch_size));
 	col = mix(grass_color, grass_color_2, pick);
 	layer = LAYER_GRASS;
-	if (hp < sand_height) { col = sand_color; layer = LAYER_SAND; }
+	// (sand under the water and just above it is wet: darker, drying pale up the beach; judged by the
+	// pixel's true height, not the lifted one. A river's shallow shelves read as a pale strip else)
+	if (hp < sand_height) { col = mix(sand_color * wet_sand, sand_color, smoothstep(WATER_LEVEL - 0.03, WATER_LEVEL + 0.06, wy)); layer = LAYER_SAND; }
 	if (hp < bed_height) { col = bed_color; layer = LAYER_DIRT; }
 	if (slope < dirt_slope) { col = dirt_color; layer = LAYER_DIRT; }
 	if (slope < rock_slope) { col = rock_color; layer = LAYER_ROCK; }
@@ -399,7 +403,7 @@ void surface_at(vec2 cell, ivec3 c, float h, float hp, float slope, float wy, fl
 		// under the water: silt over the shelves, mud in the deep (not the quarry's pit)
 		if (hp < bed_height && id != quarry_texture && slope >= rock_slope) {
 			float deep = smoothstep(0.6, silt_depth, WATER_LEVEL - hp);
-			col = mix(mix(silt_color, bed_color, 0.35 + 0.4 * vnoise(world * 0.31)), bed_color, deep);
+			col = mix(mix(silt_color * wet_sand, bed_color, 0.45 + 0.4 * vnoise(world * 0.31)), bed_color, deep);
 			layer = deep > 0.5 ? LAYER_DIRT : LAYER_SAND;
 		}
 		// Painted colour from Terrain3D's Color tool (white = unpainted).

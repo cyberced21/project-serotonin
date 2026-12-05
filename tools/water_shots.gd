@@ -35,13 +35,14 @@ func _run() -> void:
 	day_night.set("time", 0.42)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 
-	# from the east shore, looking out over the lake
-	var shore := LAKE + Vector2(25, 4)
+	# from the east shore, looking out over the lake (found by walking out to it: the lake changes)
+	var reach := _shore_reach()
+	var shore := LAKE + Vector2(reach + 3.0, 4)
 	_eye(Vector3(shore.x, _h(Vector3(shore.x, 0, shore.y)) + EYE, shore.y), Vector3(LAKE.x - 10, SURFACE, LAKE.y), false)
 	await _wait(2.0)
 	await _shot("lake_shore")
 	# low over the lake, the waves running across it, and the creek's current from its bank
-	_eye(Vector3(shore.x - 4, SURFACE + 0.6, shore.y), Vector3(LAKE.x - 6, SURFACE, LAKE.y + 2), false)
+	_eye(Vector3(LAKE.x + reach - 6.0, SURFACE + 0.6, shore.y), Vector3(LAKE.x - 6, SURFACE, LAKE.y + 2), false)
 	await _wait(1.0)
 	await _shot("lake_waves")
 	var creek: PackedVector2Array = load("res://scripts/world_map.gd").creek()
@@ -56,7 +57,7 @@ func _run() -> void:
 	await _wait(1.5)
 	await _shot("floating")
 	# under: across towards the shelf, up at the surface, down at the bed
-	_eye(Vector3(LAKE.x + 4, SURFACE - 1.6, LAKE.y), Vector3(LAKE.x + 20, SURFACE - 2.0, LAKE.y), true)
+	_eye(Vector3(LAKE.x + 4, SURFACE - 1.6, LAKE.y), Vector3(LAKE.x + reach - 12.0, SURFACE - 2.0, LAKE.y), true)
 	await _wait(1.5)
 	await _shot("under_across")
 	_eye(Vector3(LAKE.x + 2, SURFACE - 2.0, LAKE.y), Vector3(LAKE.x + 3.5, SURFACE + 2.0, LAKE.y + 0.5), true)
@@ -66,7 +67,7 @@ func _run() -> void:
 	await _wait(1.0)
 	await _shot("under_bed")
 	# the shelf's edge from below, looking back at the shore
-	_eye(Vector3(LAKE.x + 12, SURFACE - 1.0, LAKE.y), Vector3(LAKE.x + 24, SURFACE - 0.6, LAKE.y), true)
+	_eye(Vector3(LAKE.x + reach - 16.0, SURFACE - 1.0, LAKE.y), Vector3(LAKE.x + reach - 4.0, SURFACE - 0.6, LAKE.y), true)
 	await _wait(1.0)
 	await _shot("under_shelf")
 	# dusk, then night, under
@@ -94,6 +95,14 @@ func _eye(eye: Vector3, at: Vector3, swim: bool) -> void:
 	player.set("_pitch", atan2(d.y, Vector2(d.x, d.z).length()))
 	player.set("swimming", swim)
 	player.call("reset_physics_interpolation")
+
+
+## How far east of LAKE's middle its shore is (m): where the ground first rises out of the water.
+func _shore_reach() -> float:
+	var r := 4.0
+	while r < 120.0 and _h(Vector3(LAKE.x + r, 0, LAKE.y)) < SURFACE + 0.1:
+		r += 1.0
+	return r
 
 
 func _h(p: Vector3) -> float:

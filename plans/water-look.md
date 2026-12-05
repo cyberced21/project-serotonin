@@ -67,7 +67,12 @@ All four phases built and committed; after shots in `docs/images/water_look/afte
   lowered), so banks no longer zigzag along the 1 m grid and no sand spots the dry meadows.
   Frame time after it: 130 fps at the pool, 127 below the cascades; same test results.
 
-Left as it is / follow-ups:
-- From above the lower Veilwater still reads as a strip between sand banks.
-- The 12 m falls keeps its own sheet (the Hollow behind it); only its colour was matched.
-- `tools/water_shots.gd`'s lake spots now put the camera underwater (the lake was edited).
+- Follow-ups (phase 7): the river's banks are wet sand now, darker, judged by the pixel's true
+  height, and the sand line is lower (main.tscn `sand_height` -0.1), so grass comes nearly to the
+  water and from above the lower Veilwater no longer reads as a strip between pale banks; the 12 m
+  falls' sheet gets the cascades' fine threads and shows more teal (`clear_alpha` 0.42);
+  `tools/water_shots.gd` finds the lake's shore by walking out to it, so its spots are right again
+  (docs/images/water/ reshot). Frame time 129 / 127 fps; same test results.
+
+Left as it is:
+- The 12 m falls keeps its own sheet mesh (the Hollow behind it), only its look matched.
