@@ -14,6 +14,8 @@ var out := "res://docs/images/water_look/before"
 ## --only=a,b: just those shots; --no-perf: skip the frame time.
 var only: PackedStringArray = []
 var perf := true
+## --hide=a,b: hide those nodes' Surface (debugging which water is which).
+var hide: PackedStringArray = []
 
 
 func _initialize() -> void:
@@ -22,6 +24,8 @@ func _initialize() -> void:
 			out = "res://docs/images/water_look/" + a.trim_prefix("--out=")
 		elif a.begins_with("--only="):
 			only = a.trim_prefix("--only=").split(",")
+		elif a.begins_with("--hide="):
+			hide = a.trim_prefix("--hide=").split(",")
 		elif a == "--no-perf":
 			perf = false
 	_run.call_deferred()
@@ -42,6 +46,10 @@ func _run() -> void:
 	day_night.set("frozen", true)
 	day_night.set("time", 0.42)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
+	for n in root.find_children("*", "", true, false):
+		if hide.has(String(n.name)):
+			for c in n.find_children("*", "GeometryInstance3D", true, false):
+				(c as GeometryInstance3D).visible = false
 
 	# [name, where you stand (y: the floor, 0 for the ground), where you look (y: absolute, or over
 	#  the ground there if the fourth is true)]

@@ -23,6 +23,10 @@ extends Area3D
 const WIDE := 36.0
 ## The morning mist over the water: how high it reaches above the surface.
 const MIST_HEIGHT := 1.6
+## A raised pond's surface rim past its shore (tools/bake_layout.gd's _shore_outline PAST, m), and
+## how far below its water the land under that rim may lie before the rim would hang (_trim_surface).
+const SHORE_RIM := 2.6
+const HANG := 0.6
 
 static var _mist_material: FogMaterial
 
@@ -41,6 +45,55 @@ func _ready() -> void:
 	var surface := get_node_or_null("Surface") as GeometryInstance3D
 	if surface:
 		surface.set_instance_shader_parameter(&"waves", wave_scale)
+		if surface is MeshInstance3D:
+			_trim_surface(surface)
+
+
+## A raised pond's surface reaches a little past its shore (tools/bake_layout.gd: _shore_outline),
+## under its banks. Where the land past its shore is lower (where its stream spills out over a step)
+## that rim would hang in the air: those squares go (plans/water-look.md).
+func _trim_surface(surface: MeshInstance3D) -> void:
+	var mesh := surface.mesh as ArrayMesh
+	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
+	if outline.is_empty() or mesh == null or mesh.get_surface_count() != 1 or terrain == null or terrain.data == null:
+		return
+	var arrays := mesh.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_INDEX] != null:
+		return
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var keep := PackedInt32Array()
+	var xf := surface.global_transform
+	for t in range(0, verts.size(), 3):
+		var c := xf * ((verts[t] + verts[t + 1] + verts[t + 2]) / 3.0)
+		var h: float = terrain.data.get_height(c)
+		if is_nan(h) or h >= surface_height - HANG or _from_outline(Vector2(c.x, c.z)) > SHORE_RIM:
+			keep.append(t)
+	if keep.size() * 3 == verts.size():
+		return
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	for a in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV]:
+		if arrays[a] == null:
+			continue
+		var src: Variant = arrays[a]
+		var dst: Variant = src.duplicate()
+		dst.resize(keep.size() * 3)
+		for i in keep.size():
+			for j in 3:
+				dst[i * 3 + j] = src[keep[i] + j]
+		out[a] = dst
+	var trimmed := ArrayMesh.new()
+	trimmed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	trimmed.surface_set_material(0, mesh.surface_get_material(0))
+	surface.mesh = trimmed
+
+
+## How far `w` is from the outline's edge (m).
+func _from_outline(w: Vector2) -> float:
+	var d := INF
+	for i in outline.size():
+		d = minf(d, w.distance_to(Geometry2D.get_closest_point_to_segment(w, outline[i], outline[(i + 1) % outline.size()])))
+	return d
 
 
 ## The wispy mist every body of water shares; DayNightSky sets its density (thick at dawn, gone

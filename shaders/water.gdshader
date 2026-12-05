@@ -50,6 +50,14 @@ instance uniform float waves = 0.35;
 // A river's current (m/s): its ripples and streaks run downstream, the way given by the vertex
 // colour (red, blue: the x, z of the flow, 0..1 for -1..1). 0 for still water.
 instance uniform float flow_speed = 0.0;
+// A river's ribbon (flow_speed > 0, Creek._build_surface) carries more per vertex: UV2 = (its
+// current's speed, a share of flow_speed; its waves), easing into the still water it runs into and
+// quickening into a lip, and UV = (rapids: 0 smooth .. 1 white water tumbling down a step; metres
+// along it), COLOR.g = across it (0..1). The current carries the ripples and streaks along in two
+// phases a half period apart, cross-fading (a flow map), so they never smear where it speeds up.
+uniform float flow_period = 4.0;
+// White water: its churning foam, and the pale water between.
+uniform vec3 rapids_color : source_color = vec3(0.55, 0.76, 0.76);
 global uniform float water_time;
 global uniform vec2 wind_direction;
 uniform float ripple_strength = 0.22;
@@ -74,6 +82,11 @@ uniform bool debug_thickness = false;
 varying vec3 v_world;
 
 varying vec2 v_flow;
+varying float v_waves;
+varying float v_speed;
+varying float v_rapids;
+varying float v_along;
+varying float v_side;
 
 // Keep in step with Waves.WAVES (scripts/autoload/waves.gd): angle off the wind, wavelength, height.
 const vec3 WAVES[4] = vec3[](vec3(0.0, 7.0, 0.05), vec3(0.5, 4.3, 0.035), vec3(-0.6, 2.9, 0.022), vec3(1.1, 1.9, 0.012));
@@ -128,26 +141,61 @@ float vnoise(vec2 p) {
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_flow = COLOR.rb * 2.0 - 1.0;
+	v_waves = waves;
+	v_speed = 0.0;
+	v_rapids = 0.0;
+	v_along = 0.0;
+	v_side = 0.5;
+	if (flow_speed > 0.0) {  // (a river's ribbon: how its water moves, per vertex)
+		v_speed = flow_speed * UV2.x;
+		v_waves = UV2.y;
+		v_rapids = UV.x;
+		v_along = UV.y;
+		v_side = COLOR.g;
+	}
 	vec3 n;
-	VERTEX += gerstner(v_world.xz, waves, n);  // (an offset: a surface is moved, never turned or scaled)
+	VERTEX += gerstner(v_world.xz, v_waves, n);  // (an offset: a surface is moved, never turned or scaled)
 }
 
 void fragment() {
 	// the waves' normal, per pixel, bent by the ripples (carried downstream on a river)
+	vec3 mesh_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);  // (up, but down a cascade's curtain)
 	vec3 wave_n;
-	gerstner(v_world.xz, waves, wave_n);
+	gerstner(v_world.xz, v_waves, wave_n);
 	vec2 flow = flow_speed > 0.0 ? normalize(v_flow + vec2(0.0001)) : vec2(0.0);
-	vec2 drift = flow * flow_speed * water_time;
-	vec2 rip = ripples(v_world.xz - drift, water_time) * ripple_strength * 0.1;
-	vec3 n = normalize(vec3(wave_n.x / wave_n.y - rip.x, 1.0, wave_n.z / wave_n.y - rip.y));
+	vec2 across = vec2(-flow.y, flow.x);
+	vec2 rip;
 	// a river's streaks: long, faint lanes of slicker water running with the current
 	float streak = 0.0;
-	if (flow_speed > 0.0) {
-		vec2 across = vec2(-flow.y, flow.x);
-		vec2 q = vec2(dot(v_world.xz, flow) * 0.35 - flow_speed * water_time * 0.35, dot(v_world.xz, across) * 2.2);
-		streak = smoothstep(0.55, 0.85, vnoise(q)) * 0.6 + smoothstep(0.6, 0.9, vnoise(q * 2.3 + 7.0)) * 0.4;
+	if (v_speed > 0.001) {
+		float ph0 = fract(water_time / flow_period);
+		float ph1 = fract(water_time / flow_period + 0.5);
+		float w0 = 1.0 - abs(1.0 - 2.0 * ph0);  // (each phase fades out as it resets)
+		vec2 p0 = v_world.xz - flow * v_speed * ph0 * flow_period;
+		vec2 p1 = v_world.xz - flow * v_speed * ph1 * flow_period + vec2(3.7, 1.9);
+		rip = mix(ripples(p1, water_time), ripples(p0, water_time), w0);
+		vec2 q0 = vec2(dot(p0, flow) * 0.35, dot(v_world.xz, across) * 2.2);
+		vec2 q1 = vec2(dot(p1, flow) * 0.35, dot(v_world.xz, across) * 2.2 + 11.0);
+		float s0 = smoothstep(0.55, 0.85, vnoise(q0)) * 0.6 + smoothstep(0.6, 0.9, vnoise(q0 * 2.3 + 7.0)) * 0.4;
+		float s1 = smoothstep(0.55, 0.85, vnoise(q1)) * 0.6 + smoothstep(0.6, 0.9, vnoise(q1 * 2.3 + 7.0)) * 0.4;
+		streak = mix(s1, s0, w0) * smoothstep(0.0, 0.6, v_speed / flow_speed);
+	} else {
+		rip = ripples(v_world.xz, water_time);
 	}
-	if (!FRONT_FACING) {
+	rip *= ripple_strength * 0.1 * (1.0 + v_rapids * 2.0);
+	vec3 n = normalize(vec3(wave_n.x / wave_n.y - rip.x, 1.0, wave_n.z / wave_n.y - rip.y));
+	// down a cascade the surface is the curtain's own, roughened by the tumbling water
+	n = normalize(mix(n, mesh_n + vec3(rip.x, 0.0, rip.y) * 3.0, smoothstep(0.5, 0.9, v_rapids)));
+	// white water: churning foam tumbling down (along the ribbon), broken across it
+	float white = 0.0;
+	if (v_rapids > 0.001) {
+		float a = dot(v_world.xz, across);
+		float n1 = vnoise(vec2(a * 1.4, v_along * 1.1 - water_time * 2.6));
+		float n2 = vnoise(vec2(a * 3.1 + 5.0, v_along * 2.6 - water_time * 3.4));
+		float n3 = vnoise(vec2(a * 7.0 - 3.0, v_along * 5.5 - water_time * 4.3));
+		white = clamp(v_rapids * (0.45 + 0.7 * smoothstep(0.25, 0.85, n1 * 0.5 + n2 * 0.33 + n3 * 0.22)), 0.0, 1.0);
+	}
+	if (!FRONT_FACING && v_rapids < 0.5) {
 		// how near straight up you're looking at this bit of surface (bent a little by the ripples)
 		vec3 up_ray = normalize((INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz);
 		float c = dot(up_ray, n);
@@ -205,14 +253,21 @@ void fragment() {
 		foam = max(foam, wash * smoothstep(0.45, 0.6, vnoise(v_world.xz * 5.0 + TIME * 0.05)));
 		foam *= smoothstep(0.35, 0.7, vnoise(v_world.xz * 2.4 - TIME * 0.06));
 		color = mix(color, foam_color, foam);
+		// white water: pale, churning, not see-through
+		float rush = max(white, smoothstep(0.3, 1.0, v_rapids) * 0.85);
+		color = mix(color, mix(rapids_color, foam_color, white), rush);
+		foam = max(foam, white);
 
 		// more of the sky at grazing angles (Fresnel), less of what's under it
 		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * reflectivity;
 
 		color = mix(color, color * 1.3 + vec3(0.03), streak * 0.45);  // (a river's slick lanes)
 		ALBEDO = color;
-		EMISSION = through * (1.0 - fresnel) * (1.0 - foam);
+		EMISSION = through * (1.0 - fresnel) * (1.0 - max(foam, rush)) + foam_color * white * 0.04;
 		ALPHA = smoothstep(0.0, shore_fade, thickness);  // (fading in from the shore)
+		// a curtain is there however thin the water behind it, frayed at its sides
+		float fray = smoothstep(0.0, 0.18, v_side + white * 0.08) * smoothstep(1.0, 0.82, v_side - white * 0.08);
+		ALPHA = mix(ALPHA, fray, smoothstep(0.5, 0.9, v_rapids));
 		ROUGHNESS = mix(0.06, 0.6, foam);  // a crisp mirror for the sky, sharp sun glints off the ripples
 		SPECULAR = 0.5;
 		if (debug_thickness) {

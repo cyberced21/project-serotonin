@@ -14,6 +14,9 @@ const TALL := 5.0
 @export var drop := 2.0
 @export var width := 3.0
 @export var forward := Vector3.FORWARD
+## Whether it hangs its own sheet: a waterfall does; a cascade's falling water is the river's own
+## ribbon bending over the lip (Creek._curtain, plans/water-look.md).
+@export var sheet := true
 
 ## Its sound (plans/frostveil.md, phase 6): a waterfall roars (audio/ambience/falls.mp3), heard far
 ## and muffled through the rock in the Veiled Hollow; a cascade babbles (cascade.mp3) close by.
@@ -35,7 +38,8 @@ var _muffle := 0.0
 
 func _ready() -> void:
 	add_to_group("falls")
-	_build_sheet()
+	if sheet:
+		_build_sheet()
 	_build_spray()
 	_build_foam()
 	if drop >= TALL:
@@ -65,7 +69,16 @@ func _process(delta: float) -> void:
 
 ## How far out from the lip the water lands (m): a tall fall throws further.
 func reach() -> float:
-	return 0.35 + drop * 0.18
+	return reach_for(drop)
+
+
+static func reach_for(h: float) -> float:
+	return 0.35 + h * 0.18
+
+
+## How wide (m) the water falls at the lip, from a stream `half` m half-wide: a tall one fans wider.
+static func width_for(half: float, h: float) -> float:
+	return maxf(half * 2.0, 2.0 + h * 0.3)
 
 
 ## Where the water lands, in world space.
@@ -95,12 +108,12 @@ func _build_sheet() -> void:
 	mat.shader = SHADER
 	mat.set_shader_parameter(&"streaks", _streak_texture())
 	mat.set_shader_parameter(&"across", maxf(width * 0.9, 1.5))
-	var sheet := MeshInstance3D.new()
-	sheet.name = "Sheet"
-	sheet.mesh = st.commit()
-	sheet.material_override = mat
-	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(sheet)
+	var curtain := MeshInstance3D.new()
+	curtain.name = "Sheet"
+	curtain.mesh = st.commit()
+	curtain.material_override = mat
+	curtain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(curtain)
 
 
 func _build_spray() -> void:

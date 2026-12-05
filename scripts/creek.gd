@@ -23,6 +23,19 @@ const FLOW := 0.45
 const SURFACE_MARGIN := 1.5
 ## Its waves (WaterBody.wave_scale): barely any, the current's ripples are what shows.
 const WAVES := 0.06
+## Its surface eases into still water it runs into over this far (m) from that water's shore.
+const STILL_RUN := 5.0
+## It quickens and whitens (up to LIP_WHITE rapids) over this far (m) up to a lip.
+const LIP_RUN := 4.0
+const LIP_WHITE := 0.4
+## At a cascade's lip it reaches only this far (m) past its channel; its curtain has this many rows.
+const LIP_MARGIN := 0.3
+const CURTAIN_ROWS := 8
+## Its edges are trimmed to the land (_trim): sampled this often (m), tucked this far under a bank,
+## stopped short of land this far below the water past its channel.
+const TRIM_STEP := 0.25
+const TUCK := 0.4
+const HANG := 0.6
 
 ## Half the channel's width (m) and whether its stretches hold fish.
 var half_width := WorldMap.CREEK_HALF_WIDTH
@@ -104,32 +117,43 @@ static func in_other_water(p: Vector2) -> bool:
 	return LayoutWater.in_pond(p, 1.0)
 
 
+## One ribbon of water from its source to its mouth (plans/water-look.md), each vertex carrying how
+## the water moves there (the shader reads them: shaders/water.gdshader):
+##   COLOR.rb  the way downstream;            COLOR.g  across it, 0 (left) .. 1 (right);
+##   UV.x      rapids, 0 smooth .. 1 white water tumbling down a step;  UV.y  metres along it;
+##   UV2.x     its current's speed, a share of FLOW;                     UV2.y its waves.
+## It eases into the still water it runs into (the same waves, no current: no seam where the two
+## overlap) and quickens and whitens into each lip. Down a cascade it bends over the lip and falls
+## to the water below as a curtain of white water; a waterfall (Falls.TALL) has its own sheet.
 func _build_surface(pts: PackedVector2Array) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = WATER_SHADER
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var along := PackedFloat32Array()  # (m from the source, at each point)
+	along.resize(pts.size())
+	for k in range(1, pts.size()):
+		along[k] = along[k - 1] + pts[k - 1].distance_to(pts[k])
+	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D if is_inside_tree() else null
+	var rows: Array[Dictionary] = []  # one per point: its row of the ribbon
+	for k in pts.size():
+		rows.append(_trim(_row(pts, k, along), terrain))
 	for k in pts.size() - 1:
-		var a := pts[k]
-		var b := pts[k + 1]
-		if (_covered(a) and _covered(b)) or drops.has(k + 1):  # (no surface across a drop: the falls are there)
+		if _covered(pts[k]) and _covered(pts[k + 1]):
 			continue
-		var na := across(pts, k) * (half_width + SURFACE_MARGIN)
-		var nb := across(pts, k + 1) * (half_width + SURFACE_MARGIN)
-		var ya := level_at(k)
-		var yb := level_at(k + 1)
-		var al := Vector3(a.x - na.x, ya, a.y - na.y)
-		var ar := Vector3(a.x + na.x, ya, a.y + na.y)
-		var bl := Vector3(b.x - nb.x, yb, b.y - nb.y)
-		var br := Vector3(b.x + nb.x, yb, b.y + nb.y)
-		# the way downstream at each end, in the vertex colour (the shader runs its ripples and
-		# streaks along it)
-		var down_a := _flow_color(across(pts, k))
-		var down_b := _flow_color(across(pts, k + 1))
-		for v: Array in [[al, down_a], [bl, down_b], [ar, down_a], [ar, down_a], [bl, down_b], [br, down_b]]:
-			st.set_normal(Vector3.UP)
-			st.set_color(v[1])
-			st.add_vertex(v[0])
+		var b: Dictionary = rows[k + 1]
+		if drops.has(k + 1):  # (the lip: the water above runs right up to it, narrowing to the falls)
+			var drop := level_at(k) - level_at(k + 1)
+			b = b.duplicate()
+			b["p"] = lip_at(pts, k + 1, terrain)
+			b["y"] = level_at(k)
+			b["half"] = _lip_half(drop)
+			b = _trim(b, terrain)
+			_strip(st, rows[k], b)
+			if drop > 0.05 and drop < Falls.TALL:
+				_curtain(st, pts, k + 1, b, drop)
+			continue
+		_strip(st, rows[k], b)
 	var surface := MeshInstance3D.new()
 	surface.name = "Surface"
 	surface.mesh = st.commit()
@@ -138,6 +162,147 @@ func _build_surface(pts: PackedVector2Array) -> void:
 	surface.set_instance_shader_parameter(&"waves", WAVES)
 	surface.set_instance_shader_parameter(&"flow_speed", FLOW)
 	add_child(surface)
+
+
+## The ribbon's row at point k: where (centre, across, height, half width), how far along, and how
+## the water moves there (rapids, speed, waves).
+func _row(pts: PackedVector2Array, k: int, along: PackedFloat32Array) -> Dictionary:
+	var p := pts[k]
+	# still water it runs into: its waves, no current (the same surface where they overlap)
+	var still := 0.0
+	var still_waves := WAVES
+	for pond in LayoutWater.ponds():
+		var d := LayoutWater.shore_distance(pond, p)
+		var t := 1.0 - smoothstep(-0.5, STILL_RUN, d)
+		if t > still:
+			still = t
+			still_waves = 1.0 if float(pond["reach"]) * 2.0 + 8.0 >= WaterBody.WIDE else 0.3
+	# the run up to the next lip: quicker, whiter
+	var to_lip := INF
+	for d in drops:
+		if d > k:
+			to_lip = minf(to_lip, along[d] - along[k])
+	var lip := 1.0 - smoothstep(0.0, LIP_RUN, to_lip)
+	return {
+		"p": p, "right": across(pts, k), "y": level_at(k), "half": half_width + SURFACE_MARGIN,
+		"along": along[k], "rapids": LIP_WHITE * lip, "speed": (1.0 + 2.0 * lip) * (1.0 - still),
+		"waves": lerpf(WAVES, still_waves, still), "n": Vector3.UP,
+	}
+
+
+## Row `r` with each side reaching only as far as the water can (`half_l`, `half_r`): a little
+## under its bank where the land rises past the water, and not out over lower land beside it (by a
+## step, a cliff, a dip in the bank) where it would hang in the air.
+func _trim(r: Dictionary, terrain: Terrain3D) -> Dictionary:
+	var most := float(r["half"])
+	r["half_l"] = most
+	r["half_r"] = most
+	if terrain == null or terrain.data == null:
+		return r
+	var p: Vector2 = r["p"]
+	var right: Vector2 = r["right"]
+	var y := float(r["y"])
+	for s: float in [-1.0, 1.0]:
+		var edge := most
+		var d := minf(half_width * 0.5, most)
+		while d <= most:
+			var w := p + right * s * d
+			var h: float = terrain.data.get_height(Vector3(w.x, 0.0, w.y))
+			if not is_nan(h) and h >= y:  # (the bank: tuck in under it)
+				edge = minf(d + TUCK, most)
+				break
+			if (is_nan(h) or h < y - HANG) and d > half_width:  # (lower land past the channel)
+				edge = maxf(d - TRIM_STEP, half_width)
+				break
+			d += TRIM_STEP
+		r["half_r" if s > 0.0 else "half_l"] = edge
+	return r
+
+
+## Where the land actually drops away at drop d (its stretch's lip): along the line from the point
+## before it, the first place its middle falls below halfway down the step; the drawn point if the
+## land doesn't say (no terrain). Its water's lip and its Falls are put there, not out over the drop.
+func lip_at(pts: PackedVector2Array, d: int, terrain: Terrain3D) -> Vector2:
+	if terrain == null or terrain.data == null or d <= 0:
+		return pts[d]
+	var mid := (level_at(d - 1) + level_at(d)) * 0.5
+	var a := pts[d - 1]
+	var b := pts[mini(d + 1, pts.size() - 1)]
+	var n := int(ceil(a.distance_to(b) / 0.1))
+	for i in range(1, n + 1):
+		var w := a.lerp(b, float(i) / n)
+		var h: float = terrain.data.get_height(Vector3(w.x, 0.0, w.y))
+		if is_nan(h) or h < mid:
+			return a.lerp(b, maxf(float(i) - 1.5, 0.0) / n)
+	return pts[d]
+
+
+## The half width of the water at a lip: the falls' own for a waterfall, else just past the channel
+## (it mustn't hang out past the rock either side of the drop).
+func _lip_half(drop: float) -> float:
+	return Falls.width_for(half_width, drop) * 0.5 if drop >= Falls.TALL else half_width + LIP_MARGIN
+
+
+## A quad of the ribbon from row a to row b (two triangles, upward from the top side).
+func _strip(st: SurfaceTool, a: Dictionary, b: Dictionary) -> void:
+	var corners := []
+	for r: Dictionary in [a, b]:
+		var p: Vector2 = r["p"]
+		var dir: Vector2 = r["right"]
+		var nl := dir * float(r.get("half_l", r["half"]))
+		var nr := dir * float(r.get("half_r", r["half"]))
+		var left := Vector3(p.x - nl.x, r["y"], p.y - nl.y)
+		var right := Vector3(p.x + nr.x, r["y"], p.y + nr.y)
+		if r.has("at"):  # (a curtain's row: placed in 3D)
+			left = r["at"] - r["side"] * float(r["half"])
+			right = r["at"] + r["side"] * float(r["half"])
+		corners.append([left, right, r])
+	var al: Vector3 = corners[0][0]
+	var ar: Vector3 = corners[0][1]
+	var bl: Vector3 = corners[1][0]
+	var br: Vector3 = corners[1][1]
+	for v: Array in [[al, a, 0.0], [bl, b, 0.0], [ar, a, 1.0], [ar, a, 1.0], [bl, b, 0.0], [br, b, 1.0]]:
+		var r: Dictionary = v[1]
+		var c := _flow_color(r["right"])
+		c.g = v[2]
+		st.set_color(c)
+		st.set_normal(r["n"])
+		st.set_uv(Vector2(r["rapids"], r["along"]))
+		st.set_uv2(Vector2(r["speed"], r["waves"]))
+		st.add_vertex(v[0])
+
+
+## Down a cascade at drop d: the water bends over the lip (`lip`, its row) and falls, arcing out, to
+## the water below, white all the way (as Falls' sheet would: it lands where Falls puts its spray).
+func _curtain(st: SurfaceTool, pts: PackedVector2Array, d: int, lip: Dictionary, drop: float) -> void:
+	var dir := pts[mini(d + 2, pts.size() - 1)] - pts[maxi(d - 2, 0)]
+	var fwd := Vector3(dir.x, 0.0, dir.y).normalized()
+	var side := Vector3.UP.cross(fwd).normalized() * -1.0  # (to the right, looking downstream, as `across`)
+	var right := Vector2(side.x, side.z)
+	var reach := Falls.reach_for(drop)
+	var top := Vector3(float(lip["p"].x), float(lip["y"]), float(lip["p"].y))
+	var prev := lip.duplicate()
+	prev["rapids"] = maxf(float(prev["rapids"]), LIP_WHITE)
+	var dist := float(lip["along"])
+	var last := top
+	for i in range(1, CURTAIN_ROWS + 1):
+		var v := float(i) / CURTAIN_ROWS
+		var at := top + fwd * reach * (1.0 - pow(1.0 - v, 2.0)) + Vector3.DOWN * (drop + 0.12) * v
+		dist += at.distance_to(last)
+		var slope := (at - last).normalized()
+		var n := slope.cross(side).normalized()
+		if n.y + n.dot(fwd) < 0.0:
+			n = -n
+		var row := {
+			"p": Vector2(at.x, at.z), "at": at, "side": side, "right": right, "y": at.y,
+			"half": float(lip["half"]) + 0.12 * drop * v, "along": dist, "rapids": 1.0,
+			"speed": 3.0, "waves": 0.0, "n": n,
+		}
+		if i == 1:
+			prev["n"] = n.lerp(Vector3.UP, 0.5).normalized()
+		_strip(st, prev, row)
+		prev = row
+		last = at
 
 
 ## The way downstream (from the unit vector across, to its right), as the shader reads it.
@@ -219,6 +384,7 @@ static func across(pts: PackedVector2Array, k: int) -> Vector2:
 ## Falling water at each drop (Falls, plans/frostveil.md): from the end of the stretch above, as
 ## wide as the stream (a tall one fans wider).
 func _build_falls(pts: PackedVector2Array) -> void:
+	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D if is_inside_tree() else null
 	for j in drops.size():
 		var d := drops[j]
 		if d <= 0 or d >= pts.size():
@@ -231,7 +397,9 @@ func _build_falls(pts: PackedVector2Array) -> void:
 		var falls := Falls.new()
 		falls.name = "Falls%d" % (j + 1)
 		falls.drop = drop
-		falls.width = maxf(half_width * 2.0, 2.0 + drop * 0.3)
+		falls.width = Falls.width_for(half_width, drop)
+		falls.sheet = drop >= Falls.TALL  # (a cascade's falling water is the ribbon's curtain)
 		falls.forward = Vector3(dir.x, 0.0, dir.y).normalized()
-		falls.position = Vector3(pts[d].x, top, pts[d].y)
+		var lip := lip_at(pts, d, terrain)
+		falls.position = Vector3(lip.x, top, lip.y)
 		add_child(falls)
