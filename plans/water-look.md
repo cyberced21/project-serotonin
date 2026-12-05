@@ -47,3 +47,24 @@ Before shots: `docs/images/water_look/before/` (tools/water_look_shots.gd, --out
 4. **Churn**: Falls registers its landing (global shader params `churn_0..7`), the water shader
    foams and ripples round it; the foam disc goes. The falls sheet takes the water's colours.
 5. **Check**: water tests, after shots from the same spots, frame time at the pool.
+
+## Done (2026-12-04)
+
+All four phases built and committed; after shots in `docs/images/water_look/after/` (same spots as
+`before/`: `tools/water_look_shots.gd --out=after`).
+
+- Phase 1 (7f5ebc7): one look. Phases 2-3 (c932b2b): the ribbon. Phase 4 (eccfc0f): churn.
+- Found while building: at every step the land drops away before the drawn drop point, so the old
+  lip and Falls sat 1-3 m out in the air (the "glass panes"); `Creek.lip_at` finds the real edge.
+  Ribbon edges and raised ponds' rims are trimmed to the land (`Creek._trim`,
+  `WaterBody._trim_surface`). `tools/probe_hanging_water.gd` lists any water still hanging.
+- Frame time (vsync off, 1920x1080 window): at the pool 133 -> 130 fps, below the cascades 127 -> 130.
+- Tests: test_water, test_swim, test_frostveil, test_fishing pass; test_creek ("banks rise out of the
+  water", 17 sunk) and test_dog (wading) fail as they did before this work (the lake edits).
+
+Left as it is / follow-ups:
+- The sandy river banks zigzag along the terrain's 1 m grid (the terrain shader's ragged texture
+  border, not the water); from above the lower Veilwater still reads as a strip between sand banks.
+- A cascade's curtain seen side-on from close by is quite white and flat.
+- The 12 m falls keeps its own sheet (the Hollow behind it); only its colour was matched.
+- `tools/water_shots.gd`'s lake spots now put the camera underwater (the lake was edited).
