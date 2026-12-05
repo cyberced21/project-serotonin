@@ -60,7 +60,7 @@ All four phases built and committed; after shots in `docs/images/water_look/afte
   `WaterBody._trim_surface`). `tools/probe_hanging_water.gd` lists any water still hanging.
 - Frame time (vsync off, 1920x1080 window): at the pool 133 -> 130 fps, below the cascades 127 -> 130.
 - Tests: test_water, test_swim, test_frostveil, test_fishing pass; test_creek ("banks rise out of the
-  water", 17 sunk) and test_dog (wading) fail as they did before this work (the lake edits).
+  water", 17 sunk) and test_dog (wading) fail as they did on the base commit 69c679f (checked: creek the same, dog 7 failures there vs 5 here).
 
 Left as it is / follow-ups:
 - The sandy river banks zigzag along the terrain's 1 m grid (the terrain shader's ragged texture
