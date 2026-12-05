@@ -11,12 +11,19 @@ const EYE := 1.6
 var player: CharacterBody3D
 var terrain: Terrain3D
 var out := "res://docs/images/water_look/before"
+## --only=a,b: just those shots; --no-perf: skip the frame time.
+var only: PackedStringArray = []
+var perf := true
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = "res://docs/images/water_look/" + a.trim_prefix("--out=")
+		elif a.begins_with("--only="):
+			only = a.trim_prefix("--only=").split(",")
+		elif a == "--no-perf":
+			perf = false
 	_run.call_deferred()
 
 
@@ -51,13 +58,15 @@ func _run() -> void:
 		["valley_high", Vector3(30.0, 40.0, 20.0), Vector3(-15.0, 8.0, 45.0), false],
 	]
 	for s: Array in shots:
+		if not only.is_empty() and not only.has(s[0]):
+			continue
 		_eye(s[1], s[2], s[3])
 		await _wait(1.5)
 		await _shot(s[0])
 
 	# frame time, vsync off, standing still at the pool (as tools/frostveil_shots.gd)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	for s: Array in [shots[2], shots[5]]:
+	for s: Array in ([shots[2], shots[5]] if perf else []):
 		_eye(s[1], s[2], s[3])
 		await _wait(2.0)
 		var times: Array[float] = []

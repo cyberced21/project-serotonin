@@ -14,19 +14,33 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specul
 // about 49° round the vertical), and outside it a dark mirror of the water itself.
 // Use on a subdivided PlaneMesh (≈1 m per quad) or strip at the water level.
 
+// One look for every water (plans/water-look.md): even a hand's depth has the water's own tint,
+// the bed under it blurred and dulled the deeper it lies, the colour deepening smoothly from the
+// shallows' green-teal to the deep's blue, the shore fading out softly.
 // Light lost per metre of water the view passes through, per colour.
-uniform vec3 absorb = vec3(0.42, 0.11, 0.08);
-// The water's own colour (light scattered back out of it), and how quickly it fills in (per m).
-uniform vec3 deep_color : source_color = vec3(0.04, 0.20, 0.26);
-uniform float scatter = 0.35;
+uniform vec3 absorb = vec3(0.85, 0.32, 0.24);
+// The water's own colour (light scattered back out of it): green-teal in the shallows, blue in the
+// deep (by `deep_at` m of view through it), and how quickly it fills in (per m).
+uniform vec3 shallow_color : source_color = vec3(0.10, 0.36, 0.34);
+uniform vec3 deep_color : source_color = vec3(0.03, 0.17, 0.25);
+uniform float deep_at = 3.5;
+uniform float scatter = 1.4;
+// The bed seen through it: blurred (screen mip levels per m of view through the water) and dulled
+// (its colour drained towards its brightness, `bed_dull` at a metre).
+uniform float bed_blur = 2.2;
+uniform float bed_dull = 0.55;
+// The water fades in over this much depth (m) at the shore: no hard edge.
+uniform float shore_fade = 0.07;
+// How white the faint, broken foam along the shore gets at most.
+uniform float shore_foam = 0.4;
 // How far the ripples bend the view through the water (screen fraction, at a metre of water).
 uniform float refraction = 0.025;
 // Metres of water the debug view shows as white.
 uniform float clarity_depth = 1.1;
 
 uniform vec3 foam_color : source_color = vec3(0.95, 0.98, 1.0);
-// Water thinner than this (m) foams up along the shore, in a broken, drifting band.
-uniform float foam_depth = 0.05;
+// Water thinner than this (m) foams up faintly along the shore, in a broken, drifting band.
+uniform float foam_depth = 0.14;
 
 // The waves (plans/water.md): a few Gerstner waves running with the wind, the same sum and the
 // same clock (water_time) as the Waves autoload, so what floats rides what you see. Each body of
@@ -168,31 +182,37 @@ void fragment() {
 		} else if (bent_raw > 0.0) {
 			path = max(length(bent_at.xyz / bent_at.w) - surface_dist, 0.0);
 		}
-		vec3 through = textureLod(screen_tex, bent, 0.0).rgb * exp(-absorb * path);
-		vec3 color = deep_color * (1.0 - exp(-scatter * path));
+		// the bed through it: blurred and dulled the further the view goes through the water, then
+		// losing its light colour by colour
+		vec3 bed = textureLod(screen_tex, bent, clamp(path * bed_blur, 0.0, 4.5)).rgb;
+		float luma = dot(bed, vec3(0.3, 0.55, 0.15));
+		bed = mix(bed, vec3(luma), clamp(path * bed_dull, 0.0, 0.85));
+		vec3 through = bed * exp(-absorb * path);
+		vec3 own = mix(shallow_color, deep_color, smoothstep(0.0, deep_at, path));
+		vec3 color = own * (1.0 - exp(-scatter * path));
 		float k = clamp(thickness / clarity_depth, 0.0, 1.0);
 
-		// shore foam: a band that breaks up and drifts, lapping in and out (and further on the lake,
+		// shore foam: faint, soft and broken, drifting and lapping in and out (further on the lake,
 		// with its bigger waves: the crests' own lift is already in the thickness), and a thin wash
 		// line left a little further out by the last lap, fading as it goes back
-		float broken = vnoise(v_world.xz * 1.6 + vec2(TIME * 0.15, -TIME * 0.11));
+		float broken = vnoise(v_world.xz * 1.3 + vec2(TIME * 0.12, -TIME * 0.09));
 		float lap = 0.5 + 0.5 * sin(water_time * 0.9 + broken * 5.0 + dot(v_world.xz, normalize(wind_direction)) * 0.35);
-		float edge = foam_depth * (0.5 + broken) * (0.8 + 0.4 * lap) * (1.0 + 0.25 * waves);
-		float foam = 1.0 - smoothstep(edge * 0.55, edge, thickness);
+		float edge = foam_depth * (0.4 + broken) * (0.8 + 0.4 * lap) * (1.0 + 0.25 * waves);
+		float foam = (1.0 - smoothstep(edge * 0.2, edge, thickness)) * shore_foam;
 		float wash_at = edge * (1.5 + 0.5 * (1.0 - lap));
-		float wash = (1.0 - smoothstep(0.0, edge * 0.1, abs(thickness - wash_at))) * (0.25 + 0.3 * lap)
+		float wash = (1.0 - smoothstep(0.0, edge * 0.15, abs(thickness - wash_at))) * (0.2 + 0.25 * lap)
 				* smoothstep(0.3, 0.8, waves);  // (only where real waves wash up: the lake)
-		foam = max(foam, wash * step(0.5, vnoise(v_world.xz * 5.0 + TIME * 0.05)));
-		foam *= step(0.45, vnoise(v_world.xz * 3.0 - TIME * 0.08) + foam * 0.4);
-		color = mix(color, foam_color, foam * 0.85);
+		foam = max(foam, wash * smoothstep(0.45, 0.6, vnoise(v_world.xz * 5.0 + TIME * 0.05)));
+		foam *= smoothstep(0.35, 0.7, vnoise(v_world.xz * 2.4 - TIME * 0.06));
+		color = mix(color, foam_color, foam);
 
 		// more of the sky at grazing angles (Fresnel), less of what's under it
 		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * reflectivity;
 
 		color = mix(color, color * 1.3 + vec3(0.03), streak * 0.45);  // (a river's slick lanes)
 		ALBEDO = color;
-		EMISSION = through * (1.0 - fresnel) * (1.0 - foam * 0.85);
-		ALPHA = 1.0;
+		EMISSION = through * (1.0 - fresnel) * (1.0 - foam);
+		ALPHA = smoothstep(0.0, shore_fade, thickness);  // (fading in from the shore)
 		ROUGHNESS = mix(0.06, 0.6, foam);  // a crisp mirror for the sky, sharp sun glints off the ripples
 		SPECULAR = 0.5;
 		if (debug_thickness) {
