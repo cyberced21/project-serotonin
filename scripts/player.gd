@@ -249,6 +249,7 @@ var _crouch := 0.0  # 0 = standing, 1 = fully crouched
 var _stand_probe := CapsuleShape3D.new()
 
 var _target: ResourceNode
+var _dig_rock: Node  # the voxel spike's VoxelRock under the crosshair (when no _target is)
 ## What E talks to: a villager, or anything else with prompt() / interact() / set_highlighted()
 ## (the noticeboard).
 var _talk_target: Node
@@ -542,6 +543,8 @@ func _physics_process(delta: float) -> void:
 			_charge = 0.0 if _charge < 0.0 else _charge + delta  # Power swing: hold, then let go
 		elif _target:
 			_swing(_target.tool_type)
+		elif _dig_rock:
+			_swing(&"pickaxe")
 		elif spearfishing.can_thrust():
 			spearfishing.thrust()
 		elif rodfishing.can_cast() and Input.is_action_just_pressed("gather"):
@@ -988,6 +991,11 @@ func _update_target() -> void:
 		node = _node_under_crosshair(_blade_aim(hit))
 	if talk == null and node == null:
 		talk = _villager_behind_clutter()
+	# the voxel spike's rock (VoxelRock): dug with the pickaxe, no ResourceNode of its own
+	_dig_rock = null
+	if talk == null and node == null and collider and collider.has_meta("voxel_rock") \
+			and camera.global_position.distance_to(hit["position"]) <= reach:
+		_dig_rock = collider.get_meta("voxel_rock")
 	if talk == null and node == null and seat == null:
 		_seat_prompt.seat = _seat_under_crosshair()
 		if _seat_prompt.seat:
@@ -1024,6 +1032,8 @@ func _update_target() -> void:
 	if not _swinging:
 		if _target:
 			_equip(_target.tool_type)
+		elif _dig_rock:
+			_equip(&"pickaxe")
 		elif spearfishing.can_thrust():
 			_equip(&"spear")
 		elif rodfishing.can_cast():
@@ -1031,7 +1041,7 @@ func _update_target() -> void:
 
 	var fish := spearfishing.fish_target
 	var water := spearfishing.can_thrust() or rodfishing.can_cast()
-	dot.scale = Vector2.ONE * (1.75 if _target or fish or _talk_target else (1.3 if water else 1.0))
+	dot.scale = Vector2.ONE * (1.75 if _target or _dig_rock or fish or _talk_target else (1.3 if water else 1.0))
 	if _talk_target:
 		hover_label.text = _talk_target.prompt() if not _panel_open() else ""
 		hover_label.modulate = Color.WHITE
@@ -1066,6 +1076,7 @@ func _clear_targets() -> void:
 	if is_instance_valid(_talk_target):
 		_talk_target.set_highlighted(false)
 	_target = null
+	_dig_rock = null
 	_talk_target = null
 	spearfishing.clear_target()
 
@@ -1294,6 +1305,13 @@ func _swing(tool: StringName, power := false) -> void:
 		else:
 			_impact_feel(info, 0.6, 2.5)  # bounced off: little kick, a nasty sting in the hands
 			await _bounce(tool)
+	elif tool == &"pickaxe" and hit.get("collider") and (hit["collider"] as Object).has_meta("voxel_rock"):
+		var rock: Node = (hit["collider"] as Object).get_meta("voxel_rock")  # VoxelRock (the voxel spike)
+		var info := HitInfo.new(hit["position"], hit["normal"], hit["collider"], camera.global_position)
+		info.power = power
+		if rock.dig(info):
+			_impact_feel(info, 1.0)
+			await _bite(tool, info)
 
 	# 4. recover — back to the ready stance if there's more to mine, else to rest (quicker with
 	# the level's recovery perk)
