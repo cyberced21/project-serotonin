@@ -28,7 +28,7 @@ static func cluster(ore: int, v: int) -> Mesh:
 static func chunk(ore: int, v: int) -> Mesh:
 	var key := "%d:%d:chunk" % [ore, v]
 	if not _meshes.has(key):
-		var m := _build(ore, 4242 + ore * 13 + v, 0.55) as ArrayMesh
+		var m := _build(ore, 4242 + ore * 13 + v, 0.9) as ArrayMesh
 		_add_lump(m, 777 + ore * 5 + v, ore)
 		_meshes[key] = m
 	return _meshes[key]
@@ -166,9 +166,9 @@ static func material(name: String) -> Material:
 		"quartz": [Color(0.93, 0.91, 0.86), 0.0, 0.2, 0.04],
 		"gold": [Color(1.0, 0.77, 0.3), 1.0, 0.22, 0.12],
 		"crystal": [Color(0.62, 0.84, 1.0), 0.0, 0.1, 0.3],
-		"host": [Color(0.38, 0.35, 0.33), 0.0, 1.0, 0.0],
-		"host_coal": [Color(0.2, 0.19, 0.18), 0.0, 1.0, 0.0],
-		"host_granite": [Color(0.42, 0.42, 0.45), 0.0, 1.0, 0.0],
+		"host": [Color(0.24, 0.22, 0.21), 0.0, 1.0, 0.0],
+		"host_coal": [Color(0.12, 0.11, 0.11), 0.0, 1.0, 0.0],
+		"host_granite": [Color(0.3, 0.3, 0.33), 0.0, 1.0, 0.0],
 	}[name]
 	m.albedo_color = spec[0]
 	m.metallic = spec[1]

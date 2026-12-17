@@ -47,24 +47,31 @@ func _run() -> void:
 		var out := vein
 		while out.x < 90.0 and hill.call("material_at", out) >= 0:
 			out.x += 0.25
-		for i in 30:
-			var from := out + Vector3(1.4, 0.4, 0.0)
+		# a tunnel in from the face toward it (bites round it, a little above), until the pick meets coal
+		var shot_tally := false
+		for i in 40:
+			var from := out + Vector3(1.4, 0.3, 0.0)
 			await _pose(from + Vector3(0.8, 0.0, 0.0), vein)
-			var hit := _ray(from, (vein + Vector3(0.5, 0.6, 0) - from).normalized(), 5.0)
+			var aim := vein + Vector3(0.0, 0.35, (i % 3 - 1) * 0.5)
+			var hit := _ray(from, (aim - from).normalized(), 5.0)
 			if hit.is_empty():
 				break
+			var k: int = hill.call("material_at", hit["position"] - (hit["normal"] as Vector3) * 0.2)
+			if k >= 0 and k % 16 >= 4 and i > 6:
+				break  # (reached the vein: leave it standing)
 			hill.call("dig", _info(hit, from))
-			if i == 8:
+			if i == 3 and not shot_tally:
+				shot_tally = true
 				await _wait(0.15)
 				await _shot("tally_digging_fast")
 			await _wait(0.12)
-			out.x = minf(out.x, hit["position"].x + 0.3)
+			out.x = minf(out.x, hit["position"].x + 0.4)
 		await _wait(3.0)
-		await _look_from(vein + Vector3(1.8, 0.7, 0.9), vein, "coal_left_standing")
-		await _look_from(vein + Vector3(0.9, 0.3, 0.4), vein, "coal_close")
 		# pry a chunk loose: crack, crack, then the shot the moment it breaks
-		var from := vein + Vector3(1.0, 0.3, 0.3)
+		var from := _tunnel_eye(vein, 1.0, 0.3)
 		await _pose(from, vein)
+		await _wait(0.8)
+		await _shot("coal_in_the_tunnel")
 		var n0: int = hill.get("ore_chunks")
 		for i in 8:
 			var hit := _ray(from, (vein - from).normalized(), 3.0)
@@ -72,12 +79,26 @@ func _run() -> void:
 				break
 			hill.call("dig", _info(hit, from))
 			if hill.get("ore_chunks") > n0:
+				for p in hill.find_children("*", "Node3D", false, false):  # (the drops stay put for the shots)
+					if "magnet_radius" in p:
+						p.set("magnet_radius", 0.0)
+						p.set("_reach", 0.0)
+						p.set("auto_pull_radius", 0.0)
+						p.set("auto_pull_time", 9999.0)
 				await _wait(0.12)
 				await _shot("chunk_breaks_loose")
+				await _pose(_tunnel_eye(vein, 6.0, 0.5), vein)  # (step back: they'd be picked up)
 				break
 			await _wait(0.3)
 		await _wait(2.5)
-		await _look_from(vein + Vector3(1.6, 0.4, 0.8), vein + Vector3(1.0, -0.9, 0.0), "chunks_on_the_ground")
+		var near: Node3D = null
+		for p in hill.find_children("*", "Node3D", false, false):
+			if "magnet_radius" in p and p.get("item") == &"coal":
+				near = p
+		if near:
+			await _pose(near.global_position + Vector3(0.7, 0.55, 0.3), near.global_position)
+			await _wait(0.8)
+			await _shot("chunks_on_the_ground")
 
 	# the cave's deposits, lamp-lit: the last four vein segments are the ones in its walls
 	var veins: Array = gen.call("veins")
@@ -96,6 +117,17 @@ func _run() -> void:
 		await _look_from(eye, mid, "cave_%s" % names[i])
 	print("ORE SHOTS done: clusters %d, chunks %d, drops %s" % [hill.get("clusters").size(), hill.get("ore_chunks"), hill.get("drops")])
 	quit(0)
+
+
+## An eye in the tunnel dug in from the east toward `vein`: `back` m out from it, `up` above, slid
+## further out until it's in the open (never through the rock past the vein).
+func _tunnel_eye(vein: Vector3, back: float, up: float) -> Vector3:
+	var eye := vein + Vector3(back, up, 0.0)
+	for i in 40:
+		if hill.call("material_at", eye) < 0 and hill.call("material_at", eye + Vector3.UP * 0.25) < 0:
+			return eye
+		eye.x += 0.2
+	return eye
 
 
 ## The cave passage's z at `x` (its points' z, in between).

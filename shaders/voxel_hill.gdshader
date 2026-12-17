@@ -228,16 +228,16 @@ void ore(float id, bool fresh, inout vec3 col, inout vec3 tilt, inout vec3 glow)
 	vec3 rock = k == 4 ? vec3(0.16, 0.15, 0.15) : (k == 8 ? granite_color * 0.8 : vec3(0.36, 0.33, 0.31));
 	vec3 nug = k == 4 ? vec3(0.05, 0.05, 0.06) : k == 5 ? vec3(0.27, 0.62, 0.45) : k == 6 ? vec3(0.62, 0.3, 0.16)
 		: k == 7 ? vec3(0.95, 0.75, 0.25) : vec3(0.62, 0.82, 0.98);
+	// the vein's face: its dark host rock in facets, flecked with small sharp facets of the ore
+	// (the crystals themselves are meshes, OreCrystals; this is just the ground they grow from)
 	vec3 t;
-	vec2 fc = facet(v_world * (k == 8 ? 2.4 : 4.2), t);
+	vec2 fc = facet(v_world * 3.0, t);
 	float crack = 1.0 - smoothstep(0.0, crack_width, fc.x);
-	float is_nug = step(k == 4 ? 0.25 : 0.5, fc.y);
-	col = mix(rock * (0.8 + 0.4 * fc.y), nug * (0.85 + 0.3 * fc.y), is_nug) * mix(1.0, crack_dark, crack);
-	tilt = t * facet_tilt * 1.2;
-	if (k == 7 || k == 8) {
-		float spark = pow(hash13(floor(v_world * 9.0)), 24.0);
-		glow = nug * (is_nug * (k == 8 ? 0.22 : 0.08) + spark * 1.5);
-	}
+	vec3 t2;
+	vec2 fl = facet(v_world * 9.0, t2);
+	float is_nug = step(k == 4 ? 0.6 : (k == 8 ? 0.93 : 0.86), fl.y) * smoothstep(0.0, 0.08, fl.x);
+	col = mix(rock * (0.75 + 0.35 * fc.y), nug * (0.6 + 0.3 * fl.y), is_nug * 0.7) * mix(1.0, crack_dark, crack);
+	tilt = t * facet_tilt + t2 * 0.35 * is_nug;
 	if (fresh) {
 		col *= fresh_brightness;
 	}
