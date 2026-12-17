@@ -107,7 +107,11 @@ Built 2026-12-17, phases 1-5, a commit each, on `claude/inspiring-sutherland-5ca
   44 pass; test_dog, test_creek and test_quarry fail the same way on the base commit (not this work).
 - **Shots:** `tools/farm_shots.gd` -> docs/images/farm/ (wood from the road, Rosa's basket, the farm
   wide and close, the hoe in hand). Every crop at every stage, wet and dry soil.
-- **Not done:** unplayed by hand; the tool, crop, basket looks and the sounds are stand-ins (footstep
-  dirt/water/grass, hay rustle) waiting for a pick page; no item icons for the six new items; the
-  Ripeness glow only refreshes on the next change to the farm.
+- **Picks (2026-12-17, on the farm pick page):** fine-blade grain, rich soil, rustic hoe and can
+  (`FarmPlots.looks`, `PlayerFarming.tool_look`; `farm_shots.gd --looks` renders the others), and one
+  CC0 sound per job in audio/farm/ (SOURCES.md): till, stump, plant, water, fill, reap (grain),
+  pull (carrots, potatoes).
+- **Not done:** unplayed by hand, sounds unheard in game (levels set at -6/-8 dB by guess); the
+  basket is still the code-made stand-in; no item icons for the six new items; the Ripeness glow
+  only refreshes on the next change to the farm.
 

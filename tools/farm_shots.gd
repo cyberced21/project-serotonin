@@ -170,7 +170,7 @@ func _look_shots(bed: Vector3, mid: Vector2) -> void:
 		plots.call("relook")
 		await _wait(1.5)
 		await _shot("soil_" + soil, false)
-	fp.looks["soil"] = "plain"
+	fp.looks["soil"] = "rich"
 	plots.call("relook")
 	var open := Vector3(floori(mid.x) + 3.5, 0, floori(mid.y) + 0.5)
 	var tools := root.get_node("Tools")

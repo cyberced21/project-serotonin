@@ -11,10 +11,14 @@ extends Node
 const REACH := 3.0
 ## How near a stump the crosshair must land (m).
 const STUMP_AIM := 0.9
-const DIG_SFX := preload("res://audio/footsteps/dirt.tres")
-const WATER_SFX := preload("res://audio/footsteps/water.tres")
-const PLANT_SFX := preload("res://audio/footsteps/grass.tres")
-const HARVEST_SFX := preload("res://audio/country/hay_rustle.mp3")
+## The farm's sounds, picked by ear on the pick page (audio/farm/SOURCES.md).
+const TILL_SFX := preload("res://audio/farm/till.tres")
+const STUMP_SFX := preload("res://audio/farm/stump.tres")
+const PLANT_SFX := preload("res://audio/farm/plant.tres")
+const WATER_SFX := preload("res://audio/farm/water.tres")
+const FILL_SFX := preload("res://audio/farm/fill.tres")
+const REAP_SFX := preload("res://audio/farm/reap.tres")
+const PULL_SFX := preload("res://audio/farm/pull.tres")
 const NEED_COLOR := Color("ff8a7a")
 const TEXT_COLOR := Color(1, 1, 1, 0.95)
 
@@ -158,7 +162,7 @@ func act() -> void:
 	match job:
 		Job.DIG:
 			var left := farm.hit_stump(stump)
-			Sfx.play(DIG_SFX, 0.8, -4.0)
+			Sfx.play(STUMP_SFX, 1.0, -6.0)
 			if left == 0:
 				_popup(_wood.spots[stump], "+%d" % FarmPlots.XP[&"stump"])
 		Job.TILL:
@@ -167,28 +171,29 @@ func act() -> void:
 				if farm.till(c):
 					done += 1
 			if done > 0:
-				Sfx.play(DIG_SFX, 0.95, -6.0)
+				Sfx.play(TILL_SFX, 1.0, -6.0)
 		Job.PLANT:
 			var done := 0
 			for c in (_row(farm) if Skills.talents.has(&"sow") else [cell]):
 				if farm.plant(c, seed_crop):
 					done += 1
 			if done > 0:
-				Sfx.play(PLANT_SFX, 1.3, -8.0)
+				Sfx.play(PLANT_SFX, 1.0, -8.0)
 		Job.WATER:
 			if farm.water_from_can(cell):
-				Sfx.play(WATER_SFX, 1.1, -6.0)
+				Sfx.play(WATER_SFX, 1.0, -6.0)
 		Job.FILL:
 			if farm.fill_can():
-				Sfx.play(WATER_SFX, 0.8, -4.0)
+				Sfx.play(FILL_SFX, 1.0, -6.0)
 				_popup(player.global_position + Vector3.UP, "Can full (%d)" % farm.can_water)
 		Job.HARVEST:
+			var grain: bool = farm.harvest_tool(cell)[0] == &"sickle"  # (reaped, or pulled up)
 			for c in _wide_blade(_harvest_squares(farm), farm, true):
 				var got := farm.harvest(c)
 				if not got.is_empty():
 					_drop(farm.centre(c), got)
 					Trophies.harvest(farm.centre(c))
-			Sfx.play(HARVEST_SFX, 1.0, -6.0)
+			Sfx.play(REAP_SFX if grain else PULL_SFX, 1.0, -6.0)
 
 
 ## The squares a till (or Sow's planting) takes: this one, and with the copper hoe the ones either
@@ -271,7 +276,7 @@ func _popup(at: Vector3, text: String) -> void:
 
 ## The held hoe or can for `tool` at its tier, a Node3D of meshes on the viewmodel's layer.
 ## The tools' look: "plain" or "rustic" (the pick page: plans/goldmeadow-farm.md).
-static var tool_look := "plain"
+static var tool_look := "rustic"
 
 
 static func make_tool(which: StringName, tier: int) -> Node3D:

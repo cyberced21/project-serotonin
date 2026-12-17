@@ -53,7 +53,7 @@ const SOILS := {
 }
 ## Which looks are in use: "grain" blades / chunky, "soil"
 ## a SOILS key. Static, so the shots can switch them (relook()).
-static var looks := {"grain": "blades", "soil": "plain"}
+static var looks := {"grain": "blades", "soil": "rich"}
 
 var wood: FarmWood
 ## cell -> {"crop": StringName (&"" for none), "grown": watered days so far, "wet": bool}
