@@ -21,6 +21,13 @@ const DEFS := {
 	&"stone": {"name": "Stone"},
 	&"wheat": {"name": "Wheat"},
 	&"barley": {"name": "Barley"},
+	# Goldmeadow's farm (plans/goldmeadow-farm.md): the vegetables, and every crop's seed
+	&"carrot": {"name": "Carrots"},
+	&"potato": {"name": "Potatoes"},
+	&"wheat_seed": {"name": "Wheat seed"},
+	&"carrot_seed": {"name": "Carrot seed"},
+	&"barley_seed": {"name": "Barley seed"},
+	&"seed_potato": {"name": "Seed potatoes"},
 	&"perch": {"name": "Perch"},
 	&"trout": {"name": "Trout"},
 	&"pike": {"name": "Pike"},

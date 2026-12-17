@@ -42,6 +42,7 @@ var _density := 0.0
 
 
 func _ready() -> void:
+	add_to_group("grass_field")
 	_mesh = _make_clump()
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER
@@ -102,6 +103,15 @@ func _process(_delta: float) -> void:
 	missing.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _chunk_dist(a, at) < _chunk_dist(b, at))
 	for i in mini(BUILD_PER_FRAME, missing.size()):
 		_chunks[missing[i]] = _build(missing[i])
+
+
+## The ground under `at` was repainted (a tilled square: FarmPlots): its chunk grows again from the
+## new paint next frame.
+func rebuild_at(at: Vector3) -> void:
+	var key := Vector2i(floori(at.x / CHUNK), floori(at.z / CHUNK))
+	if _chunks.has(key):
+		_chunks[key].queue_free()
+		_chunks.erase(key)
 
 
 ## Distance from `at` to the nearest point of chunk `key` (XZ).

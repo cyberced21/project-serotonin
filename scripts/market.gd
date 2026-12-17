@@ -9,13 +9,14 @@ extends RefCounted
 const VALUES := {
 	&"wood": 1.0, &"birch": 1.5, &"pine": 2.0, &"oak": 2.5,
 	&"stone": 0.5, &"ore": 1.0, &"coal": 1.5, &"iron": 2.5, &"gold": 5.0, &"crystal": 8.0,
-	&"wheat": 1.0, &"barley": 1.5,
+	&"wheat": 1.0, &"barley": 1.5, &"carrot": 1.5, &"potato": 2.0,
+	&"wheat_seed": 0.5, &"carrot_seed": 0.75, &"barley_seed": 1.0, &"seed_potato": 1.25,
 	&"perch": 1.0, &"trout": 1.5, &"pike": 2.5, &"char": 3.0, &"grayling": 3.0, &"salmon": 4.0,
 }
 const FAMILIES := {
 	&"logs": [&"wood", &"birch", &"pine", &"oak"],
 	&"ore": [&"stone", &"ore", &"coal", &"iron", &"gold", &"crystal"],
-	&"crops": [&"wheat", &"barley"],
+	&"crops": [&"wheat", &"barley", &"carrot", &"potato", &"wheat_seed", &"carrot_seed", &"barley_seed", &"seed_potato"],
 	&"fish": [&"perch", &"trout", &"pike", &"char", &"grayling", &"salmon"],
 }
 const RATE := 3.0
