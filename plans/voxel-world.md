@@ -87,7 +87,15 @@ the player (fine in play, matters for bots); trees are phase 4.
   on its floor, lamps on floor/wall/roof, a lamp coming down when its wall is dug, lamps back after
   a reload. Phase 1's test still passes (now compares ores too).
 
-Open: no shots yet, unplayed, unheard (the ring's loudness is a guess); the whole hill now takes
+Shots (2026-12-17, `tools/voxel_hill_veins_shots.gd`, `docs/images/voxel_hill/veins/`): a copper
+vein dug open on the east face and close up, a careful-dug square tunnel (outside and in), the cave
+mouth, the lamp-lit passage both ways, the chamber with wall and roof lamps and the dog, a gold
+pocket glinting in the chamber wall. Fixed from the first shots: the dog stayed on the hill over
+the cave when you went in under it (he now also catches up when you're 2.5 m above or below him).
+Look notes: lantern glass reads white; the cave is plain round tubes of facets; the copper's
+green and brown is clear, gold glints well in the dark.
+
+Open: unplayed, unheard (the ring's loudness is a guess); the whole hill now takes
 ~5 s to load in full (the spawn ~1 s); dropped ores fly at you like stone, no new pickup art.
 
 A parallel spike (session "voxel-spike") is trying smooth voxels in **just the mine**. This plan is

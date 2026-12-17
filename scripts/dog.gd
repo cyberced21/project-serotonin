@@ -123,6 +123,7 @@ var _terrain: Terrain3D
 ## Ground made of voxels (the voxel test hill, plans/voxel-world.md): he walks on its floors, in
 ## tunnels too, and doesn't walk into its rock. Its floor_near(p) and blocked(p).
 var _voxels: Node
+const VOXEL_CATCH_UP_Y := 2.5
 var _parts: Dictionary[StringName, Node3D] = {}
 var _rest: Dictionary[StringName, Transform3D] = {}
 var _targets: Dictionary[StringName, Transform3D] = {}
@@ -439,7 +440,9 @@ func _think(delta: float) -> void:
 		_busy = 2.5
 	_busy = maxf(_busy - delta, 0.0)
 	_gathering = _gathering + delta if _busy > 0.0 else 0.0
-	if _flat(global_position - pp) > CATCH_UP:
+	# (on voxel ground also when you're far above or below him: you went into a tunnel, he's on the
+	# hill over it)
+	if _flat(global_position - pp) > CATCH_UP or (_voxels and absf(global_position.y - pp.y) > VOXEL_CATCH_UP_Y):
 		_pop_in()
 		return
 	var look := _look_dir()
@@ -809,8 +812,8 @@ func _pop_in() -> void:
 		var back := (-look).rotated(Vector3.UP, turn)
 		var at := pp + back * POP_BEHIND
 		var g := _ground_or_nan(at)
-		if _voxels and not is_nan(g) and _voxels.call("blocked", Vector3(at.x, g + 0.35, at.z)):
-			g = NAN  # (inside the rock round a tunnel)
+		if _voxels and not is_nan(g) and (_voxels.call("blocked", Vector3(at.x, g + 0.35, at.z)) or absf(g - pp.y) > 1.5):
+			g = NAN  # (inside the rock round a tunnel, or another passage)
 		if not is_nan(g) and WaterBody.depth_at(get_tree(), Vector3(at.x, g, at.z)) == 0.0:
 			at.y = g
 			_yaw = atan2(-back.x, -back.z)  # facing you, trotting up
