@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voxel Hearthvale pitch</title>
+<meta name="claude:search" content="A one-page pitch for pivoting a cozy gathering game to a fully diggable voxel world. It shows a cross-section of a mountain with stone layers, ore veins, a dug tunnel and shaft, a village on a protected pad and a tilled field, then compares today's loop with the voxel loop, what code is kept or replaced, the six build phases, the top risks and the decisions taken.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141719);--ink:light-dark(#1d1a17,#ece7df);--soft:light-dark(#5e5850,#b3aca2);--line:light-dark(#e6e0d6,#2c3033);--acc:light-dark(#0f7f7a,#4fd1c9);--card:light-dark(#f6f3ee,#1c2022);--keep:light-dark(#4c8a4a,#7fc27a);--adapt:light-dark(#c98a2b,#e6b25a);--rep:light-dark(#b4533a,#e07f63);--sky1:light-dark(#a9d6ea,#1d2f45);--sky2:light-dark(#f3efe4,#3a3f4a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;font-weight:800;margin:0 0 10px}
+h2{font-size:clamp(26px,3.2vw,36px);line-height:1.1;font-weight:800;margin:0 0 18px}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px;color:var(--soft);max-width:62ch}
+.hero{background:linear-gradient(var(--sky1),var(--sky2));padding-bottom:0}
+.scroll{overflow-x:auto}
+.xs{display:block;width:100%;min-width:760px;height:auto}
+.xs text{font:700 20px Nunito,sans-serif}
+.facts{display:flex;flex-wrap:wrap;gap:12px 36px;margin:18px 0 22px}
+.facts b{display:block;font-size:30px;line-height:1.1;color:var(--acc)}
+.facts span{color:var(--soft);font-size:15px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.loop{background:var(--card);border-radius:14px;padding:20px}
+.loop ol{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.loop li{background:var(--bg);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:baseline}
+.loop li i{font-style:normal;font-weight:800;color:var(--acc);flex:none;width:1.2em}
+.loop.now li i{color:var(--soft)}
+.stack3{display:flex;height:46px;border-radius:10px;overflow:hidden;margin:8px 0 16px}
+.stack3 div{display:flex;align-items:center;padding:0 12px;color:#fff;font-weight:800;white-space:nowrap;overflow:hidden}
+.cols3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
+.cols3 h3 span{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}
+.cols3 ul{margin:0;padding-left:18px;color:var(--soft)}
+.ph{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:16px;align-items:center;padding-block:8px;border-top:1px solid var(--line)}
+.row b{display:block}
+.row small{color:var(--soft);font-size:14px;display:block}
+.bar{height:28px;border-radius:8px;background:var(--acc);color:light-dark(#fff,#0c1a19);font-weight:800;font-size:14px;display:flex;align-items:center;padding:0 10px;white-space:nowrap}
+.bar.run{background:repeating-linear-gradient(45deg,var(--acc) 0 8px,transparent 8px 16px);color:var(--ink);border:2px solid var(--acc)}
+.risk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
+.risk div{border-top:4px solid var(--rep);padding-top:12px}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.dec div{background:var(--card);border-radius:12px;padding:14px 16px}
+.dec b{color:var(--acc)}
+.dec p{margin:4px 0 0;color:var(--soft);font-size:15.5px}
+.dec em{font-style:normal;font-weight:800;color:var(--ink)}
+.alt{background:var(--card)}
+.alt .dec div{background:var(--bg)}
+footer{color:var(--soft);font-size:14px}
+a{color:var(--acc)}
+@media(max-width:600px){.row{grid-template-columns:1fr;gap:6px}}
+</style>
+</head>
+<body>
+
+<section class="band hero">
+<div class="in">
+<h1>Hearthvale, dug all the way down</h1>
+<p class="lead">What the game becomes if the whole world is voxels: tunnel into any hill after an ore vein, fell any tree, till any patch of soil. The village, people, dog and cozy rules stay; the ground and the gathering change.</p>
+<div class="facts">
+<div><b>~12 sessions</b><span>6 playable phases, 10 to 14 sessions plus art</span></div>
+<div><b>40% of the code</b><span>touched; 15% replaced outright</span></div>
+<div><b>Voxel Tools 1.7</b><span>smooth voxels, Godot 4.7.2 build or GDExtension</span></div>
+</div>
+</div>
+<div class="scroll in">
+<svg class="xs" viewBox="0 0 1200 580" role="img" aria-label="Cross-section of the voxel world: village on a protected pad, tilled field, trees, a mountain cut through stone layers from soil to deepslate, ore veins by depth, and a lamp-lit tunnel and shaft dug by the player">
+<defs>
+<clipPath id="g"><path d="M0,240 L320,240 C420,235 470,200 540,170 C620,130 700,80 800,70 C880,62 950,110 1020,150 C1080,180 1140,190 1200,195 L1200,580 L0,580 Z"/></clipPath>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffd77a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd77a" stop-opacity="0"/></radialGradient>
+</defs>
+<path d="M300,240 C420,150 520,140 600,160 C700,120 760,150 900,120 C1000,100 1100,140 1200,130 L1200,260 L300,260Z" fill="#a9c3bb" opacity=".55"/>
+<g clip-path="url(#g)">
+<rect width="1200" height="580" fill="#7a5534"/>
+<path d="M0,262 C300,258 600,170 820,120 C950,100 1100,190 1200,215 L1200,580 L0,580Z" fill="#a9673f"/>
+<path d="M0,300 C300,295 600,230 820,190 C950,175 1100,250 1200,265 L1200,580 L0,580Z" fill="#d0a86a"/>
+<path d="M0,355 C300,350 600,300 820,270 C950,260 1100,320 1200,330 L1200,580 L0,580Z" fill="#c4bfae"/>
+<path d="M0,420 C300,418 600,380 820,360 C950,355 1100,395 1200,400 L1200,580 L0,580Z" fill="#8a8d93"/>
+<path d="M0,490 C300,490 600,470 820,460 C950,458 1100,480 1200,485 L1200,580 L0,580Z" fill="#4a4d57"/>
+<g fill="none" stroke-linecap="round" stroke-width="8">
+<path d="M560,262 C600,247 640,272 680,254 C705,242 730,256 750,246" stroke="#c8733a"/>
+<path d="M330,286 C360,276 390,292 420,282" stroke="#c8733a"/>
+<path d="M870,318 C910,303 950,331 1000,315 C1030,305 1060,321 1090,313" stroke="#9c4f3c"/>
+<path d="M430,388 C470,376 500,398 540,384" stroke="#9c4f3c"/>
+<path d="M520,420 C570,406 610,430 660,414" stroke="#e6e9ee"/>
+<path d="M900,430 C940,418 980,440 1020,428" stroke="#e6e9ee"/>
+<path d="M760,530 C810,515 850,537 900,523" stroke="#f0c541"/>
+</g>
+<g fill="#3fd0c8" stroke="#1d6f6b" stroke-width="2"><path d="M300,520 l10,-16 l10,16 l-10,10z"/><path d="M322,528 l8,-12 l8,12 l-8,8z"/><path d="M285,534 l7,-11 l7,11 l-7,7z"/></g>
+<g stroke="#2b221c" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<path d="M592,142 L640,176 L700,236" stroke-width="24"/>
+<path d="M700,236 L700,414" stroke-width="20"/>
+<path d="M700,414 L600,418" stroke-width="22"/>
+</g>
+<g fill="url(#glow)"><circle cx="622" cy="164" r="22"/><circle cx="672" cy="208" r="22"/><circle cx="700" cy="310" r="22"/><circle cx="645" cy="416" r="22"/></g>
+<g fill="#ffd77a"><circle cx="622" cy="164" r="4"/><circle cx="672" cy="208" r="4"/><circle cx="700" cy="310" r="4"/><circle cx="645" cy="416" r="4"/></g>
+<g fill="#e9e2d6"><circle cx="652" cy="186" r="3.5"/><rect x="649" y="190" width="6" height="9" rx="2"/></g>
+<path d="M638,198 q5,-6 10,0 v3 h-10z" fill="#d6a46a"/>
+</g>
+<path d="M0,240 L320,240 C420,235 470,200 540,170 C620,130 700,80 800,70 C880,62 950,110 1020,150 C1080,180 1140,190 1200,195" fill="none" stroke="#5f9c4e" stroke-width="7"/>
+<rect x="30" y="236" width="230" height="10" rx="3" fill="#e7d9b8" stroke="#b49a68" stroke-width="2"/>
+<g>
+<path d="M45,236 v-34 h46 v34z" fill="#efe4cf"/><path d="M38,204 l30,-24 l30,24z" fill="#b5523b"/><rect x="62" y="216" width="10" height="20" fill="#6b4a33"/>
+<path d="M115,236 v-44 h58 v44z" fill="#e8dcc4"/><path d="M107,194 l37,-30 l37,30z" fill="#7a4f3a"/><rect x="128" y="204" width="11" height="11" fill="#ffd77a"/><rect x="150" y="214" width="11" height="22" fill="#6b4a33"/>
+<path d="M195,236 v-30 h44 v30z" fill="#efe4cf"/><path d="M189,208 l28,-22 l28,22z" fill="#b5523b"/>
+</g>
+<g><path d="M276,240 h60" stroke="#5a3b22" stroke-width="7"/><g stroke="#77b85a" stroke-width="4" stroke-linecap="round"><path d="M282,236 v-10"/><path d="M294,236 v-13"/><path d="M306,236 v-10"/><path d="M318,236 v-13"/><path d="M330,236 v-10"/></g></g>
+<g><rect x="470" y="178" width="7" height="22" fill="#6b4a33"/><circle cx="473" cy="168" r="18" fill="#4f8a45"/><rect x="505" y="160" width="7" height="22" fill="#6b4a33"/><circle cx="508" cy="150" r="17" fill="#5f9c4e"/><rect x="1080" y="160" width="7" height="22" fill="#6b4a33"/><path d="M1083,120 l18,44 h-36z" fill="#3f7a43"/><rect x="1130" y="170" width="7" height="20" fill="#6b4a33"/><path d="M1133,134 l16,40 h-32z" fill="#4f8a45"/><rect x="1040" y="160" width="12" height="7" rx="2" fill="#8a6440"/></g>
+<g fill="#1d1a17" stroke="#fff" stroke-width="5" paint-order="stroke">
+<text x="30" y="160">Hearthvale village</text>
+<text x="30" y="276" font-size="17">protected pad: no digging under it</text>
+<text x="266" y="210">tilled field</text>
+<text x="420" y="128">any tree is choppable</text>
+<text x="1000" y="106">stumps dig out</text>
+<text x="555" y="108">your tunnel</text>
+<text x="718" y="340">winch shaft</text>
+<text x="420" y="455">lamp-lit gallery</text>
+</g>
+<g fill="#fff" stroke="#1d1a17" stroke-width="4" paint-order="stroke" font-size="18">
+<text x="760" y="252">copper</text><text x="1095" y="338">iron</text><text x="1028" y="440">silver</text><text x="910" y="548">gold</text><text x="345" y="560">gems</text>
+</g>
+<g fill="#fff" text-anchor="end" font-size="17" opacity=".95">
+<text x="1190" y="244">clay · stone pick</text>
+<text x="1190" y="296">sandstone · stone pick</text>
+<text x="1190" y="368">limestone · copper pick</text>
+<text x="1190" y="465">granite · iron pick</text>
+<text x="1190" y="572">deepslate · steel pick</text>
+</g>
+</svg>
+</div>
+</section>
+
+<section class="band">
+<div class="in">
+<h2>The loop keeps its shape; the place changes</h2>
+<div class="two">
+<div class="loop now"><h3>Today</h3><ol>
+<li><i>1</i><span>Walk to a fixed rock, ore wall or tree in the curated valley</span></li>
+<li><i>2</i><span>Strike it: dents, crumbs, panels come away; it grows back</span></li>
+<li><i>3</i><span>Haul home, sell at the market, forge the next tool tier</span></li>
+<li><i>4</i><span>Pay village projects on the noticeboard; the village grows</span></li>
+</ol></div>
+<div class="loop"><h3>Voxel version</h3><ol>
+<li><i>1</i><span>Pick any hillside, wood or patch of soil; listen for the ring of ore</span></li>
+<li><i>2</i><span>Tunnel after the vein through layers your pick can bite; fell, till, water</span></li>
+<li><i>3</i><span>Haul home by cart, later by your own rail and winch</span></li>
+<li><i>4</i><span>The village builds with stone you quarried; your tunnels and terraces stay</span></li>
+</ol></div>
+</div>
+<p style="margin-top:18px">Stays cozy: no hunger, no damage, no monsters, no collapses that hurt, crops that wait instead of dying. Lamps and timber supports are how you make a tunnel feel loved, not survival chores.</p>
+</div>
+</section>
+
+<section class="band alt">
+<div class="in">
+<h2>Most of the game survives; the ground does not</h2>
+<p>Of 36 220 lines of GDScript in 134 scripts. 39 scripts talk to Terrain3D, 52 calls stand things on the heightmap; nothing uses a navmesh.</p>
+<div class="stack3" role="img" aria-label="Keep about 21,700 lines, adapt about 9,000, replace about 5,500">
+<div style="width:60%;background:var(--keep)">Keep ~21.7k</div>
+<div style="width:25%;background:var(--adapt)">Adapt ~9k</div>
+<div style="width:15%;background:var(--rep)">Replace ~5.5k</div>
+</div>
+<div class="cols3">
+<div><h3><span style="background:var(--keep)"></span>Keep</h3><ul><li>Village, tavern, projects, lamps, home, trophies</li><li>Skills, talents, tool tiers, inventory, market, forge</li><li>Fishing, trees and logging (as objects), crumbs</li><li>Sound, music, day/night, menus, save framework</li></ul></div>
+<div><h3><span style="background:var(--adapt)"></span>Adapt</h3><ul><li>Every height lookup → one Ground helper</li><li>ResourceNode's hit feel → shared Strike for digging</li><li>Roads, map, minimap, grass, scatter, dog, animals</li><li>Map editor writes the generator's base heightmap</li><li>Water stays surfaces; lake beds turn voxel</li></ul></div>
+<div><h3><span style="background:var(--rep)"></span>Replace</h3><ul><li>Terrain3D and the ground shader</li><li>Ore walls, the 3-level mine, the quarry</li><li>Farming sheaves → real tilling and watering</li><li>Old saves: fresh start</li></ul></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="in">
+<h2>Six playable slices; phase 1 is the go or no-go</h2>
+<div class="ph" id="ph"></div>
+<p style="margin-top:14px;color:var(--soft)">Bar length is rough size in working sessions. Phases 1 and 2 live in a test scene, so stopping after them touches nothing in the real game. Phases 4 and 5 can run side by side.</p>
+</div>
+</section>
+
+<section class="band alt">
+<div class="in">
+<h2>Three risks to watch</h2>
+<div class="risk">
+<div><h3>One library holds the world up</h3><p>Voxel Tools is one maintainer's work. The GDExtension is less tested; the module means our own Godot build. We already fight GPU device-lost crashes.</p></div>
+<div><h3>The calm look may not survive</h3><p>Ground-depth, grain and the lighting pass were tuned on Terrain3D. A triplanar voxel shader with LOD seams could read plainer or busier. Look candidates go on a page before phase 3.</p></div>
+<div><h3>Genre gravity</h3><p>Dig-anywhere pulls toward building, crafting trees, survival and monsters. The cozy fence holds them out; building with blocks is its own later plan.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="in">
+<h2>Decided: every recommendation taken</h2>
+<p>Settled 2026-12-16. Smooth voxels and the GDExtension get a last check against the voxel-spike's results; whole game or hybrid is settled after phase 2.</p>
+<div class="dec" id="dec"></div>
+</div>
+</section>
+
+<footer class="band alt"><div class="in">Full plan: plans/voxel-world.md on branch claude/voxel-world-55d050. Tech checked 2026-12-16: <a href="https://github.com/Zylann/godot_voxel/releases">godot_voxel releases</a>, <a href="https://voxel-tools.readthedocs.io/en/latest/getting_the_module/">Getting Voxel Tools</a>. Sizes are estimates.</div></footer>
+
+<script>
+{
+const ph=[["0 · Spike verdict","Smooth voxels in the mine (running now)",1,1],["1 · Dig a hill","Noise hill, 3 layers, pick strike feel, edits save",1.5],["2 · Veins and depth","Ore tubes, ore ring, lamps anywhere, a cave, dog in tunnels",1.5],["3 · Hearthvale on voxels","Valley from the old heightmap, wild hills, roads, water, new ground look",3.5],["4 · Trees and farms anywhere","Choppable wilds, stumps, saplings; till, plant, water, terraces",1.5],["5 · Going deep","Winch, pump, rail, deepslate, gems; old mine retired",2.5],["6 · Polish and release","Editor brushes, tunnels on the map, tests, perf, playtest build",1.5]];
+document.getElementById('ph').innerHTML=ph.map(([a,b,s,run])=>`<div class="row"><div><b>${a}</b><small>${b}</small></div><div><div class="bar${run?' run':''}" style="width:${run?18:Math.round(s/3.5*100)}%">${run?'running':s+' sessions'}</div></div></div>`).join('');
+const dec=[["D1","Smooth or blocky voxels?","Smooth stylised: keeps the art and the calm look; blocky is a new game."],["D2","Any survival at all?","None. At most an opt-in hardy world much later."],["D3","Can tunnels collapse?","No. Supports are decoration."],["D4","Whole game or hybrid?","Settled after phase 2. Hybrid keeps the valley on Terrain3D with a voxel mountain region: half the work, two ground systems forever."],["D5","Dig inside the village?","No: protected pads, dig anywhere else."],["D6","Does digging into a lake flood?","No flowing water; water stays where it was put."],["D7","Old saves?","Fresh start."],["D8","Build with dug blocks?","Later, as its own plan after phase 6."],["D9","Module build or GDExtension?","GDExtension first, module if it bites; stay on Godot 4.7.2."],["D10","World size?","2 km square, 0.5 m voxels, Hearthvale in the middle."]];
+document.getElementById('dec').innerHTML=dec.map(([k,q,r])=>`<div><b>${k}</b> <strong>${q}</strong><p><em>Decided:</em> ${r}</p></div>`).join('');
+}
+</script>
+</body>
+</html>
