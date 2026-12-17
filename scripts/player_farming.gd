@@ -270,10 +270,17 @@ func _popup(at: Vector3, text: String) -> void:
 # --- the hoe and the can in your hands (made here for now: picked art comes later) ---------------
 
 ## The held hoe or can for `tool` at its tier, a Node3D of meshes on the viewmodel's layer.
+## The tools' look: "plain" or "rustic" (the pick page: plans/goldmeadow-farm.md).
+static var tool_look := "plain"
+
+
 static func make_tool(which: StringName, tier: int) -> Node3D:
 	var root := Node3D.new()
 	var wood_col := Color(0.55, 0.38, 0.22)
 	var metal := Color(0.55, 0.55, 0.52) if tier == 0 else Color(0.78, 0.45, 0.25)
+	if tool_look == "rustic":
+		_rustic(root, which, tier, wood_col, metal)
+		return root
 	if which == &"hoe":
 		_part(root, _cylinder(0.017, 0.8), Vector3(0, 0.28, 0), Vector3.ZERO, wood_col)
 		_part(root, _box(Vector3(0.17 if tier == 0 else 0.24, 0.018, 0.12)), Vector3(0, 0.68, -0.06), Vector3(0.25, 0, 0), metal)
@@ -286,6 +293,41 @@ static func make_tool(which: StringName, tier: int) -> Node3D:
 		_part(root, _cylinder(0.03, 0.03), Vector3(0, 0.46, -0.34), Vector3(-1.0, 0, 0), tin.darkened(0.25))
 		_part(root, _box(Vector3(0.02, 0.02, r * 2.2)), Vector3(0, 0.42, -0.05), Vector3.ZERO, tin.darkened(0.15))
 	return root
+
+
+## A rough-hewn hoe (a curved blade on a collar, a knotted haft) or a squat can with an arched
+## handle and a broad rose.
+static func _rustic(root: Node3D, which: StringName, tier: int, wood_col: Color, metal: Color) -> void:
+	if which == &"hoe":
+		var haft := wood_col.darkened(0.1)
+		_part(root, _cylinder(0.02, 0.82), Vector3(0, 0.27, 0), Vector3(0, 0, 0.04), haft)
+		_part(root, _cylinder(0.026, 0.04), Vector3(0, 0.05, 0), Vector3.ZERO, haft.darkened(0.3))  # the grip's knot
+		_part(root, _cylinder(0.03, 0.07), Vector3(0, 0.66, 0), Vector3.ZERO, metal.darkened(0.3))  # the collar
+		var w := 0.2 if tier == 0 else 0.27
+		for k in 3:  # a blade bent forward in three plates
+			_part(root, _box(Vector3(w, 0.016, 0.06)), Vector3(0, 0.66 - k * 0.025, -0.05 - k * 0.055),
+				Vector3(0.5 + k * 0.35, 0, 0), metal.darkened(k * 0.08))
+	else:
+		var r := 0.1 if tier == 0 else 0.13
+		var tin := Color(0.5, 0.58, 0.55) if tier == 0 else Color(0.7, 0.44, 0.26)
+		var body := CylinderMesh.new()
+		body.top_radius = r * 0.8
+		body.bottom_radius = r
+		body.height = 0.15
+		body.radial_segments = 12
+		_part(root, body, Vector3(0, 0.29, -0.05), Vector3.ZERO, tin)
+		_part(root, _cylinder(r * 1.02, 0.015), Vector3(0, 0.23, -0.05), Vector3.ZERO, tin.darkened(0.3))  # a band
+		_part(root, _cylinder(0.014, 0.32), Vector3(0, 0.34, -0.24), Vector3(-1.1, 0, 0), tin.darkened(0.1))
+		var rose := CylinderMesh.new()
+		rose.top_radius = 0.06
+		rose.bottom_radius = 0.02
+		rose.height = 0.05
+		rose.radial_segments = 12
+		_part(root, rose, Vector3(0, 0.44, -0.37), Vector3(-1.1, 0, 0), tin.darkened(0.25))
+		var arch := TorusMesh.new()
+		arch.inner_radius = r * 0.75
+		arch.outer_radius = r * 0.75 + 0.022
+		_part(root, arch, Vector3(0, 0.37, -0.03), Vector3(0, 0, PI * 0.5), tin.darkened(0.15))
 
 
 static func _part(root: Node3D, mesh: Mesh, at: Vector3, turn: Vector3, col: Color) -> void:

@@ -45,8 +45,15 @@ const SOIL_TEX := WorldMap.TEX_PATH
 ## Ground the hoe won't touch: tracks, roads.
 const NO_TILL: Array[int] = [WorldMap.TEX_PATH, WorldMap.TEX_ROAD, WorldMap.TEX_PACKED, WorldMap.TEX_COBBLE,
 	WorldMap.TEX_QUARRY]
-const SOIL_DRY := Color(0.36, 0.26, 0.18)
-const SOIL_WET := Color(0.24, 0.17, 0.12)
+## The soil's tint, dry and wet, by look (the pick page: plans/goldmeadow-farm.md).
+const SOILS := {
+	"plain": [Color(0.36, 0.26, 0.18), Color(0.24, 0.17, 0.12)],
+	"rich": [Color(0.27, 0.18, 0.12), Color(0.15, 0.1, 0.07)],
+	"warm": [Color(0.46, 0.32, 0.2), Color(0.3, 0.2, 0.13)],
+}
+## Which looks are in use: "grain" blades / chunky, "soil"
+## a SOILS key. Static, so the shots can switch them (relook()).
+static var looks := {"grain": "blades", "soil": "plain"}
 
 var wood: FarmWood
 ## cell -> {"crop": StringName (&"" for none), "grown": watered days so far, "wet": bool}
@@ -480,7 +487,8 @@ func _redraw() -> void:
 	for c in _plots:
 		var t := _tile_xform(c)
 		mm.set_instance_transform(i, t)
-		mm.set_instance_color(i, SOIL_WET if is_wet(c) else SOIL_DRY)
+		var tint: Array = SOILS.get(looks["soil"], SOILS["plain"])
+		mm.set_instance_color(i, tint[1] if is_wet(c) else tint[0])
 		i += 1
 		var s := stage(c)
 		_stage[c] = s
@@ -509,6 +517,15 @@ func _redraw() -> void:
 		m.instance_count = list.size()
 		for k in list.size():
 			m.set_instance_transform(k, list[k])
+
+
+## The looks changed: the crops' meshes made again, everything redrawn.
+func relook() -> void:
+	_crop_meshes.clear()
+	for key in _crops:
+		_crops[key].queue_free()
+	_crops.clear()
+	_dirty = true
 
 
 static func _new_multimesh(mesh: Mesh, colors: bool) -> MultiMesh:
@@ -583,6 +600,8 @@ static func crop_mesh(crop: StringName, s: int) -> ArrayMesh:
 	var key := "%s_%d" % [crop, s]
 	if _crop_meshes.has(key):
 		return _crop_meshes[key]
+	var grain_look: String = looks["grain"]
+	var chunky := grain_look == "chunky"
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key)
 	var st := SurfaceTool.new()
@@ -594,18 +613,21 @@ static func crop_mesh(crop: StringName, s: int) -> ArrayMesh:
 			var ripe := Color(0.86, 0.6, 0.2) if crop == &"wheat" else Color(0.78, 0.66, 0.32)
 			var col: Color = green.lerp(ripe, [0.0, 0.05, 0.35, 1.0][s])
 			var tall: float = 0.78 * grow
-			for row in 3:
-				for k in 3:
-					var base := Vector3((k - 1) * 0.28 + rng.randf_range(-0.05, 0.05), 0,
-						(row - 1) * 0.28 + rng.randf_range(-0.05, 0.05))
-					for b in 3 + s:
+			var per := 2 if chunky else 3
+			var gap := 0.4 if chunky else 0.28
+			for row in per:
+				for k in per:
+					var base := Vector3((k - (per - 1) * 0.5) * gap + rng.randf_range(-0.05, 0.05), 0,
+						(row - (per - 1) * 0.5) * gap + rng.randf_range(-0.05, 0.05))
+					for b in (2 + s if chunky else 3 + s):
 						var lean: Vector3 = Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12)) * grow
 						var h: float = tall * rng.randf_range(0.8, 1.1)
-						_blade(st, base, lean, h, 0.035, col.darkened(rng.randf_range(0.0, 0.15)))
+						_blade(st, base, lean, h, 0.07 if chunky else 0.035, col.darkened(rng.randf_range(0.0, 0.15)))
 						if s >= 2:  # the ear
 							var ear := col.lerp(ripe, 0.5) if s == 2 else ripe
 							_ear(st, base + lean + Vector3.UP * h, lean.normalized() * 0.3 + Vector3.UP,
-								0.12 if crop == &"wheat" else 0.09, 0.022, ear, crop == &"barley")
+								(0.12 if crop == &"wheat" else 0.09) * (1.5 if chunky else 1.0),
+								0.022 * (1.8 if chunky else 1.0), ear, crop == &"barley")
 		&"carrot":
 			var col := Color(0.32, 0.6, 0.24)
 			for k in 4:
