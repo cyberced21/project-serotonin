@@ -476,7 +476,65 @@ func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 		xp = maxi(xp, int(LAYERS[k]["xp"]))
 	var gained := Skills.add_xp(&"mining", xp + dropped)
 	if gained > 0:
-		PopupText.spawn(self, at + info.normal * 0.3 + Vector3.UP * 0.35, "+%d" % gained, Skills.color(&"mining"), 8)
+		_xp_tally(at + info.normal * 0.3 + Vector3.UP * 0.35, gained)
+
+
+# --- the XP tally ------------------------------------------------------------------------------
+# Digging fast made a "+N" per bite, drawn over everything at a size fixed in the world: in a
+# tunnel a wall of huge numbers right in front of you. Instead one number that counts up while
+# you keep digging (TALLY_HOLD after the last bite), the same size on screen however near, kept a
+# little way out from the eye, and gone gently once you stop.
+
+const TALLY_HOLD := 1.4
+const TALLY_NEAR := 1.4  # (m from the eye, at least)
+var _tally: Label3D
+var _tally_xp := 0
+var _tally_tween: Tween
+var _last_deflect := ""
+var _last_deflect_ms := -100000
+
+
+func _xp_tally(at: Vector3, gained: int) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var d := at - cam.global_position
+		if d.length() < TALLY_NEAR:
+			at = cam.global_position + d.normalized() * TALLY_NEAR
+	var fresh := _tally == null or not is_instance_valid(_tally)
+	if fresh:
+		_tally = Label3D.new()
+		_tally.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_tally.no_depth_test = true
+		_tally.fixed_size = true
+		_tally.pixel_size = 0.0011
+		_tally.font_size = 40
+		_tally.outline_size = 12
+		_tally.modulate = Skills.color(&"mining")
+		_tally.outline_modulate = Color(0, 0, 0, 0.5)
+		_tally.render_priority = 10
+		_tally.outline_render_priority = 9
+		add_child(_tally)
+		_tally.global_position = at
+		_tally.modulate.a = 0.0
+		_tally.outline_modulate.a = 0.0
+		_tally_xp = 0
+	_tally_xp += gained
+	_tally.text = "+%d" % _tally_xp
+	if _tally_tween:
+		_tally_tween.kill()
+	var label := _tally
+	var t := label.create_tween()
+	_tally_tween = t
+	t.tween_property(label, "modulate:a", 1.0, 0.15)
+	t.parallel().tween_property(label, "outline_modulate:a", 0.5, 0.15)
+	t.parallel().tween_property(label, "global_position", at, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if not fresh:  # (a little nod as it counts up)
+		t.parallel().tween_property(label, "scale", Vector3.ONE, 0.18).from(Vector3.ONE * 1.15)
+	t.tween_interval(TALLY_HOLD)
+	t.tween_property(label, "global_position", at + Vector3.UP * 0.25, 0.5).set_trans(Tween.TRANS_SINE)
+	t.parallel().tween_property(label, "modulate:a", 0.0, 0.5)
+	t.parallel().tween_property(label, "outline_modulate:a", 0.0, 0.5)
+	t.tween_callback(label.queue_free)
 
 
 ## The ore ring (plans/voxel-world.md §2.1, "hearing the vein"): rock struck near a vein rings a
@@ -528,7 +586,16 @@ func _deflect(info: HitInfo, why: String) -> void:
 	a.finished.connect(a.queue_free)
 	var k := material_at(info.position - info.normal * 0.2)
 	_hit_fx(info.position, info.normal, -info.away(), LAYERS[layer_of(maxi(k, 0))]["chip"], 0.5, 6)
-	PopupText.spawn(self, info.position + info.normal * 0.3 + Vector3.UP * 0.3, why, DEFLECT_COLOR)
+	# (once while you keep at it, not on every bounce)
+	var now := Time.get_ticks_msec()
+	if why != _last_deflect or now - _last_deflect_ms > 2500:
+		var at := info.position + info.normal * 0.3 + Vector3.UP * 0.3
+		var cam := get_viewport().get_camera_3d()
+		if cam and at.distance_to(cam.global_position) < TALLY_NEAR:
+			at = cam.global_position + (at - cam.global_position).normalized() * TALLY_NEAR
+		PopupText.spawn(self, at, why, DEFLECT_COLOR)
+	_last_deflect = why
+	_last_deflect_ms = now
 	last_impact = 0.6
 	_ring(info.position, layer_of(maxi(k, 0)))  # (a vein you can't reach yet still rings)
 
