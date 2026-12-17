@@ -209,6 +209,18 @@
 			box.append(E.field("Stand", el("label", {}, st, " a whole wood")));
 			box.append(el("p", { class: "muted" }, "Every tree choppable, as many as you like: the game draws them as cheap copies and swaps in a real tree as you come near."));
 			if (o.stand) box.append(E.field("Fringe (m)", E.input(o, "fringe", "number", { step: 1, min: 0, title: "It thins out over this last stretch to its edge" })));
+			// a farm wood: cleared, its ground can be tilled (plans/goldmeadow-farm.md)
+			if (o.stand && o.shape !== "circle") {
+				const fm = el("input", { type: "checkbox" });
+				fm.checked = !!o.farm;
+				fm.onchange = () => {
+					E.commit();
+					if (fm.checked) o.farm = true;
+					else delete o.farm;
+					E.changed();
+				};
+				box.append(E.field("Farm", el("label", {}, fm, " clear it to farm")));
+			}
 		}
 		if (o.shape === "circle") {
 			box.append(E.field("Radius (m)", E.input(o, "radius", "number", { step: 0.5, min: 1, refresh: true })));

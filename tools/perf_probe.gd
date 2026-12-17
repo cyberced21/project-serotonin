@@ -91,7 +91,7 @@ func _run() -> void:
 ## The Pinewood's stand (plans/pinewood-stand.md): standing in its middle, trees awake round you,
 ## then jogging straight through it, trees waking ahead and sleeping behind.
 func _stand(p: Node3D, day_night: Node) -> void:
-	var stand := get_first_node_in_group("forest_stand")
+	var stand := _pinewood()
 	if stand == null:
 		return
 	var spots: PackedVector3Array = stand.get("spots")
@@ -229,3 +229,11 @@ func _go(p: Node3D, to: Vector3, look: Vector3) -> void:
 	if hit:
 		to = hit["position"] + Vector3.UP * 0.1
 	p.call("teleport", to, look)
+
+
+## The Pinewood's stand (Goldmeadow's wood is one too: plans/goldmeadow-farm.md).
+func _pinewood() -> Node3D:
+	for s in get_nodes_in_group("forest_stand"):
+		if String(s.get("save_prefix")) == "forest":
+			return s as Node3D
+	return null

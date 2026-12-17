@@ -33,6 +33,8 @@ const ALONG_FALL := 2.0
 ## How far a tree's foot sinks into the ground (NodeSpawner.sink), so it doesn't float on slopes.
 const SINK := 0.15
 const MAX_TRIES_PER_TREE := 20
+## A felled tree whose time is up but may not grow back yet (_may_regrow) asks again after this (s).
+const REGROW_RETRY := 5.0
 ## A surface format's custom-channel bits (CUSTOM0-3: the leaf cards' wind data).
 const _CUSTOM_FORMATS := (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM_BASE) \
 	| (Mesh.ARRAY_FORMAT_CUSTOM_MASK << (Mesh.ARRAY_FORMAT_CUSTOM_BASE + Mesh.ARRAY_FORMAT_CUSTOM_BITS)) \
@@ -123,7 +125,10 @@ func _process(delta: float) -> void:
 	for i in _felled.keys():
 		_felled[i]["respawn_left"] = float(_felled[i]["respawn_left"]) - delta
 		if _felled[i]["respawn_left"] <= 0.0:
-			_regrow(i)
+			if _may_regrow(i):
+				_regrow(i)
+			else:
+				_felled[i]["respawn_left"] = REGROW_RETRY
 	_check_in -= delta
 	if _check_in <= 0.0:
 		_check_in = CHECK_EVERY
@@ -150,7 +155,7 @@ func _check() -> void:
 	for y in range(c.y - reach, c.y + reach + 1):
 		for x in range(c.x - reach, c.x + reach + 1):
 			for i in _near.get(Vector2i(x, y), PackedInt32Array()):
-				if not _awake.has(i) and _flat_distance(i, at) < WAKE_RANGE:
+				if not _awake.has(i) and _flat_distance(i, at) < WAKE_RANGE and _may_wake(i):
 					want.append(i)
 	want.sort_custom(func(a: int, b: int) -> bool: return _flat_distance(a, at) < _flat_distance(b, at))
 	_waking = want.slice(0, maxi(MAX_AWAKE - _awake.size(), 0))
@@ -171,9 +176,27 @@ func _wake(i: int) -> void:
 	if looks[i] > 0:
 		tree.model = e.variants[looks[i] - 1]
 	tree.transform = global_transform.affine_inverse() * xform_of(i)
+	_woken(tree)
 	add_child(tree)
 	_awake[i] = tree
 	_show_copy(i, false)
+
+
+# --- hooks for a stand with rules of its own (FarmWood) -------------------------------------------
+
+## Whether tree `i` may wake (a dug-out stump stays asleep: there's nothing there to wake).
+func _may_wake(i: int) -> bool:
+	return not (_felled.has(i) and _felled[i].get("dug", false))
+
+
+## Whether felled tree `i`, its time up, may grow back now (else it waits REGROW_RETRY and asks again).
+func _may_regrow(_i: int) -> bool:
+	return true
+
+
+## A real tree just made for a copy, before it's added.
+func _woken(_tree: ResourceNode) -> void:
+	pass
 
 
 ## Tree `i` back to a copy, or to a stump if it's felled; what's been done to it is saved now (a
@@ -206,7 +229,7 @@ func wake_along(from: Vector3, dir: Vector3, reach: float) -> void:
 	for y in range(lo.y, hi.y + 1):
 		for x in range(lo.x, hi.x + 1):
 			for i in _near.get(Vector2i(x, y), PackedInt32Array()):
-				if _awake.has(i) or _felled.has(i):
+				if _awake.has(i) or _felled.has(i) or not _may_wake(i):
 					continue
 				var p := Vector2(spots[i].x, spots[i].z)
 				if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < ALONG_FALL:
@@ -244,7 +267,8 @@ func _load_felled() -> void:
 		if d.has("respawn_left"):
 			_felled[i] = d.duplicate(true)
 			_show_copy(i, false)
-			_add_stump(i)
+			if not d.get("dug", false):
+				_add_stump(i)
 
 
 ## Before a save: the felled trees' time left as it is now.

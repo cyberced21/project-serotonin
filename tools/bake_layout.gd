@@ -49,6 +49,7 @@ var HEDGE_ROW: GDScript
 var PROP: GDScript
 var FIXTURE: GDScript
 var STAND: GDScript
+var FARM_WOOD: GDScript
 var warnings: Array = []
 var baked: Array = []  # [x, z, gatherable id]
 var scene_ids := {}  # scene path -> gatherable id
@@ -82,6 +83,7 @@ func _run() -> void:
 	PROP = load("res://scripts/prop.gd")
 	FIXTURE = load("res://scripts/fixture.gd")
 	STAND = load("res://scripts/forest_stand.gd")
+	FARM_WOOD = load("res://scripts/farm_wood.gd")
 	root.get_node("Worlds").call("play_fresh")
 	while get_first_node_in_group("player") == null:
 		await process_frame
@@ -595,10 +597,13 @@ func _stand(p: Dictionary, sp: Node3D, parent: Node3D, centre: Vector2) -> void:
 		int(p.get("seed", hash(id))), sp.get("allowed_ids"), float(p.get("fringe", 0.0)))
 	sp.free()
 	var copy := Node3D.new()
-	copy.set_script(STAND)
+	# "farm" ticked (plans/goldmeadow-farm.md): a wood to clear and farm, its outline kept
+	copy.set_script(FARM_WOOD if p.get("farm", false) else STAND)
 	copy.name = id.to_pascal_case()
 	for prop in ["entries", "save_prefix", "ids", "spots", "yaws", "kinds", "looks"]:
 		copy.set(prop, stand.get(prop))
+	if p.get("farm", false):
+		copy.set("zone", _pts(p.get("points", [])))
 	parent.add_child(copy)
 	var spots: PackedVector3Array = stand.get("spots")
 	var kinds: PackedInt32Array = stand.get("kinds")

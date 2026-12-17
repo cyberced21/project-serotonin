@@ -28,9 +28,9 @@ func _run() -> void:
 	player = get_first_node_in_group("player") as Node3D
 	terrain = get_first_node_in_group("terrain")
 	_spawn = player.global_position
-	while get_first_node_in_group("forest_stand") == null:
+	while _pinewood() == null:
 		await process_frame
-	stand = get_first_node_in_group("forest_stand") as Node3D
+	stand = _pinewood() as Node3D
 	while not stand.get("done"):
 		await process_frame
 	await _frames(10)
@@ -141,12 +141,12 @@ func _test_remember() -> void:
 	save_game.call("use_file", "")
 	worlds.call("play", id)
 	await process_frame
-	while get_first_node_in_group("player") == null or get_first_node_in_group("forest_stand") == null \
-			or not get_first_node_in_group("forest_stand").get("done"):
+	while get_first_node_in_group("player") == null or _pinewood() == null \
+			or not _pinewood().get("done"):
 		await process_frame
 	player = get_first_node_in_group("player") as Node3D
 	terrain = get_first_node_in_group("terrain")
-	stand = get_first_node_in_group("forest_stand") as Node3D
+	stand = _pinewood() as Node3D
 	await _frames(10)
 	_check(stand.call("is_felled", felled) and not stand.call("copy_shown", felled), "reloaded, the felled tree is still down")
 	_check(stand.call("copy_shown", cut), "...the half-cut one a copy till you come near")
@@ -280,3 +280,11 @@ func _flat(a: Vector3, b: Vector3) -> float:
 func _frames(n: int) -> void:
 	for i in n:
 		await physics_frame
+
+
+## The Pinewood's stand (Goldmeadow's wood is one too: plans/goldmeadow-farm.md).
+func _pinewood() -> Node3D:
+	for s in get_nodes_in_group("forest_stand"):
+		if String(s.get("save_prefix")) == "forest":
+			return s as Node3D
+	return null
