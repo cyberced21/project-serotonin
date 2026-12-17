@@ -393,6 +393,36 @@ Total ≈ 6–8 sessions. **H4 doesn't touch voxels**: it can start any time in 
 Still to check in H1: whether Voxel Tools' VoxelLodTerrain and Terrain3D can share one scene without
 the GPU device-lost crashes (gpu-device-removed), and the frame cost of both at once.
 
+### H1 as built (2026-12-17, branch `claude/pensive-mendel-66fdb4`, unpushed, unplayed)
+
+- **The outline** (`scripts/quarry_basin/quarry_basin_shape.gd`): x −256…−60, z −120…+170, with a
+  notch round Frostveil (the gorge, falls, Snowcup Tarn, the Veiled Hollow, the camp, the peak path
+  and the gold rocks stay Terrain3D) and the east edge at x −66 north of z 58, so the quarry road's
+  end stays outside. Picture: `docs/images/quarry_basin/overview.png`.
+- **The ground** (`basin_generator.gd`, on the hill's generator): the heightmap there, sampled once,
+  plus the hill's layers, veins (9× the hill's count, kept off the rim and the tunnel), crystals
+  and a cave. Inside the outline the voxel top equals the heightmap, so the quarry's terraces,
+  rocks and buildings stand where they stood. Fast path: heights from a precomputed grid, veins
+  binned in 16 m cells, and no veins or cave at coarse detail; 0.2–3 ms a block (the cave's 15 ms).
+- **The join**: Terrain3D gets a hole (52 569 vertices) over everything more than 0.5 m inside the
+  outline. At the outline the voxels meet the heightmap exactly, then rise 3.5 m to an 8 m rock rim
+  (±3 m); just outside, they sink 3 m under Terrain3D, and past 4 m they're air. 273 boulders
+  (MultiMesh) sit over the seam. No rim on the world's west edge.
+- **The way in**: a timbered tunnel from the quarry road at (−63, 65) down ~25° to the first
+  terrace (h 21), seven frames (posts, cap, sill).
+- **`Ground`** (`scripts/ground.gd`): voxels where they cover (inside the outline, above their
+  bedrock), the Hollow's floor in the cave, else Terrain3D. The player, the dog and the map use it.
+- **Saving**: `basin_voxels.sqlite` in the world's folder; `Worlds.reset` deletes it.
+- **`--no-basin`** turns it off (the before shots, and the old quarry's voxel rock comes back).
+- **Found on the way**: VoxelLodTerrain's streaming mode (load blocks round the player, drop them
+  behind) stuck for good after digging by the tunnel and walking ~95 m off (`blocked_lods`, no
+  tasks running; not the generator's fault). Full-load mode (all the fine detail in memory) fixed
+  it; `--basin-streaming` brings streaming back for testing. Its bounds also round out to whole
+  chunks (here to x 0), so the generator has to make air past its area itself.
+- Tests: `tools/test_quarry_basin.gd` (walk in, dig, pry, lamp, save and reload, map); the suite
+  is as on `voxel-hill` (test_quarry, test_creek and test_dog's water checks fail there too;
+  test_voxel_hill's east-face dig fails on `voxel-hill` too).
+
 ---
 
 ## 5. Risks
