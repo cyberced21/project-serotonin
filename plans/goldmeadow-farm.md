@@ -92,3 +92,22 @@ kind and nothing planted, Rosa's basket has 4 wheat seed again the next morning 
 - Rain, once there is weather. Terraces (the voxel plan's slopes) don't apply on Terrain3D.
 
 ## Results
+
+Built 2026-12-17, phases 1-5, a commit each, on `claude/inspiring-sutherland-5ca766` (off `main`).
+
+- **The wood:** 90 trees (58 birch, 21 oak, 11 pine) in `goldmeadow_wood`; the 90 sheaves are gone.
+  The map editor has a Farm box on stand patches. Felled trees regrow in 2 game days; dug-out stumps
+  stay gone; nothing regrows within 2 m of a square or within 20 m of you.
+- **The farm:** `FarmPlots` (scripts/farm_plots.gd), `PlayerFarming` (scripts/player_farming.gd),
+  `FarmKit` (Rosa's basket, scripts/farm_kit.gd), `FarmWood` (scripts/farm_wood.gd). Saved under
+  `farm`: squares, crops, wetness, the can, the basket, a day count.
+- **Tests:** `tools/test_farm.gd` (picked up by `tools/run_tests.py`): the wood and its mix, stump
+  digging and regrowth, the hands choosing and doing every job, the loop by calls (dry squares wait,
+  sunrise dries, harvest gives crop and seed, XP), no regrowth on a plot, save and reload. Full suite:
+  44 pass; test_dog, test_creek and test_quarry fail the same way on the base commit (not this work).
+- **Shots:** `tools/farm_shots.gd` -> docs/images/farm/ (wood from the road, Rosa's basket, the farm
+  wide and close, the hoe in hand). Every crop at every stage, wet and dry soil.
+- **Not done:** unplayed by hand; the tool, crop, basket looks and the sounds are stand-ins (footstep
+  dirt/water/grass, hay rustle) waiting for a pick page; no item icons for the six new items; the
+  Ripeness glow only refreshes on the next change to the farm.
+

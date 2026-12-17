@@ -45,7 +45,7 @@ const SOIL_TEX := WorldMap.TEX_PATH
 ## Ground the hoe won't touch: tracks, roads.
 const NO_TILL: Array[int] = [WorldMap.TEX_PATH, WorldMap.TEX_ROAD, WorldMap.TEX_PACKED, WorldMap.TEX_COBBLE,
 	WorldMap.TEX_QUARRY]
-const SOIL_DRY := Color(0.42, 0.3, 0.2)
+const SOIL_DRY := Color(0.36, 0.26, 0.18)
 const SOIL_WET := Color(0.24, 0.17, 0.12)
 
 var wood: FarmWood
@@ -467,7 +467,7 @@ func _tile_xform(c: Vector2i) -> Transform3D:
 	var dz := ((h01 - h00) + (h11 - h10)) * 0.5
 	var up := Vector3(-dx, 1.0, -dz).normalized()
 	var x := Vector3(1, dx, 0).normalized()
-	var z := x.cross(up).normalized() * -1.0
+	var z := x.cross(up).normalized()  # (right-handed: a mirrored basis turns the tile's face down)
 	var mid := maxf((h00 + h10 + h01 + h11) * 0.25, _height(centre_2d(c)))
 	return Transform3D(Basis(x, up, z), Vector3(c.x + 0.5, mid, c.y + 0.5))
 
@@ -569,7 +569,7 @@ static func soil_mesh() -> ArrayMesh:
 	for j in N:
 		for i in N:
 			var a := j * (N + 1) + i
-			for k in [a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1]:
+			for k in [a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1]:  # (wound to face up)
 				st.set_color(pts[k][1])
 				st.add_vertex(pts[k][0])
 	st.generate_normals()
@@ -591,7 +591,7 @@ static func crop_mesh(crop: StringName, s: int) -> ArrayMesh:
 	match crop:
 		&"wheat", &"barley":
 			var green := Color(0.42, 0.62, 0.24)
-			var ripe := Color(0.9, 0.74, 0.36) if crop == &"wheat" else Color(0.82, 0.76, 0.48)
+			var ripe := Color(0.86, 0.6, 0.2) if crop == &"wheat" else Color(0.78, 0.66, 0.32)
 			var col: Color = green.lerp(ripe, [0.0, 0.05, 0.35, 1.0][s])
 			var tall: float = 0.78 * grow
 			for row in 3:
@@ -603,7 +603,7 @@ static func crop_mesh(crop: StringName, s: int) -> ArrayMesh:
 						var h: float = tall * rng.randf_range(0.8, 1.1)
 						_blade(st, base, lean, h, 0.035, col.darkened(rng.randf_range(0.0, 0.15)))
 						if s >= 2:  # the ear
-							var ear := col.lerp(ripe, 0.5) if s == 2 else ripe.lightened(0.05)
+							var ear := col.lerp(ripe, 0.5) if s == 2 else ripe
 							_ear(st, base + lean + Vector3.UP * h, lean.normalized() * 0.3 + Vector3.UP,
 								0.12 if crop == &"wheat" else 0.09, 0.022, ear, crop == &"barley")
 		&"carrot":

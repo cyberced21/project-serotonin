@@ -49,13 +49,13 @@ func _run() -> void:
 	_view(Vector3(k2.x + away.x * 9.0, 1.7, k2.y + away.y * 9.0), Vector3(mid.x, 3.0, mid.y))
 	await _wait(3.0)
 	await _shot("wood_from_road", false)
-	_view(Vector3(k2.x + away.x * 2.6, 1.6, k2.y + away.y * 2.6), kit.global_position)
+	_view(Vector3(k2.x + away.x * 2.2, 1.5, k2.y + away.y * 2.2), Vector3(kit.global_position.x, 0.25, kit.global_position.z))
 	await _wait(1.5)
 	await _shot("rosas_basket", false)
 
 	# 2. a clearing near the wood's middle, a bed in it
 	var c3 := Vector3(mid.x, 0, mid.y)
-	wood.call("clear_around", c3, 9.0)
+	wood.call("clear_around", c3, 13.0)
 	kit.call("interact")
 	var inv := root.get_node("Inventory")
 	for crop in [&"wheat_seed", &"carrot_seed", &"barley_seed", &"seed_potato"]:
@@ -81,7 +81,7 @@ func _run() -> void:
 	plots.set("_dirty", true)
 	await _wait(2.0)
 	var bed := Vector3(mid.x, 0, mid.y)
-	_view(bed + Vector3(-7, 3.2, 6), bed)
+	_view(bed + Vector3(-5, 3.0, 4.5), bed)
 	await _wait(2.0)
 	await _shot("farm_wide", false)
 	_view(bed + Vector3(-2.4, 1.0, 2.6), bed + Vector3(0, 0.2, 0))
