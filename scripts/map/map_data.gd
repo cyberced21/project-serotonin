@@ -97,7 +97,7 @@ func _sample_row(y: int) -> void:
 	for x in _size.x:
 		var p := rect.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * step
 		var at := Vector3(p.x, 0.0, p.y)
-		var h: float = data.get_height(at)
+		var h: float = Ground.untouched_height(at, _terrain)  # (the Quarry Basin's voxels: a hole in the heightmap)
 		if is_nan(h):
 			heights.set_pixel(x, y, Color(-1000.0, 0.0, 0.0))  # (no ground here: off the map)
 			continue

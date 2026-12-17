@@ -139,7 +139,7 @@ func delete(id: String) -> void:
 func reset(id: String) -> void:
 	if id == current:
 		return
-	for path in [save_path(id), thumb_path(id)]:
+	for path in [save_path(id), thumb_path(id)] + QuarryBasin.files(folder(id)):
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(_abs(path))
 	var m := meta(id)

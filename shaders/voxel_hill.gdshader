@@ -215,7 +215,23 @@ void rock_detail(int style, bool lime, inout vec3 col, inout vec3 tilt) {
 	}
 }
 
+// VoxelLodTerrain's seams between levels of detail (Voxel Tools' Transvoxel shader snippet): a
+// vertex on a side next to a coarser block moves to its second position, carried in CUSTOM0.
+// (On the test hill's VoxelTerrain the mask stays 0 and nothing moves.)
+uniform int u_transition_mask;
+
+vec3 transvoxel_position(vec3 vertex_pos, vec4 vertex_custom) {
+	int border_mask = int(vertex_custom.a);
+	int cell_border_mask = border_mask & 63;  // which sides the cell touches
+	int vertex_border_mask = (border_mask >> 6) & 63;  // which sides the vertex touches
+	int m = u_transition_mask & cell_border_mask;
+	float t = float(m != 0);
+	t *= float((vertex_border_mask & ~u_transition_mask) == 0);
+	return mix(vertex_pos, vertex_custom.xyz, t);
+}
+
 void vertex() {
+	VERTEX = transvoxel_position(VERTEX, CUSTOM0);
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_indices = decode_8bit_vec4(CUSTOM1.x);

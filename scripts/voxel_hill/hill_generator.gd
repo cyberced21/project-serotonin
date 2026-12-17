@@ -53,6 +53,7 @@ var _seg_a := PackedVector3Array()
 var _seg_b := PackedVector3Array()
 var _seg_info := PackedVector2Array()
 var _cave_box := AABB()
+var _passage_boxes: Array[AABB] = []
 var _wobble := FastNoiseLite.new()
 ## The passages cut through the ground (each like CAVE: points and radii, m), and how much each
 ## one's walls wobble (m). The first is the cave (its walls get veins you can see). Set before setup().
@@ -87,11 +88,13 @@ func setup(seed_: int) -> void:
 	_wobble.seed = seed_ + 3
 	_wobble.frequency = 0.35
 	_lay_veins(seed_)
-	var first: Array = passages[0]
-	_cave_box = AABB(Vector3(first[0].x, first[0].y, first[0].z), Vector3.ZERO)
+	_passage_boxes.clear()
 	for passage: Array in passages:
+		var box := AABB(Vector3(passage[0].x, passage[0].y, passage[0].z), Vector3.ZERO)
 		for c: Vector4 in passage:
-			_cave_box = _cave_box.merge(AABB(Vector3(c.x, c.y, c.z) - Vector3.ONE * (c.w + 1.0), Vector3.ONE * (c.w + 1.0) * 2.0))
+			box = box.merge(AABB(Vector3(c.x, c.y, c.z) - Vector3.ONE * (c.w + 1.0), Vector3.ONE * (c.w + 1.0) * 2.0))
+		_passage_boxes.append(box)
+	_cave_box = _passage_boxes[0]  # (the cave's alone: VoxelHill grows crystals in it)
 
 
 ## Each vein: a start somewhere under the hill at its band's depth, then a walk of short segments
@@ -176,10 +179,10 @@ static func _seg_dist(p: Vector3, a: Vector3, b: Vector3) -> float:
 
 ## The cave's distance field at `p` (m): negative inside the passage.
 func cave_sdf(p: Vector3) -> float:
-	if not _cave_box.has_point(p):
-		return 9.0
 	var best := 9.0
 	for k in passages.size():
+		if not _passage_boxes[k].has_point(p):
+			continue
 		var cave: Array = passages[k]
 		var near := 9.0
 		for i in cave.size() - 1:
@@ -302,7 +305,9 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 		var r := _seg_info[s].x
 		if AABB(_seg_a[s], Vector3.ZERO).expand(_seg_b[s]).grow(r).intersects(box):
 			segs.append(s)
-	var cave := _cave_box.intersects(box)
+	var cave := false
+	for b in _passage_boxes:
+		cave = cave or b.intersects(box)
 	var deep := y1 < hmin - 2.0 and not cave
 	if deep:
 		buffer.fill_f(-4.0, SDF)
