@@ -26,9 +26,9 @@ const TRACKS := {
 		{"id": &"cast", "name": "Smooth cast", "text": "a wider sweet spot on the release"},
 	],
 	&"farming": [
-		{"id": &"blade", "name": "Wide blade", "text": "the sickle catches sheaves a little off the crosshair"},
+		{"id": &"blade", "name": "Wide blade", "text": "now and then the hoe and sickle work the next square too"},
 		{"id": &"recovery", "name": "Quicker recovery", "text": "less time between swings"},
-		{"id": &"reach", "name": "Long reach", "text": "grain flies to you from further away"},
+		{"id": &"reach", "name": "Long reach", "text": "the harvest flies to you from further away"},
 	],
 }
 

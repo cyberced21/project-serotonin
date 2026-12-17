@@ -10,4 +10,4 @@ milestone = 40
 style = &"harvester"
 style_name = "Harvester"
 display_name = "Threshing"
-text = "Grain goes straight to your inventory, with no pickups to collect."
+text = "The harvest goes straight to your bag, with no pickups to collect."

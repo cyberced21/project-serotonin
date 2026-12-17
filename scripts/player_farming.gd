@@ -163,7 +163,7 @@ func act() -> void:
 				_popup(_wood.spots[stump], "+%d" % FarmPlots.XP[&"stump"])
 		Job.TILL:
 			var done := 0
-			for c in _row(farm):
+			for c in _wide_blade(_row(farm), farm, false):
 				if farm.till(c):
 					done += 1
 			if done > 0:
@@ -183,10 +183,11 @@ func act() -> void:
 				Sfx.play(WATER_SFX, 0.8, -4.0)
 				_popup(player.global_position + Vector3.UP, "Can full (%d)" % farm.can_water)
 		Job.HARVEST:
-			for c in _harvest_squares(farm):
+			for c in _wide_blade(_harvest_squares(farm), farm, true):
 				var got := farm.harvest(c)
 				if not got.is_empty():
 					_drop(farm.centre(c), got)
+					Trophies.harvest(farm.centre(c))
 			Sfx.play(HARVEST_SFX, 1.0, -6.0)
 
 
@@ -201,6 +202,24 @@ func _row(_farm: FarmPlots) -> Array[Vector2i]:
 		out.append(cell + step)
 		out.append(cell - step)
 	return out
+
+
+## Wide blade (the Farming perk): now and then the hoe or sickle works one more square, beside
+## those in `squares`: a ripe one for a harvest, an open one for tilling.
+func _wide_blade(squares: Array[Vector2i], farm: FarmPlots, harvesting: bool) -> Array[Vector2i]:
+	var chance := minf(Perks.bonus(&"farming", &"blade") * 0.5, 0.6)
+	if chance <= 0.0 or randf() >= chance:
+		return squares
+	for c in squares:
+		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + o
+			if n in squares:
+				continue
+			if (harvesting and farm.is_ripe(n) and farm.harvest_tool(n) == farm.harvest_tool(cell)) \
+					or (not harvesting and farm.can_till(n)):
+				squares.append(n)
+				return squares
+	return squares
 
 
 ## The squares a harvest takes: this one; Wide sweep, its four neighbours that are ripe too; Reaper's

@@ -503,6 +503,8 @@ func _redraw() -> void:
 			add_child(mmi)
 			_crops[key] = mmi
 		var list: Array = groups[key]
+		# Ripeness (talent): ripe crops glow
+		_crops[key].material_override = glow_material() if key % 4 == 3 and Skills.talents.has(&"ripeness") else null
 		var m := _crops[key].multimesh
 		m.instance_count = list.size()
 		for k in list.size():
@@ -531,6 +533,19 @@ static func material() -> StandardMaterial3D:
 		_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_material.roughness = 0.95
 	return _material
+
+
+static var _glow: StandardMaterial3D
+
+
+## Ripe crops with Ripeness: their colours, glowing softly gold.
+static func glow_material() -> StandardMaterial3D:
+	if _glow == null:
+		_glow = material().duplicate() as StandardMaterial3D
+		_glow.emission_enabled = true
+		_glow.emission = Color(1.0, 0.82, 0.4)
+		_glow.emission_energy_multiplier = 0.35
+	return _glow
 
 
 ## A furrowed soil tile, 1 m square: three ridges along x, its edges easing down into the ground.

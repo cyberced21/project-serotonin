@@ -10,4 +10,4 @@ milestone = 40
 style = &"grower"
 style_name = "Grower"
 display_name = "Sow"
-text = "Plant a sheaf anywhere you like, using grain as seed."
+text = "Planting sows the whole row: three squares at once."

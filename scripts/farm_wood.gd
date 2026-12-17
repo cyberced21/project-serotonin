@@ -126,6 +126,23 @@ func dig_stump(i: int) -> bool:
 	return true
 
 
+## Debug and shots: every tree within `radius` of `at` felled and dug out at once (a clearing).
+func clear_around(at: Vector3, radius: float) -> int:
+	var n := 0
+	for i in _trees_near(at, radius):
+		if _flat_distance(i, at) > radius or is_dug(i):
+			continue
+		if _awake.has(i):
+			_awake[i].queue_free()
+			_awake.erase(i)
+		_drop_stump(i)
+		_felled[i] = {"respawn_left": REGROW_DAYS * DayNight.DAY_LENGTH * 50.0, "dug": true}
+		SaveGame.store(node_key(i), _felled[i])
+		_show_copy(i, false)
+		n += 1
+	return n
+
+
 ## The trees filed in the NEAR_CELL squares round `at` that could be within `radius`.
 func _trees_near(at: Vector3, radius: float) -> PackedInt32Array:
 	var out := PackedInt32Array()

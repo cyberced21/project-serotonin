@@ -315,6 +315,9 @@ var _equip_dip := 0.0
 ## Goldmeadow's farm: the hands for it, and whether the crosshair's on farm ground this tick.
 var farming: PlayerFarming
 var _farm_on := false
+## Scything rhythm (talent): farm swings in a row on the beat, and when the last one ended.
+var _beat := 0
+var _beat_end := -INF
 
 
 func _ready() -> void:
@@ -1303,6 +1306,10 @@ func _swing(tool: StringName, power := false, on_impact := Callable()) -> void:
 	var pace: float = SICKLE_SPEED if sideways else pose["pace"]
 	if tool == &"axe":
 		pace *= 1.0 + momentum_step * _momentum  # Momentum
+	if on_impact.is_valid() and Skills.talents.has(&"scything_rhythm"):  # on the beat: quicker, up to 3x
+		var now := Time.get_ticks_msec() / 1000.0
+		_beat = mini(_beat + 1, 3) if now - _beat_end < 0.45 else 0
+		pace *= 1.0 + 0.2 * _beat
 	var smooth: bool = pose.get("smooth", false)
 	var ease := Tween.EASE_IN_OUT if smooth else Tween.EASE_OUT
 	var windup: float = windup_time / pace * pose.get("windup_scale", 1.0)
@@ -1365,6 +1372,8 @@ func _swing(tool: StringName, power := false, on_impact := Callable()) -> void:
 	await t.finished
 	_cooldown = swing_cooldown / quick
 	_swinging = false
+	if on_impact.is_valid():
+		_beat_end = Time.get_ticks_msec() / 1000.0
 
 
 ## The view kicks up and away from the hit and the FOV narrows for a moment (ShakeCamera.kick),

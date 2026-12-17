@@ -95,6 +95,12 @@ static func roll(node: ResourceNode) -> void:
 		found(kind, node.global_position)
 
 
+## A crop harvested on Goldmeadow's farm (plans/goldmeadow-farm.md): now and then a golden sheaf.
+static func harvest(at: Vector3) -> void:
+	if randf() < SHEAF_CHANCE:
+		found(&"sheaf", at)
+
+
 ## A fish landed (rod or spear): a Huge one is a trophy too (the fish still goes in your pack).
 static func fish(item: StringName, count: int, at: Vector3) -> void:
 	if count >= 3:  # (FishSize.count: Huge counts 3)
