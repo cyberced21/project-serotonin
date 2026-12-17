@@ -35,12 +35,13 @@ RESULT = re.compile(r"^(test_\w+): (.*)$|all passed|\d+ FAILED")
 
 
 REAL_TIME = False
+EXTRA: list[str] = []
 
 
 def run(name: str) -> tuple[str, float, bool, str]:
     root = SAVE_ROOT.get(name, f"user://test_run/{name}")
     pace = [] if REAL_TIME else ["--fixed-fps", "60", "--audio-driver", "Dummy"]
-    cmd = [GODOT, "--headless", *pace, "--path", ROOT, "-s", f"res://tools/{name}.gd", "--", f"--save-root={root}", *([] if name.startswith("test_voxel") else ["--classic-mine"])]
+    cmd = [GODOT, "--headless", *pace, "--path", ROOT, "-s", f"res://tools/{name}.gd", "--", f"--save-root={root}", *([] if name.startswith("test_voxel") else ["--classic-mine"]), *EXTRA]
     start = time.monotonic()
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT)
@@ -66,8 +67,10 @@ def main() -> int:
     ap.add_argument("tests", nargs="*", help="test names (default: all)")
     ap.add_argument("--jobs", type=int, default=4, help="tests to run at once (default 4)")
     ap.add_argument("--real-time", action="store_true", help="pace the game by the clock (no --fixed-fps)")
+    ap.add_argument("--extra", default="", help="more game args, space-separated (e.g. --extra=--no-basin)")
     args = ap.parse_args()
     global REAL_TIME
+    EXTRA.extend(args.extra.split())
     REAL_TIME = args.real_time
     every = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(ROOT, "tools", "test_*.gd")))
     names = [t if t.startswith("test_") else "test_" + t for t in args.tests] or every
