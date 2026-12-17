@@ -105,6 +105,19 @@ style 3, rough (`rock_style` in the shader: a bumpy, pitted limestone and granit
 catches the lamp light, tone mottled, over the big facets). Others kept in the shader: chipped,
 the rock's own grain, stained, rich.
 
+**Ore as crystals you pry loose** (2026-12-17, the user's asks: deposits "crystal based" instead of
+colour, and "extracting ore chunks instead of just mining stone"; both recommended options taken):
+bites take the rock round a vein and leave the ore standing; wherever ore meets the air a 3D cluster
+of its crystals grows (`scripts/voxel_hill/ore_crystals.gd`: coal glassy black blocks, copper green
+points with copper nubs, iron intergrown metal cubes with rust, gold quartz points with nuggets,
+crystal tall pale-blue points); striking ore cracks it (crystals shiver), and after 3–5 strikes a
+chunk breaks free (the ore within 0.7 m), dropping one to three chunk pickups that look like it.
+Four veins added along the cave's walls so walking in shows each ore (36 clusters). Clusters are
+saved. The ore face itself is dark host rock with small ore flecks (the old glowing glint squares
+are gone). XP shows as one tally counting up while you dig. Shots `docs/images/voxel_hill/ore/`
+(`tools/voxel_hill_ore_shots.gd`). Open: strike counts guessed; a fresh hill stalls ~0.2 s once
+placing the cave's clusters; veins cut by the hill's surface get crystals only once dug near.
+
 Open: unplayed, unheard (the ring's loudness is a guess); the whole hill now takes
 ~5 s to load in full (the spawn ~1 s); dropped ores fly at you like stone, no new pickup art.
 
