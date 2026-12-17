@@ -156,7 +156,7 @@ func _blend(delta: float, at: Vector3) -> void:
 	var env := world.environment if world else null
 	if env:
 		env.adjustment_enabled = true
-		env.adjustment_saturation = saturation
+		env.adjustment_saturation = saturation * SkyLook.active().saturation
 
 
 # --- the card -----------------------------------------------------------------------------------
