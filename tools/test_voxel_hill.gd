@@ -37,7 +37,7 @@ func _run() -> void:
 			if k < 0:
 				continue
 			total += 1
-			var want: int = gen.call("layer", p)
+			var want: int = gen.call("material", p)
 			agree += 1 if k == want else 0
 			seen[k] = true
 	print("layers seen through the hill: ", seen.keys(), " (%d of %d voxels agree)" % [agree, total])

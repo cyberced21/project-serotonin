@@ -22,6 +22,9 @@ const BINDINGS := {
 	# the lantern you carry: light it / put it out, hold to raise it (scripts/lantern.gd)
 	"lantern": [KEY_L],
 	"raise_lantern": [KEY_F],
+	# the voxel test hill (scripts/voxel_hill): hold to dig a tidy square block; put down / take up a lamp
+	"careful_dig": [KEY_R],
+	"place_lamp": [KEY_T],
 	# debug builds only
 	"debug_menu": [KEY_F1],
 	"debug_skip_time": [KEY_F6],

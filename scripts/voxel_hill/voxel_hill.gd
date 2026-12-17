@@ -27,20 +27,41 @@ const AREA := AABB(Vector3(-96, -24, -96), Vector3(192, 64, 192))
 const BEDROCK_Y := -20.0
 const SPAWN := Vector2(-40.0, 6.0)
 
-## Each layer (HillGenerator's indices): its name, the pick tier it needs, XP a bite, the colour
-## its chips and bits fly in, and how many of its voxels dug make a stone (0: none).
+## Each layer and ore (HillGenerator's indices): its name, the pick tier it needs, XP a bite, the
+## colour its chips and bits fly in, what digging it gives and how many of its voxels make one
+## (per 0: nothing). Ores (phase 2) give their ore, and ring when struck nearby (ORE_RING).
 const LAYERS := [
-	{"name": "Soil", "tier": 0, "xp": 1, "chip": Color(0.36, 0.27, 0.19), "stone": 0},
-	{"name": "Sandstone", "tier": 0, "xp": 2, "chip": Color(0.74, 0.6, 0.42), "stone": 14},
-	{"name": "Limestone", "tier": 1, "xp": 4, "chip": Color(0.72, 0.7, 0.64), "stone": 12},
-	{"name": "Granite", "tier": 2, "xp": 6, "chip": Color(0.46, 0.46, 0.49), "stone": 10},
+	{"name": "Soil", "tier": 0, "xp": 1, "chip": Color(0.36, 0.27, 0.19), "item": &"stone", "per": 0},
+	{"name": "Sandstone", "tier": 0, "xp": 2, "chip": Color(0.74, 0.6, 0.42), "item": &"stone", "per": 14},
+	{"name": "Limestone", "tier": 1, "xp": 4, "chip": Color(0.72, 0.7, 0.64), "item": &"stone", "per": 12},
+	{"name": "Granite", "tier": 2, "xp": 6, "chip": Color(0.46, 0.46, 0.49), "item": &"stone", "per": 10},
+	{"name": "Coal", "tier": 0, "xp": 4, "chip": Color(0.12, 0.12, 0.13), "item": &"coal", "per": 3, "sound": "coal"},
+	{"name": "Copper ore", "tier": 0, "xp": 5, "chip": Color(0.35, 0.6, 0.45), "item": &"ore", "per": 3, "sound": "iron"},
+	{"name": "Iron ore", "tier": 1, "xp": 8, "chip": Color(0.55, 0.3, 0.18), "item": &"iron", "per": 3, "sound": "iron"},
+	{"name": "Gold ore", "tier": 2, "xp": 12, "chip": Color(0.9, 0.72, 0.28), "item": &"gold", "per": 3, "sound": "gold"},
+	{"name": "Crystal", "tier": 2, "xp": 14, "chip": Color(0.65, 0.84, 0.98), "item": &"crystal", "per": 4, "sound": "crystal"},
 ]
-## Added to a layer's index round every bite: freshly dug ground (the shader draws it bare).
-const FRESH := 4
+const FIRST_ORE := 4
+## Added to an index round every bite: freshly dug ground (the shader draws it bare).
+const FRESH := 16
+## The ore ring: a strike within this far (m) of a vein rings brighter, louder the nearer it is.
+const ORE_RING := 2.5
+## Careful digging (hold R): a flat-faced block this wide and tall (m), CAREFUL_DEEP deep, snapped to
+## a CAREFUL_GRID grid along the way you're digging, so tunnels come out straight and square.
+const CAREFUL_SIZE := 1.0
+const CAREFUL_DEEP := 0.5
+const CAREFUL_GRID := 0.5
 ## A bite's radius (m) with the tier a layer needs, and how much more each tier above it.
 const BITE := 0.45
 const TIER_BITE := 0.08
 const DEFLECT_COLOR := Color("ff8a7a")
+## Lamps you put down anywhere (T): on the floor a post with the lantern on its arm, on a wall a
+## bracket, under a roof hanging. Free here, no limit; T on a lamp takes it up again. Lit always.
+const LANTERN := preload("res://models/lantern.glb")
+const LAMP_LAYER := 1 << 10  # (only your crosshair finds them: you, the dog and the ground's rays don't)
+const LAMP_REACH := 4.5
+const LAMP_LIGHT := Color(1.0, 0.72, 0.45)
+const POST_COLOR := Color(0.36, 0.25, 0.16)
 
 var terrain: VoxelTerrain
 var _gen: Object  # main-thread copy of the generator, for heights and layers
@@ -48,10 +69,13 @@ var _tool: VoxelTool
 var _viewer: VoxelViewer
 var _player: Node3D
 var _held := true  # the player waits in the air until the ground under the spawn has collision
-var _stone_dug: Dictionary[int, int] = {}
+var _stone_dug: Dictionary[int, int] = {}  # voxels of each kind dug toward its next drop
+var _ring_sounds: Dictionary[String, SoundLayers] = {}
 var _gravel: Crumble.Gravel
 var _aim: Decal
 var _aim_frame := -100
+var _aim_ring: GradientTexture2D
+var _aim_square: GradientTexture2D
 var _bit_meshes: Array[Mesh] = []
 var _bit_mats: Dictionary[int, Material] = {}
 var _warmed := false
@@ -60,7 +84,14 @@ var last_impact := 1.0
 var last_dig_usec := 0
 var digs := 0
 var stones_dropped := 0
+var drops: Dictionary[StringName, int] = {}  # everything dug out, by item (tests, shots)
+## The last strike's ore ring: 0 none, up to 1 right beside a vein; and its ore index.
+var last_ring := 0.0
+var last_ring_ore := -1
+var last_careful := false
 var folder := ""
+var lamps: Array[Node3D] = []
+var dog: Node3D
 static var _wiped := false
 
 
@@ -94,6 +125,7 @@ func _ready() -> void:
 		_player.process_mode = Node.PROCESS_MODE_DISABLED
 		_viewer.reparent(_player, false)
 		_viewer.position = Vector3.ZERO
+	add_to_group("voxel_ground")  # (the dog walks on it: Dog._ground_or_nan)
 	SaveGame.register(&"voxel_hill", self)
 	SaveGame.saving.connect(save_ground)
 
@@ -102,6 +134,7 @@ func _physics_process(_delta: float) -> void:
 	if _held and _player and ground_ready(_player.global_position):
 		_held = false
 		_player.process_mode = Node.PROCESS_MODE_INHERIT
+		_bring_dog()
 
 
 func _process(_delta: float) -> void:
@@ -110,6 +143,8 @@ func _process(_delta: float) -> void:
 	if not _warmed and not _held:
 		_warmed = true
 		_warm_up()
+	if not _held and Input.is_action_just_pressed("place_lamp") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		lamp_at_crosshair()
 
 
 func _notification(what: int) -> void:
@@ -212,6 +247,7 @@ func material_at(p: Vector3) -> int:
 	return _tool.get_voxel(v)
 
 
+## What a voxel index is made of (its LAYERS entry), fresh or not.
 static func layer_of(index: int) -> int:
 	return clampi(index % FRESH, 0, LAYERS.size() - 1)
 
@@ -246,18 +282,96 @@ func dig(info: HitInfo) -> bool:
 	var above := Tools.tiers_above(&"pickaxe", int(LAYERS[layer]["tier"]))
 	var r := BITE + TIER_BITE * above
 	var at := to_local(info.position)
-	var spheres := _bite_spheres(at, nrm, r, hash(_voxel(at)) ^ digs)
-	var dug := _sample(spheres)
-	for s in spheres:
-		_tool.mode = VoxelTool.MODE_REMOVE
-		_tool.channel = VoxelBuffer.CHANNEL_SDF
-		_tool.do_sphere(Vector3(s.x, s.y, s.z) / VOXEL, s.w / VOXEL)
+	last_careful = Input.is_action_pressed("careful_dig")
+	var spheres: Array[Vector4]
+	var dug: Dictionary
+	if last_careful:
+		var box := careful_box(info.position, info.from)
+		spheres = [Vector4(box.get_center().x, box.get_center().y, box.get_center().z, box.size.length() * 0.5)]
+		dug = _sample_box(box)
+		if dug.is_empty():
+			last_dig_usec = Time.get_ticks_usec() - t0
+			return false  # (nothing left in that block: dig on into the next)
+		_carve_box(box)
+	else:
+		spheres = _bite_spheres(at, nrm, r, hash(_voxel(at)) ^ digs)
+		dug = _sample(spheres)
+		for s in spheres:
+			_tool.mode = VoxelTool.MODE_REMOVE
+			_tool.channel = VoxelBuffer.CHANNEL_SDF
+			_tool.do_sphere(Vector3(s.x, s.y, s.z) / VOXEL, s.w / VOXEL)
 	_paint_fresh(spheres)
+	_settle_lamps(spheres)
 	digs += 1
 	last_dig_usec = Time.get_ticks_usec() - t0
 	SaveGame.mark_dirty()
 	_dig_effects(info, r, layer, dug)
 	return true
+
+
+## Careful digging's block for a strike at `at` (world) seen from `from`: CAREFUL_SIZE across the
+## way you're looking (snapped to whole cells), CAREFUL_DEEP along it, starting at the cell
+## you struck. Along the main axis of your look: straight in, or straight down a shaft.
+func careful_box(at: Vector3, from: Vector3) -> AABB:
+	var look := at - from
+	var axis := 0
+	for i in 3:
+		if absf(look[i]) > absf(look[axis]):
+			axis = i
+	var into := signf(look[axis])
+	var p := to_local(at)
+	var size := Vector3.ONE * CAREFUL_SIZE
+	size[axis] = CAREFUL_DEEP
+	# the grid's lines run halfway between voxels, so the voxels inside the box are exactly its shape
+	var h := VOXEL * 0.5
+	var start := ((p - Vector3.ONE * h) / CAREFUL_SIZE).floor() * CAREFUL_SIZE + Vector3.ONE * h  # across: the cell struck
+	# along: from the grid line at the face you struck, CAREFUL_DEEP in
+	var g := CAREFUL_GRID
+	var face := floorf((p[axis] - h) / g + 0.001) * g + h if into > 0.0 else ceilf((p[axis] - h) / g - 0.001) * g + h
+	start[axis] = face if into > 0.0 else face - CAREFUL_DEEP
+	return AABB(start, size)
+
+
+## Takes out the voxels inside `box` (local m) with crisp flat walls: they turn to air just past
+## the surface, and the solid voxels round them to rock just inside it, so the faces sit halfway
+## between, exactly on the box. (VoxelTool.do_box left the ground as it was.)
+func _carve_box(box: AABB) -> void:
+	var vb := _box_voxels(box)
+	_tool.channel = VoxelBuffer.CHANNEL_SDF
+	for z in range(vb[0].z - 1, vb[1].z + 2):
+		for y in range(vb[0].y - 1, vb[1].y + 2):
+			for x in range(vb[0].x - 1, vb[1].x + 2):
+				var v := Vector3i(x, y, z)
+				var old := _tool.get_voxel_f(v)
+				var inside := x >= vb[0].x and x <= vb[1].x and y >= vb[0].y and y <= vb[1].y and z >= vb[0].z and z <= vb[1].z
+				if inside:
+					_tool.set_voxel_f(v, maxf(old, 0.5))
+				elif old < -0.5:
+					_tool.set_voxel_f(v, -0.5)
+
+
+## The voxels whose middles are inside `box` (local m): its first and last, inclusive.
+static func _box_voxels(box: AABB) -> Array[Vector3i]:
+	return [Vector3i((box.position / VOXEL).ceil()), Vector3i((box.end / VOXEL).floor())]
+
+
+## The solid voxels inside a box (local m), by layer: {layer: count}.
+func _sample_box(box: AABB) -> Dictionary:
+	var dug: Dictionary[int, int] = {}
+	var vb := _box_voxels(box)
+	var lo := vb[0]
+	var hi := vb[1]
+	for z in range(lo.z, hi.z + 1):
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				var v := Vector3i(x, y, z)
+				_tool.channel = VoxelBuffer.CHANNEL_SDF
+				if _tool.get_voxel_f(v) > 0.0:
+					continue
+				_tool.channel = VoxelBuffer.CHANNEL_INDICES
+				var k := layer_of(_tool.get_voxel(v))
+				dug[k] = dug.get(k, 0) + 1
+	return dug
 
 
 ## A ragged bite: a sphere sunk a little into the face, and two or three smaller ones round it.
@@ -339,23 +453,57 @@ func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 			at + info.normal * 0.12 + off)
 		Crumble.bit(self, m, xf, info.normal * randf_range(0.6, 1.2) + off, HIT_FX, chip, Color(0, 0, 0, 0), 0.4 if i < 2 else 0.0)
 	_gravel.add(at + info.normal * 0.3, 3, chip.darkened(0.2))
-	Sfx.play_at(HIT, at, randf_range(0.95, 1.05) * (1.12 if layer == 0 else 1.0 - layer * 0.04))
-	last_impact = 0.8 if layer == 0 else 1.0 + layer * 0.1
-	# stone: one for every so many voxels of rock dug out
+	Sfx.play_at(HIT, at, randf_range(0.95, 1.05) * (1.12 if layer == 0 else 1.0 - mini(layer, 3) * 0.04))
+	last_impact = 0.8 if layer == 0 else 1.0 + mini(layer, 3) * 0.1
+	_ring(at, layer)
+	# what comes away: a stone for every so many voxels of rock, an ore for every few of a vein
 	var dropped := 0
 	for k: int in dug:
-		var per: int = LAYERS[k]["stone"]
+		var per: int = LAYERS[k]["per"]
 		if per <= 0:
 			continue
 		_stone_dug[k] = _stone_dug.get(k, 0) + dug[k]
 		while _stone_dug[k] >= per:
 			_stone_dug[k] -= per
-			_drop(&"stone", at + info.normal * 0.25, info, dropped)
+			var item: StringName = LAYERS[k]["item"]
+			_drop(item, at + info.normal * 0.25, info, dropped)
 			dropped += 1
-			stones_dropped += 1
-	var gained := Skills.add_xp(&"mining", int(LAYERS[layer]["xp"]) + dropped)
+			drops[item] = drops.get(item, 0) + 1
+			if item == &"stone":
+				stones_dropped += 1
+	var xp := 0
+	for k: int in dug:
+		xp = maxi(xp, int(LAYERS[k]["xp"]))
+	var gained := Skills.add_xp(&"mining", xp + dropped)
 	if gained > 0:
 		PopupText.spawn(self, at + info.normal * 0.3 + Vector3.UP * 0.35, "+%d" % gained, Skills.color(&"mining"), 8)
+
+
+## The ore ring (plans/voxel-world.md §2.1, "hearing the vein"): rock struck near a vein rings a
+## little brighter, the vein's own ore sound under the pick, louder and higher the nearer it is.
+## Struck ore itself rings too, at its fullest.
+func _ring(at: Vector3, layer: int) -> void:
+	var near: Vector2 = _gen.call("nearest_vein", at)
+	var d := maxf(near.x, 0.0)
+	last_ring = 0.0
+	last_ring_ore = -1
+	if layer >= FIRST_ORE:
+		near = Vector2(0.0, layer)
+		d = 0.0
+	if d > ORE_RING or near.y < 0:
+		return
+	last_ring = 1.0 - d / ORE_RING
+	last_ring_ore = int(near.y)
+	var sound := _ring_sound(String(LAYERS[last_ring_ore]["sound"]))
+	if sound:
+		Sfx.play_at(sound, at, 1.25 + last_ring * 0.35, lerpf(-16.0, -3.0, last_ring))
+
+
+func _ring_sound(id: String) -> SoundLayers:
+	if not _ring_sounds.has(id):
+		var path := "res://audio/mining/%s/pickaxe_hit.tres" % id
+		_ring_sounds[id] = load(path) as SoundLayers if ResourceLoader.exists(path) else null
+	return _ring_sounds[id]
 
 
 func _drop(item: StringName, at: Vector3, info: HitInfo, i: int) -> void:
@@ -383,6 +531,7 @@ func _deflect(info: HitInfo, why: String) -> void:
 		Color(0, 0, 0, 0), 0.5, 6)
 	PopupText.spawn(self, info.position + info.normal * 0.3 + Vector3.UP * 0.3, why, DEFLECT_COLOR)
 	last_impact = 0.6
+	_ring(info.position, layer_of(maxi(k, 0)))  # (a vein you can't reach yet still rings)
 
 
 ## The crosshair's on the ground (Player._update_target): a soft ring where the pick will land, the
@@ -395,8 +544,16 @@ func aim_at(point: Vector3, normal: Vector3) -> void:
 	var layer := layer_of(maxi(k, 0))
 	var r := BITE + TIER_BITE * Tools.tiers_above(&"pickaxe", int(LAYERS[layer]["tier"]))
 	_aim.visible = true
-	_aim.size = Vector3(r * 2.6, 0.6, r * 2.6)
-	_aim.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, normal.normalized())), point)
+	var careful := Input.is_action_pressed("careful_dig")
+	_aim.texture_albedo = _aim_square if careful else _aim_ring
+	if careful and _player:  # the square that will come away, on the face
+		var box := careful_box(point, (_player.get("camera") as Node3D).global_position)
+		var face := normal.normalized()
+		_aim.size = Vector3(CAREFUL_SIZE * 1.15, 0.6, CAREFUL_SIZE * 1.15)
+		_aim.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, face)), point + (to_global(box.get_center()) - point).slide(face))
+	else:
+		_aim.size = Vector3(r * 2.6, 0.6, r * 2.6)
+		_aim.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, normal.normalized())), point)
 	_aim.modulate = Color(1.0, 0.45, 0.4, 0.55) if why != "" else Color(1, 1, 1, 0.32)
 
 
@@ -425,6 +582,9 @@ func _make_aim() -> void:
 	tex.fill_to = Vector2(0.5, 0.0)
 	tex.width = 128
 	tex.height = 128
+	_aim_ring = tex
+	_aim_square = tex.duplicate()
+	_aim_square.fill = GradientTexture2D.FILL_SQUARE
 	_aim.texture_albedo = tex
 	_aim.upper_fade = 0.3
 	_aim.lower_fade = 0.3
@@ -511,10 +671,233 @@ func _warm_up() -> void:
 		spot.queue_free()
 
 
+# --- lamps --------------------------------------------------------------------------------------
+
+## T: take up the lamp under the crosshair, or put one down where it points.
+func lamp_at_crosshair() -> void:
+	var cam := _player.get("camera") as Node3D if _player else null
+	if cam == null:
+		return
+	var from := cam.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_basis.z * LAMP_REACH, 1 | LAMP_LAYER)
+	q.exclude = [(_player as CollisionObject3D).get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return
+	var c: Object = hit["collider"]
+	if c.has_meta("hill_lamp"):
+		remove_lamp(c.get_meta("hill_lamp"))
+	elif c == terrain:
+		place_lamp(hit["position"], hit["normal"])
+
+
+## A lamp fixed to the ground at `at` (world), on a face with `normal`.
+func place_lamp(at: Vector3, normal: Vector3) -> Node3D:
+	normal = normal.normalized()
+	var lamp := Node3D.new()
+	lamp.name = "Lamp%d" % lamps.size()
+	add_child(lamp)
+	lamp.global_position = at
+	lamp.set_meta("anchor", [at, normal])
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = POST_COLOR
+	wood.roughness = 1.0
+	var hang: Vector3  # where the lantern's handle hangs from (local to the lamp)
+	if normal.y > 0.6:  # a post with an arm
+		var post := _part(lamp, _cyl(0.045, 1.35), wood, Vector3(0, 0.675, 0))
+		post.rotation.y = randf() * TAU
+		_part(lamp, _box(Vector3(0.36, 0.05, 0.05)), wood, Vector3(0.16, 1.3, 0))
+		hang = Vector3(0.3, 1.27, 0)
+	elif normal.y < -0.6:  # from the roof
+		_part(lamp, _cyl(0.012, 0.35), wood, Vector3(0, -0.175, 0))
+		hang = Vector3(0, -0.35, 0)
+	else:  # a bracket on the wall
+		var side := Vector3(normal.x, 0, normal.z).normalized()
+		lamp.basis = Basis.looking_at(-side)
+		_part(lamp, _box(Vector3(0.05, 0.05, 0.32)), wood, Vector3(0, 0.05, 0.16))
+		_part(lamp, _box(Vector3(0.12, 0.2, 0.03)), wood, Vector3(0, 0.02, 0.01))
+		hang = Vector3(0, 0.03, 0.3)
+	var lantern := LANTERN.instantiate() as Node3D
+	lamp.add_child(lantern)
+	_fit(lantern, 0.3)
+	lantern.position = hang - Vector3(0, _top(lantern), 0)
+	var light := OmniLight3D.new()
+	light.light_color = Lamps.glass_color() if Lamps.has_method("glass_color") else LAMP_LIGHT
+	light.light_energy = 1.5
+	light.omni_range = 9.0
+	light.omni_attenuation = 1.2
+	light.shadow_enabled = false
+	light.position = hang + Vector3(0, -0.16, 0)
+	lamp.add_child(light)
+	var body := StaticBody3D.new()
+	body.collision_layer = LAMP_LAYER
+	body.collision_mask = 0
+	body.set_meta("hill_lamp", lamp)
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.28
+	shape.shape = sphere
+	shape.position = hang + Vector3(0, -0.15, 0)
+	body.add_child(shape)
+	if normal.y > 0.6:
+		var post_shape := CollisionShape3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = 0.12
+		cap.height = 1.35
+		post_shape.shape = cap
+		post_shape.position = Vector3(0, 0.675, 0)
+		body.add_child(post_shape)
+	lamp.add_child(body)
+	lamps.append(lamp)
+	SaveGame.mark_dirty()
+	return lamp
+
+
+func remove_lamp(lamp: Node3D) -> void:
+	lamps.erase(lamp)
+	lamp.queue_free()
+	SaveGame.mark_dirty()
+
+
+## After a dig: a lamp whose bit of ground was dug away comes down onto the floor below it.
+func _settle_lamps(spheres: Array[Vector4]) -> void:
+	for lamp: Node3D in lamps.duplicate():
+		var anchor: Array = lamp.get_meta("anchor")
+		var at: Vector3 = anchor[0]
+		var nrm: Vector3 = anchor[1]
+		var near := false
+		for s in spheres:
+			near = near or to_global(Vector3(s.x, s.y, s.z)).distance_to(at) < s.w + 0.8
+		if not near or material_at(at - nrm * 0.3) >= 0:
+			continue
+		# (the dug ground's collision isn't rebuilt yet: find the floor in the voxels themselves)
+		var y := _floor_below(lamp.global_position + Vector3.UP * 0.2)
+		remove_lamp(lamp)
+		if not is_nan(y):
+			place_lamp(Vector3(at.x, y, at.z) + Vector3(nrm.x, 0, nrm.z) * 0.3, Vector3.UP)
+
+
+func _part(parent: Node3D, mesh: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = mat
+	m.position = at
+	parent.add_child(m)
+	return m
+
+
+static func _cyl(r: float, h: float) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = r
+	c.bottom_radius = r * 1.15
+	c.height = h
+	c.radial_segments = 8
+	c.rings = 1
+	return c
+
+
+static func _box(size: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = size
+	return b
+
+
+## Scales `n` so its meshes stand `height` m tall.
+static func _fit(n: Node3D, height_: float) -> void:
+	var box := _bounds(n, Transform3D())
+	if box.size.y > 0.001:
+		n.scale = Vector3.ONE * height_ / box.size.y
+
+
+## How far its meshes reach above its origin (m, scaled).
+static func _top(n: Node3D) -> float:
+	return _bounds(n, Transform3D()).end.y * n.scale.y
+
+
+static func _bounds(n: Node, xf: Transform3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for c in n.get_children():
+		if not c is Node3D:
+			continue
+		var cx: Transform3D = xf * (c as Node3D).transform
+		var b := AABB()
+		var has := false
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+			b = cx * (c as MeshInstance3D).mesh.get_aabb()
+			has = true
+		var sub := _bounds(c, cx)
+		if sub.size != Vector3.ZERO:
+			b = sub if not has else b.merge(sub)
+			has = true
+		if has:
+			out = b if first else out.merge(b)
+			first = false
+	return out
+
+
+# --- the dog ------------------------------------------------------------------------------------
+
+## Your dog comes along on the hill (a terrier, if this hill's save has none yet).
+func _bring_dog() -> void:
+	if is_instance_valid(dog) or _player == null:
+		return
+	if not Companion.has_dog:
+		Companion.adopt(&"terrier", &"wheaten", "Biscuit")
+	var d := Dog.new()
+	d.name = "Dog"
+	d.setup(Companion.breed, Companion.coat, Companion.dog_name)
+	add_child(d)
+	var at := _player.global_position + _player.global_basis.x * 1.5
+	var g := floor_near(at)
+	d.global_position = Vector3(at.x, g if not is_nan(g) else at.y, at.z)
+	d.reset_physics_interpolation()
+	dog = d
+
+
+## The floor under `p` (world), looking from a little above it, so in a tunnel it's the tunnel's
+## floor, not the hill's top: its height, or NAN if there's none in reach (Dog._ground_or_nan).
+func floor_near(p: Vector3) -> float:
+	var top := p + Vector3.UP * 0.9
+	if material_at(top) >= 0:
+		top = p + Vector3.UP * 0.2  # (a low roof)
+	var q := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 8.0, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return NAN if hit.is_empty() else (hit["position"] as Vector3).y
+
+
+## The top of the ground below `p` (world), from the voxels (no collision needed), or NAN.
+func _floor_below(p: Vector3) -> float:
+	var q := p
+	for i in 160:
+		if material_at(q) >= 0:
+			# between this voxel and the air above it, where the distance field crosses zero
+			var v := _voxel(to_local(q))
+			_tool.channel = VoxelBuffer.CHANNEL_SDF
+			var below := _tool.get_voxel_f(v)
+			var above := _tool.get_voxel_f(v + Vector3i.UP)
+			var t := clampf(below / minf(below - above, -0.001), 0.0, 1.0) if above > 0.0 else 1.0
+			return to_global(Vector3(v) * VOXEL).y + t * VOXEL
+		q.y -= VOXEL * 0.5
+	return NAN
+
+
+## Solid ground at `p` (world): the dog doesn't walk into it.
+func blocked(p: Vector3) -> bool:
+	return material_at(p) >= 0
+
+
 # --- saving -------------------------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"digs": digs, "stone": _stone_dug.keys().map(func(k: int) -> Array: return [k, _stone_dug[k]])}
+	var lit := []
+	for lamp in lamps:
+		var a: Array = lamp.get_meta("anchor")
+		var at: Vector3 = a[0]
+		var n: Vector3 = a[1]
+		lit.append([at.x, at.y, at.z, n.x, n.y, n.z])
+	return {"digs": digs, "stone": _stone_dug.keys().map(func(k: int) -> Array: return [k, _stone_dug[k]]),
+		"lamps": lit}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -522,3 +905,8 @@ func from_dict(d: Dictionary) -> void:
 	_stone_dug.clear()
 	for a: Array in d.get("stone", []):
 		_stone_dug[int(a[0])] = int(a[1])
+	for lamp in lamps:
+		lamp.queue_free()
+	lamps.clear()
+	for a: Array in d.get("lamps", []):
+		place_lamp(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]))

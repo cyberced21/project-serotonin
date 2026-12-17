@@ -6,7 +6,9 @@ shader_type spatial;
 //   0 soil: grass where it faces up and hasn't been dug, earth on banks
 //   1 sandstone, 2 limestone, 3 granite: stone broken into facets with dark cracks, in 3D cells so
 //     it never stretches round a tunnel's bend
-//   4..7 the same, freshly dug (VoxelHill paints round every bite): bare earth, paler cleaner stone
+//   4 coal, 5 copper, 6 iron, 7 gold, 8 crystal (the veins, phase 2): a dark rock full of nuggets of
+//     the ore's colour; gold and crystal glint a little, so a vein shows in a dark cave
+//   16 and up: the same, freshly dug (VoxelHill paints round every bite): bare earth, paler stone
 // Lambert, like the terrain. No textures: everything is worked out from world position.
 
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert;
@@ -160,10 +162,36 @@ void vertex() {
 	v_weights = decode_8bit_vec4(CUSTOM1.y) / 255.0;
 }
 
-void material(float id, vec3 n, inout vec3 col, inout vec3 tilt) {
-	bool fresh = id > 3.5;
-	float layer = mod(id, 4.0);
+// An ore: nuggets (whole facet cells) of the ore's colour in a darker rock.
+void ore(float id, bool fresh, inout vec3 col, inout vec3 tilt, inout vec3 glow) {
+	int k = int(id + 0.5);
+	vec3 rock = k == 4 ? vec3(0.16, 0.15, 0.15) : (k == 8 ? granite_color * 0.8 : vec3(0.36, 0.33, 0.31));
+	vec3 nug = k == 4 ? vec3(0.05, 0.05, 0.06) : k == 5 ? vec3(0.27, 0.62, 0.45) : k == 6 ? vec3(0.62, 0.3, 0.16)
+		: k == 7 ? vec3(0.95, 0.75, 0.25) : vec3(0.62, 0.82, 0.98);
+	vec3 t;
+	vec2 fc = facet(v_world * (k == 8 ? 2.4 : 4.2), t);
+	float crack = 1.0 - smoothstep(0.0, crack_width, fc.x);
+	float is_nug = step(k == 4 ? 0.25 : 0.5, fc.y);
+	col = mix(rock * (0.8 + 0.4 * fc.y), nug * (0.85 + 0.3 * fc.y), is_nug) * mix(1.0, crack_dark, crack);
+	tilt = t * facet_tilt * 1.2;
+	if (k == 7 || k == 8) {
+		float spark = pow(hash13(floor(v_world * 9.0)), 24.0);
+		glow = nug * (is_nug * (k == 8 ? 0.22 : 0.08) + spark * 1.5);
+	}
+	if (fresh) {
+		col *= fresh_brightness;
+	}
+}
+
+void material(float id, vec3 n, inout vec3 col, inout vec3 tilt, inout vec3 glow) {
+	bool fresh = id > 15.5;
+	float layer = mod(id, 16.0);
 	tilt = vec3(0.0);
+	glow = vec3(0.0);
+	if (layer > 3.5) {
+		ore(layer, fresh, col, tilt, glow);
+		return;
+	}
 	if (layer < 0.5) {
 		// soil: grass on top, earth where it's steep or dug
 		float g = noise2(v_world.xz * 0.35) * 0.6 + noise2(v_world.xz * 2.1) * 0.4;
@@ -201,24 +229,28 @@ void fragment() {
 	vec3 n = normalize(v_world_normal);
 	vec3 albedo = vec3(0.0);
 	vec3 tilt = vec3(0.0);
+	vec3 glow = vec3(0.0);
 	float total = 0.0;
 	for (int i = 0; i < 4; i++) {
 		float w = v_weights[i];
 		if (w <= 0.01) continue;
-		vec3 c; vec3 tl;
-		material(v_indices[i], n, c, tl);
+		vec3 c; vec3 tl; vec3 g;
+		material(v_indices[i], n, c, tl, g);
 		albedo += c * w;
 		tilt += tl * w;
+		glow += g * w;
 		total += w;
 	}
 	if (total <= 0.0) {
-		material(0.0, n, albedo, tilt);
+		material(0.0, n, albedo, tilt, glow);
 	} else {
 		albedo /= total;
 		tilt /= total;
+		glow /= total;
 	}
 	vec3 nn = normalize(n + (tilt - n * dot(tilt, n)));
 	NORMAL = mat3(VIEW_MATRIX) * nn;
 	ALBEDO = albedo;
+	EMISSION = glow;
 	ROUGHNESS = 1.0;
 }

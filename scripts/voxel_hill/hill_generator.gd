@@ -8,12 +8,52 @@ extends VoxelGeneratorScript
 ## Runs on the voxel engine's threads: plain maths and noise only, nothing changes after setup().
 ## World space: the terrain is scaled to `voxel_size`, so voxel v is at v * voxel_size metres.
 
+##
+## Phase 2 (veins and depth): ore veins, thin wandering tubes of ore through the rock, each kind in
+## its own depth band (ORES): coal and copper in the sandstone, iron in the limestone, gold in the
+## granite, and crystal in a few pockets deep down. They're laid out once in setup() from the seed
+## as chains of short segments (a random walk that keeps to its band), so the main thread can ask
+## how far the nearest vein is (VoxelHill's ore ring) without sampling noise. And one cave (CAVE):
+## a winding passage in from the east face, down through the layers to a chamber in the granite.
+
 const SDF := VoxelBuffer.CHANNEL_SDF
 const INDICES := VoxelBuffer.CHANNEL_INDICES
 const SOIL := 0
 const SANDSTONE := 1
 const LIMESTONE := 2
 const GRANITE := 3
+## Ore indices follow the layers'.
+const COAL := 4
+const COPPER := 5
+const IRON := 6
+const GOLD := 7
+const CRYSTAL := 8
+## Each ore: its index, the depth band (m below the surface) its veins keep to, how many veins, how
+## long (segments of SEG m) and how thick (radius, m). Crystal: pockets, short and fat.
+const ORES := [
+	{"index": COAL, "band": Vector2(1.5, 5.0), "veins": 7, "segs": 9, "r": 0.5},
+	{"index": COPPER, "band": Vector2(2.0, 6.0), "veins": 7, "segs": 8, "r": 0.42},
+	{"index": IRON, "band": Vector2(6.0, 12.0), "veins": 7, "segs": 9, "r": 0.42},
+	{"index": GOLD, "band": Vector2(13.0, 22.0), "veins": 5, "segs": 7, "r": 0.36},
+	{"index": CRYSTAL, "band": Vector2(14.0, 24.0), "veins": 5, "segs": 2, "r": 0.7},
+]
+const SEG := 2.2
+## The cave: its passage as points (m) and the passage's radius at each, ending in a chamber.
+const CAVE: Array[Vector4] = [
+	Vector4(36.0, 1.3, -14.0, 1.5),
+	Vector4(30.0, 1.0, -14.6, 1.6),
+	Vector4(24.0, 0.4, -12.8, 1.7),
+	Vector4(18.5, -0.6, -14.8, 1.8),
+	Vector4(14.0, -1.0, -14.0, 3.6),
+	Vector4(10.5, -0.6, -13.2, 4.2),
+]
+
+## Every vein segment, flat: [a, b] (m) and its radius and ore index in `_seg_info` (r, index).
+var _seg_a := PackedVector3Array()
+var _seg_b := PackedVector3Array()
+var _seg_info := PackedVector2Array()
+var _cave_box := AABB()
+var _wobble := FastNoiseLite.new()
 
 var voxel_size := 0.5
 ## The hill's middle (m) and its height and radius.
@@ -37,6 +77,96 @@ func setup(seed_: int) -> void:
 	_depth.seed = seed_ + 2
 	_depth.frequency = 0.08
 	_depth.fractal_octaves = 2
+	_wobble.seed = seed_ + 3
+	_wobble.frequency = 0.35
+	_lay_veins(seed_)
+	_cave_box = AABB(Vector3(CAVE[0].x, CAVE[0].y, CAVE[0].z), Vector3.ZERO)
+	for c in CAVE:
+		_cave_box = _cave_box.merge(AABB(Vector3(c.x, c.y, c.z) - Vector3.ONE * (c.w + 1.0), Vector3.ONE * (c.w + 1.0) * 2.0))
+
+
+## Each vein: a start somewhere under the hill at its band's depth, then a walk of short segments
+## that turns gently and is pulled back into the band when it strays.
+func _lay_veins(seed_: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_ * 31 + 7
+	for ore: Dictionary in ORES:
+		var band: Vector2 = ore["band"]
+		var placed := 0
+		var tries := 0
+		while placed < int(ore["veins"]) and tries < 400:
+			tries += 1
+			var x := hill_center.x + rng.randf_range(-34.0, 30.0)
+			var z := hill_center.y + rng.randf_range(-30.0, 30.0)
+			var h := height(x, z)
+			if h < band.x + 2.0:
+				continue  # the hill isn't that deep here
+			var depth := rng.randf_range(band.x, minf(band.y, h - 0.5))
+			var p := Vector3(x, h - depth, z)
+			var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.3, 0.3), rng.randf_range(-1, 1)).normalized()
+			for s in int(ore["segs"]):
+				var q := p + dir * SEG * (0.6 if int(ore["index"]) == CRYSTAL else 1.0)
+				var d := height(q.x, q.z) - q.y
+				if d < band.x:  # too shallow: turn down
+					dir.y -= 0.5
+				elif d > band.y:
+					dir.y += 0.5
+				_seg_a.append(p)
+				_seg_b.append(q)
+				_seg_info.append(Vector2(float(ore["r"]) * rng.randf_range(0.8, 1.15), float(ore["index"])))
+				p = q
+				dir = (dir + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.25, 0.25), rng.randf_range(-0.6, 0.6))).normalized()
+			placed += 1
+
+
+## How far `p` (m) is from the nearest vein's middle, and which ore that is: Vector2(m, index).
+## (The main thread's ore ring and the tests; the generator itself works per block.)
+func nearest_vein(p: Vector3) -> Vector2:
+	var best := Vector2(INF, -1)
+	for i in _seg_a.size():
+		var d := _seg_dist(p, _seg_a[i], _seg_b[i]) - _seg_info[i].x
+		if d < best.x:
+			best = Vector2(d, _seg_info[i].y)
+	return best
+
+
+## Every vein segment, for tests and shots: [[a, b, radius, index], ...].
+func veins() -> Array:
+	var out := []
+	for i in _seg_a.size():
+		out.append([_seg_a[i], _seg_b[i], _seg_info[i].x, int(_seg_info[i].y)])
+	return out
+
+
+static func _seg_dist(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
+## The cave's distance field at `p` (m): negative inside the passage.
+func cave_sdf(p: Vector3) -> float:
+	if not _cave_box.has_point(p):
+		return 9.0
+	var best := 9.0
+	for i in CAVE.size() - 1:
+		var a := Vector3(CAVE[i].x, CAVE[i].y, CAVE[i].z)
+		var b := Vector3(CAVE[i + 1].x, CAVE[i + 1].y, CAVE[i + 1].z)
+		var ab := b - a
+		var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var r := lerpf(CAVE[i].w, CAVE[i + 1].w, t)
+		var q := p - (a + ab * t)
+		q.y *= 1.25 if q.y > 0.0 else 1.6  # a lower roof, and a flatter floor to walk on
+		best = minf(best, q.length() - r)
+	return best + _wobble.get_noise_3dv(p) * 0.35
+
+
+## The ore at `p` (m), or -1.
+func ore_at(p: Vector3) -> int:
+	for i in _seg_a.size():
+		if _seg_dist(p, _seg_a[i], _seg_b[i]) < _seg_info[i].x:
+			return int(_seg_info[i].y)
+	return -1
 
 
 func _get_used_channels_mask() -> int:
@@ -88,6 +218,17 @@ func layer(p: Vector3) -> int:
 	return layer_at(height(p.x, p.z) - p.y, boundaries(p.x, p.z))
 
 
+## What the untouched ground at `p` (m) is made of: an ore where a vein runs, else its layer.
+func material(p: Vector3) -> int:
+	var o := ore_at(p)
+	return o if o >= 0 else layer(p)
+
+
+## The untouched ground at `p` (m) is solid (under the surface and outside the cave).
+func solid(p: Vector3) -> bool:
+	return p.y < height(p.x, p.z) and cave_sdf(p) > 0.0
+
+
 func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 	var size := buffer.get_size()
 	var step := 1 << lod
@@ -119,7 +260,16 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 	if y0 > hmax + 2.0:
 		buffer.fill_f(4.0, SDF)  # all air
 		return
-	var deep := y1 < hmin - 2.0
+	# the veins and the cave that reach into this block
+	var lo := Vector3(origin) * voxel_size
+	var box := AABB(lo, Vector3(size) * vs).grow(1.0)
+	var segs := PackedInt32Array()
+	for s in _seg_a.size():
+		var r := _seg_info[s].x
+		if AABB(_seg_a[s], Vector3.ZERO).expand(_seg_b[s]).grow(r).intersects(box):
+			segs.append(s)
+	var cave := _cave_box.intersects(box)
+	var deep := y1 < hmin - 2.0 and not cave
 	if deep:
 		buffer.fill_f(-4.0, SDF)
 	for z in size.z:
@@ -129,7 +279,19 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 			var b := bs[i]
 			for y in size.y:
 				var wy := (origin.y + y * step) * voxel_size
+				var sdf := -4.0
 				if not deep:
-					buffer.set_voxel_f(clampf((wy - h) * slope[i] / vs, -4.0, 4.0), x, y, z, SDF)
+					sdf = (wy - h) * slope[i] / vs
+					if cave:
+						var w := Vector3((origin.x + x * step) * voxel_size, wy, (origin.z + z * step) * voxel_size)
+						sdf = maxf(sdf, -cave_sdf(w) / vs)
+					buffer.set_voxel_f(clampf(sdf, -4.0, 4.0), x, y, z, SDF)
 				if wy < h + 0.6:
-					buffer.set_voxel(layer_at(h - wy, b), x, y, z, INDICES)
+					var k := layer_at(h - wy, b)
+					if not segs.is_empty() and sdf < 1.5:
+						var w := Vector3((origin.x + x * step) * voxel_size, wy, (origin.z + z * step) * voxel_size)
+						for s in segs:
+							if _seg_dist(w, _seg_a[s], _seg_b[s]) < _seg_info[s].x:
+								k = int(_seg_info[s].y)
+								break
+					buffer.set_voxel(k, x, y, z, INDICES)
