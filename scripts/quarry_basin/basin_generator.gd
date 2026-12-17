@@ -19,6 +19,10 @@ const RIM_W := 8.0
 ## How deep the voxels sink under the heightmap outside the outline (m), and over how far.
 const SINK := 3.0
 const SINK_W := 2.0
+## Past the sunk skirt the voxels are air: the terrain's bounds round out to whole chunks (to x 0
+## and further), and ground out there would stand in Terrain3D's way.
+const SKIRT := SINK_W + 2.0
+const NONE := -1000.0
 ## The tunnel in from the quarry road: its line (m, floor height + TUNNEL_R / 1.6 so the floor is
 ## at the given y) and radius. Its mouth sits on the outline beside the road's end (≈ -65, 61).
 const TUNNEL_R := 2.1
@@ -89,7 +93,8 @@ func _make_grids() -> void:
 		for x in heights_size.x:
 			var wx := float(heights_origin.x + x)
 			var wz := float(heights_origin.y + z)
-			grid_h[z * heights_size.x + x] = heights[z * heights_size.x + x] + rim(wx, wz, Shape.edge_distance(wx, wz))
+			var d := Shape.edge_distance(wx, wz)
+			grid_h[z * heights_size.x + x] = NONE if d < -SKIRT else heights[z * heights_size.x + x] + rim(wx, wz, d)
 	for z in heights_size.y:
 		for x in heights_size.x:
 			var i := z * heights_size.x + x
@@ -144,7 +149,7 @@ func rim(x: float, z: float, d: float) -> float:
 func height(x: float, z: float) -> float:
 	if grid_h.is_empty():
 		return heightmap(x, z) + rim(x, z, Shape.edge_distance(x, z))
-	return _bilerp(grid_h, x, z)
+	return _h(x, z)
 
 
 func boundaries(x: float, z: float) -> Vector3:
@@ -154,6 +159,13 @@ func boundaries(x: float, z: float) -> Vector3:
 	var tx := fx - int(fx)
 	var tz := fz - int(fz)
 	return grid_b[i].lerp(grid_b[i + 1], tx).lerp(grid_b[i + heights_size.x].lerp(grid_b[i + heights_size.x + 1], tx), tz)
+
+
+## The ground's height from the grid; air (NONE) off it.
+func _h(x: float, z: float) -> float:
+	if x < heights_origin.x or z < heights_origin.y or x > heights_origin.x + heights_size.x - 1 or z > heights_origin.y + heights_size.y - 1:
+		return NONE
+	return _bilerp(grid_h, x, z)
 
 
 func _bilerp(g: PackedFloat32Array, x: float, z: float) -> float:
@@ -179,7 +191,7 @@ func _generate_block(buffer: VoxelBuffer, origin: Vector3i, lod: int) -> void:
 	var hmax := -1e9
 	for z in size.z:
 		for x in size.x:
-			var h := _bilerp(grid_h, (origin.x + x * step) * voxel_size, (origin.z + z * step) * voxel_size)
+			var h := _h((origin.x + x * step) * voxel_size, (origin.z + z * step) * voxel_size)
 			hs[z * size.x + x] = h
 			hmin = minf(hmin, h)
 			hmax = maxf(hmax, h)

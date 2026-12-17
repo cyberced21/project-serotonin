@@ -56,6 +56,10 @@ func _run() -> void:
 	_check(rimmed > 60 and risen >= rimmed * 0.9, "the rim rises 3.5 m in (%d of %d)" % [risen, rimmed])
 	var edge_h: float = data.call("get_height", Vector3(-65.8, 0, 120))  # (just outside, on the east side)
 	_check(absf(edge_h - float(gen.call("heightmap", -65.8, 120.0))) < 0.05, "and the sampled heightmap is Terrain3D's (%.2f)" % edge_h)
+	var beyond := -INF
+	for p: Vector2 in [Vector2(-50, 30), Vector2(-0.1, 10.7), Vector2(-40, 100), Vector2(-120, 190), Vector2(30, -40)]:
+		beyond = maxf(beyond, float(gen.call("height", p.x, p.y)))
+	_check(beyond < -500.0, "no voxel ground past the outline's skirt (the terrain's bounds reach further)")
 
 	# Ground: voxels inside, Terrain3D outside
 	var ground: Script = load("res://scripts/ground.gd")

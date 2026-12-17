@@ -19,10 +19,11 @@ const BASIN_SEED := 2027
 const BASIN_AREA := AABB(Vector3(-258.0, -36.0, -122.0), Vector3(196.0, 132.0, 294.0))
 const BASIN_BEDROCK := -30.0
 ## Terrain3D's vertices more than this far in from the outline (m) are cut out (the hole).
+const FALL_CATCH_Y := -110.0  # (below Mine.LEVEL_Y's deepest level, -80)
 const HOLE_IN := 0.5
 ## The sampled heightmap: a metre past the voxels' box all round.
-const HEIGHTS_ORIGIN := Vector2i(-260, -124)
-const HEIGHTS_SIZE := Vector2i(202, 300)
+const HEIGHTS_ORIGIN := Vector2i(-262, -126)  # (the outline's box and the generator's skirt, and a bit)
+const HEIGHTS_SIZE := Vector2i(210, 304)
 const FILE := "basin_voxels.sqlite"
 const BOULDERS := ["res://models/frostveil/boulder_b.glb", "res://models/frostveil/boulders.glb", "res://models/scenery/boulder_big.glb"]
 ## Boulders along the rim's foot: one every so many metres, and kept this far from the tunnel's mouth.
@@ -90,8 +91,10 @@ func _make_generator() -> Object:
 	return gen
 
 
+## The voxels answer for a spot inside the outline and above their bedrock: the old mine's levels
+## (y -40 and down, under the quarry) are their own ground.
 func covers(p: Vector3) -> bool:
-	return QuarryBasinShape.edge_distance(p.x, p.z) > HOLE_IN
+	return p.y > bedrock_y - 4.0 and QuarryBasinShape.edge_distance(p.x, p.z) > HOLE_IN
 
 
 func _build() -> void:
@@ -164,12 +167,12 @@ func _physics_process(delta: float) -> void:
 		return
 	var p := _player.global_position
 	if not covers(p):
-		return
-	if p.y < bedrock_y - 4.0:
-		_player.global_position = Vector3(p.x, height(p.x, p.z) + 1.0, p.z)
-		_player.set("velocity", Vector3.ZERO)
-		_player.reset_physics_interpolation()
-		_hold()
+		# fell through the ground (no collision yet): catch them below the old mine's deepest level
+		if p.y < FALL_CATCH_Y and QuarryBasinShape.edge_distance(p.x, p.z) > HOLE_IN:
+			_player.global_position = Vector3(p.x, height(p.x, p.z) + 1.0, p.z)
+			_player.set("velocity", Vector3.ZERO)
+			_player.reset_physics_interpolation()
+			_hold()
 	elif not _tool.is_area_editable(AABB((to_local(p) / VOXEL).floor() - Vector3(4, 6, 4), Vector3(8, 12, 8))):
 		_hold()
 
@@ -200,6 +203,8 @@ func _hold() -> void:
 ## The ground under `p` is loaded and has collision: from the untouched top, or (dug away above
 ## you, in a shaft or a tunnel) just under you.
 func ground_ready(p: Vector3) -> bool:
+	if not covers(p):
+		return true  # (taken out of the basin while held: Terrain3D's ground)
 	if not _tool.is_area_editable(AABB((to_local(p) / VOXEL).floor() - Vector3(8, 16, 8), Vector3(16, 32, 16))):
 		return false
 	var space := get_world_3d().direct_space_state
