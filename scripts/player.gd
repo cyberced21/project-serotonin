@@ -250,6 +250,7 @@ var _stand_probe := CapsuleShape3D.new()
 
 var _target: ResourceNode
 var _dig_rock: Node  # the voxel spike's VoxelRock under the crosshair (when no _target is)
+var _dig_text := ""  # and why it won't bite there ("" when it will)
 ## What E talks to: a villager, or anything else with prompt() / interact() / set_highlighted()
 ## (the noticeboard).
 var _talk_target: Node
@@ -993,9 +994,13 @@ func _update_target() -> void:
 		talk = _villager_behind_clutter()
 	# the voxel spike's rock (VoxelRock): dug with the pickaxe, no ResourceNode of its own
 	_dig_rock = null
+	_dig_text = ""
 	if talk == null and node == null and collider and collider.has_meta("voxel_rock") \
 			and camera.global_position.distance_to(hit["position"]) <= reach:
 		_dig_rock = collider.get_meta("voxel_rock")
+		if _dig_rock.has_method("aim_at"):  # (the voxel mine: a ring where the pick will land)
+			_dig_rock.aim_at(hit["position"], hit["normal"])
+		_dig_text = _dig_rock.aim_text(hit["position"], hit["normal"]) if _dig_rock.has_method("aim_text") else ""
 	if talk == null and node == null and seat == null:
 		_seat_prompt.seat = _seat_under_crosshair()
 		if _seat_prompt.seat:
@@ -1051,6 +1056,9 @@ func _update_target() -> void:
 	elif _target and _target.is_under_levelled():
 		hover_label.text = _target.under_text()
 		hover_label.modulate = UNDER_COLOR
+	elif _dig_rock and _dig_text != "":
+		hover_label.text = _dig_text
+		hover_label.modulate = DEFLECT_COLOR
 	elif fish and not fish.tool_can_take(&"spear"):
 		hover_label.text = fish.needs_text(&"spear")
 		hover_label.modulate = DEFLECT_COLOR
@@ -1310,8 +1318,11 @@ func _swing(tool: StringName, power := false) -> void:
 		var info := HitInfo.new(hit["position"], hit["normal"], hit["collider"], camera.global_position)
 		info.power = power
 		if rock.dig(info):
-			_impact_feel(info, 1.0)
+			_impact_feel(info, rock.get("last_impact") if "last_impact" in rock else 1.0)
 			await _bite(tool, info)
+		else:
+			_impact_feel(info, 0.6, 2.5)  # rang off: solid rock, or ore your pick isn't up to
+			await _bounce(tool)
 
 	# 4. recover — back to the ready stance if there's more to mine, else to rest (quicker with
 	# the level's recovery perk)
@@ -1447,6 +1458,8 @@ func _bounce(tool: StringName) -> void:
 ## Squared up, ready to swing: the equipped tool has a ready stance and the crosshair is on
 ## something it can work.
 func _ready_stance() -> bool:
+	if is_instance_valid(_dig_rock) and _equipped == &"pickaxe" and _dig_text == "":  # (voxel rock: keep at it)
+		return _swing_pose(_equipped).has("ready")
 	return _swing_pose(_equipped).has("ready") and is_instance_valid(_target) \
 		and _target.tool_type == _equipped and _target.can_gather()
 

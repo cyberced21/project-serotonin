@@ -63,7 +63,7 @@ func _ready() -> void:
 	for i in MineLayout.LEVELS.size():
 		_open.append({})
 		_fresh.append({})
-		var level := MineLevel.new()
+		var level: MineLevel = load(VOXEL_LEVEL).new() if i == 0 and voxel_level() else MineLevel.new()
 		level.name = "Level%d" % (i + 1)
 		level.n = i
 		level.mine = self
@@ -85,6 +85,15 @@ func _ready() -> void:
 	Projects.changed.connect(_refresh_all)
 	DayNight.day_broke.connect(_shore_fresh)
 	_refresh_all()
+
+
+## The voxel spike (plans/voxel-spike.md, part 2): level 1 dug out of smooth voxel rock instead of
+## box tunnels and ore wall panels, when Voxel Tools loaded. --classic-mine (the tests) keeps the old.
+const VOXEL_LEVEL := "res://scripts/voxel_spike/voxel_mine_level.gd"
+
+
+static func voxel_level() -> bool:
+	return ClassDB.class_exists(&"VoxelTerrain") and "--classic-mine" not in OS.get_cmdline_user_args()
 
 
 func _reset_open() -> void:
