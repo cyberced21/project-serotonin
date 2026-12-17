@@ -451,7 +451,7 @@ func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 		m.material_override = _bit_material(layer)
 		var xf := Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU).scaled(Vector3.ONE * randf_range(0.7, 1.3)),
 			at + info.normal * 0.12 + off)
-		Crumble.bit(self, m, xf, info.normal * randf_range(0.6, 1.2) + off, HIT_FX, chip, Color(0, 0, 0, 0), 0.4 if i < 2 else 0.0)
+		Crumble.bit(self, m, xf, info.normal * randf_range(0.6, 1.2) + off, _rock_fx, chip, Color(0, 0, 0, 0), 0.4 if i < 2 else 0.0)
 	_gravel.add(at + info.normal * 0.3, 3, chip.darkened(0.2))
 	Sfx.play_at(HIT, at, randf_range(0.95, 1.05) * (1.12 if layer == 0 else 1.0 - mini(layer, 3) * 0.04))
 	last_impact = 0.8 if layer == 0 else 1.0 + mini(layer, 3) * 0.1
@@ -597,16 +597,18 @@ func _make_bits() -> void:
 		_bit_meshes.append(_lump(77 + v, Vector3(0.07, 0.06, 0.07), 5, 3, 0.3))
 	# the hit effect's chips and shards (boxes and wedges in hit_fx.tscn, shared with the game) as
 	# rough lumps and flakes of rock here; same size, same vertex-coloured material
+	# (packed as the hill's own hit-effect scene: Crumble's landing puffs use it too)
 	var fx := HIT_FX.instantiate()
-	var chip_mesh: Mesh = (fx.get_node("Chips") as GPUParticles3D).draw_pass_1
-	var mat := chip_mesh.surface_get_material(0)
-	_chip_mesh = _lump(311, Vector3(0.04, 0.03, 0.035), 6, 4, 0.35, mat)
-	_shard_mesh = _lump(523, Vector3(0.03, 0.012, 0.025), 5, 3, 0.45, mat)
+	var chips := fx.get_node("Chips") as GPUParticles3D
+	var mat := chips.draw_pass_1.surface_get_material(0)
+	chips.draw_pass_1 = _lump(311, Vector3(0.04, 0.03, 0.035), 6, 4, 0.35, mat)
+	(fx.get_node("Shards") as GPUParticles3D).draw_pass_1 = _lump(523, Vector3(0.03, 0.012, 0.025), 5, 3, 0.45, mat)
+	_rock_fx = PackedScene.new()
+	_rock_fx.pack(fx)
 	fx.free()
 
 
-var _chip_mesh: Mesh
-var _shard_mesh: Mesh
+var _rock_fx: PackedScene
 
 
 ## A low-poly rock lump: a sphere of `segs` x `rings` squashed to `radii`, every corner pushed in or
@@ -640,15 +642,10 @@ static func _lump(seed_: int, radii: Vector3, segs: int, rings: int, rough: floa
 	return st2.commit()
 
 
-## HitFx.spawn, with the chips and shards swapped for rock lumps and flakes.
+## HitFx.spawn with the hill's rock chips and shards.
 func _hit_fx(at: Vector3, normal: Vector3, swing: Vector3, chip: Color, strength := 1.0, sparks := 0,
 		parent: Node = self) -> void:
-	var fx := HIT_FX.instantiate() as HitFx
-	(fx.get_node("Chips") as GPUParticles3D).draw_pass_1 = _chip_mesh
-	(fx.get_node("Shards") as GPUParticles3D).draw_pass_1 = _shard_mesh
-	parent.add_child(fx)
-	fx.global_transform = Transform3D(HitFx.facing(normal), at + normal * 0.04)
-	fx._play(normal, swing, chip, Color(0, 0, 0, 0), strength, sparks, Color(0, 0, 0, 0))
+	HitFx.spawn(_rock_fx, parent, at, normal, swing, chip, Color(0, 0, 0, 0), strength, sparks)
 
 
 func _bit_material(layer: int) -> Material:
@@ -685,7 +682,7 @@ func _warm_up() -> void:
 		var m := MeshInstance3D.new()
 		m.mesh = _bit_meshes[0]
 		m.material_override = _bit_material(k)
-		Crumble.bit(spot, m, Transform3D(Basis(), at + Vector3(randf_range(-0.4, 0.4), 0.3, 0)), Vector3.BACK, HIT_FX, LAYERS[k]["chip"])
+		Crumble.bit(spot, m, Transform3D(Basis(), at + Vector3(randf_range(-0.4, 0.4), 0.3, 0)), Vector3.BACK, _rock_fx, LAYERS[k]["chip"])
 	_gravel.add(at, 2, LAYERS[0]["chip"])
 	PopupText.spawn(spot, at + Vector3.UP * 0.4, "+0123456789 Granite: needs Iron pick", Color.WHITE, 9)
 	_aim.visible = true

@@ -50,7 +50,9 @@ Sandstone look picked 2026-12-17 from six on a page (`tools/voxel_hill_sand.gd`,
 
 Look notes for the user: limestone
 tunnels look like real dug caves; up close the dig bits are cubes and XP popups crowd the view when
-digging fast; a hair-thin line remains where the voxels meet the strips.
+digging fast; a hair-thin line remains where the voxels meet the strips. (2026-12-17: the bits are
+now rough faceted lumps and flakes: the hill packs its own copy of hit_fx.tscn with rock meshes in
+place of the boxes and wedges, also used for the bits' landing puffs; the game's is untouched.)
 
 Open: nobody has played it; stone drop rate and bite size untuned; collision is only built near
 the player (fine in play, matters for bots); trees are phase 4.
