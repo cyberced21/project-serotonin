@@ -69,8 +69,12 @@ func boundaries(x: float, z: float) -> Vector3:
 
 
 ## The layer at depth `depth` below the surface (m), with the column's boundaries `b`.
+## (The air just over the surface takes the layer just under it: the mesher blends the voxels
+## either side of the surface, and air marked soil over bare rock drew a brick-like grid of
+## earth and stone on steep faces.)
 static func layer_at(depth: float, b: Vector3) -> int:
-	if depth < b.x:
+	depth = maxf(depth, 0.0)
+	if depth < b.x and b.x > 0.05:
 		return SOIL
 	if depth < b.y:
 		return SANDSTONE

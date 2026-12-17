@@ -24,6 +24,8 @@ uniform float crack_dark = 0.6;
 uniform float facet_tilt = 0.4;
 uniform vec3 shadow_tint = vec3(0.86, 0.9, 0.97);
 uniform float fresh_brightness = 1.18;
+// which sandstone look (see sandstone()); 0 the faceted, bedded one
+uniform int sand_style = 0;
 // where grass gives way to bare earth on a slope (normal y)
 uniform float grass_slope = 0.62;
 
@@ -47,6 +49,12 @@ float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
 	return fract((p3.x + p3.y) * p3.z);
+}
+
+float hash13(vec3 p) {
+	p = fract(p * 0.1031);
+	p += dot(p, p.zyx + 31.32);
+	return fract((p.x + p.y) * p.z);
 }
 
 float noise2(vec2 p) {
@@ -82,6 +90,69 @@ vec2 facet(vec3 p, out vec3 tilt) {
 	return vec2(sqrt(d2) - sqrt(d1), h.x);
 }
 
+float noise3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	vec3 u = f * f * (3.0 - 2.0 * f);
+	float a = mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), u.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), u.x), u.y);
+	float b = mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), u.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), u.x), u.y);
+	return mix(a, b, u.z);
+}
+
+float fbm3(vec3 p) {
+	return noise3(p) * 0.55 + noise3(p * 2.03 + 7.1) * 0.3 + noise3(p * 4.1 + 3.3) * 0.15;
+}
+
+// Sandstone looks to choose from (sand_style; 0 is the faceted, bedded look above):
+//   1 soft bedding: no blocks, wavy bands of paler and warmer sand, fine grain
+//   2 weathered: big soft blotches of cream, tan and ochre, faint wide bands
+//   3 cross-bedded: thin slanted laminations in sets a metre or so tall, each set its own slant
+//   4 big slabs: a few large soft-edged blocks, faint bedding across them
+//   5 ochre stripes: strong bands of cream, ochre and rust, painted-desert style
+vec3 sandstone(int style, bool fresh, inout vec3 tilt) {
+	vec3 p = v_world;
+	float grain = noise3(p * 14.0) * 0.08 - 0.04;
+	vec3 cream = sandstone_color * vec3(1.12, 1.08, 1.02);
+	vec3 tan = sandstone_color;
+	vec3 ochre = sandstone_color * vec3(1.05, 0.82, 0.58);
+	vec3 rust = sandstone_color * vec3(0.95, 0.6, 0.45);
+	vec3 col = tan;
+	tilt = vec3(0.0);
+	if (style == 1) {
+		float bed = p.y * 2.2 + fbm3(p * 0.25) * 3.0;
+		float b = 0.5 + 0.5 * sin(bed * 3.14159);
+		col = mix(tan, cream, b * 0.7) * (0.94 + 0.06 * sin(bed * 9.0));
+		tilt.y = cos(bed * 3.14159) * 0.12;
+	} else if (style == 2) {
+		float blot = fbm3(p * 0.35);
+		col = mix(mix(ochre, tan, smoothstep(0.3, 0.5, blot)), cream, smoothstep(0.55, 0.75, blot));
+		col *= 0.95 + 0.05 * sin((p.y + fbm3(p * 0.2) * 2.0) * 4.0);
+		col *= 0.9 + fbm3(p * 1.5) * 0.2;
+	} else if (style == 3) {
+		float set_h = 1.1;
+		float set_i = floor((p.y + noise2(p.xz * 0.15) * 0.6) / set_h);
+		float a = hash12(vec2(set_i, 3.7)) * 6.2832;
+		float slant = 0.35 + hash12(vec2(set_i, 9.1)) * 0.5;
+		float lam = p.y * 5.0 - dot(p.xz, vec2(cos(a), sin(a))) * slant * 5.0 + noise3(p * 0.8) * 1.5;
+		col = mix(tan, cream, 0.5 + 0.5 * sin(lam * 3.14159)) * mix(1.0, 0.98, step(0.5, hash12(vec2(set_i, 1.3))));
+		float edge = abs(fract((p.y + noise2(p.xz * 0.15) * 0.6) / set_h) - 0.5);
+		col *= mix(0.86, 1.0, smoothstep(0.42, 0.5, 0.5 - edge + 0.42));
+	} else if (style == 4) {
+		vec3 t;
+		vec2 fc = facet(p * vec3(0.38, 0.6, 0.38), t);
+		float crack = 1.0 - smoothstep(0.0, 0.035, fc.x);
+		col = mix(tan, cream, fc.y * 0.6) * mix(1.0, 0.82, crack);
+		col *= 0.95 + 0.05 * sin((p.y + noise2(p.xz * 0.3)) * 7.0);
+		tilt = t * 0.18;
+	} else if (style == 5) {
+		float bed = p.y * 0.9 + fbm3(p * 0.18) * 2.2;
+		float k = fract(bed);
+		col = k < 0.35 ? cream : (k < 0.6 ? ochre : (k < 0.8 ? tan : rust));
+		col = mix(col, tan, 0.15) * (0.95 + 0.05 * sin(bed * 40.0));
+	}
+	return col * (1.0 + grain);
+}
+
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -113,11 +184,13 @@ void material(float id, vec3 n, inout vec3 col, inout vec3 tilt) {
 	tilt = t * facet_tilt * (sand ? 0.5 : 1.0);
 	col = base * mix(shadow_tint, vec3(2.0) - shadow_tint, mix(0.5, fc.y, sand ? 0.45 : 1.0));
 	col *= mix(1.0, sand ? mix(1.0, crack_dark, 0.22) : crack_dark, crack);
-	if (sand) {
+	if (sand && sand_style == 0) {
 		// bedding: bands of warmer and paler sand, wavy
 		float bed = v_world.y * 2.6 + noise2(v_world.xz * 0.4) * 2.5;
 		col *= 0.9 + 0.1 * sin(bed * 3.14159) + 0.06 * sin(bed * 7.3);
 		col = mix(col, col * vec3(1.06, 0.97, 0.88), 0.5 + 0.5 * sin(bed * 0.9));
+	} else if (sand) {
+		col = sandstone(sand_style, fresh, tilt);
 	}
 	if (fresh) {
 		col *= fresh_brightness;
