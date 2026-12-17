@@ -69,9 +69,10 @@ func _enter_tree() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	if "--fresh-hill" in OS.get_cmdline_user_args() and not _wiped:
 		_wiped = true  # (once a run: a test reloads the scene to check the save)
-		for f in ["voxels.sqlite", "save.json"]:
-			if FileAccess.file_exists(folder.path_join(f)):
-				DirAccess.remove_absolute(folder.path_join(f))
+		for f in ["voxels.sqlite", "voxels.sqlite-wal", "voxels.sqlite-shm", "save.json"]:
+			var p := ProjectSettings.globalize_path(folder.path_join(f))
+			if FileAccess.file_exists(p) and DirAccess.remove_absolute(p) != OK:
+				push_warning("VoxelHill: couldn't wipe %s" % p)
 	SaveGame.use_file(folder.path_join("save.json"))
 
 
@@ -140,7 +141,7 @@ func _build() -> void:
 	terrain.collision_layer = 1
 	terrain.collision_mask = 0
 	terrain.bounds = AABB((AREA.position / VOXEL).floor(), (AREA.size / VOXEL).ceil())
-	terrain.max_view_distance = 512
+	terrain.max_view_distance = 1024
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
 	terrain.material_override = mat
@@ -149,23 +150,27 @@ func _build() -> void:
 	_tool = terrain.get_voxel_tool()
 	_viewer = VoxelViewer.new()
 	_viewer.name = "VoxelViewer"
-	_viewer.view_distance = 256
+	_viewer.view_distance = 640  # (the whole area from any corner: 256 loaded only ~64 m round you)
 	add_child(_viewer)
 
 
 ## A flat meadow under and round the voxel ground, so its edge fades into the fog, not the void.
 func _meadow_beyond() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(1200, 1200)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.33, 0.5, 0.24)
-	m.roughness = 1.0
-	var mi := MeshInstance3D.new()
-	mi.name = "MeadowBeyond"
-	mi.mesh = plane
-	mi.material_override = m
-	mi.position.y = -0.35
-	add_child(mi)
+	# four strips round the voxels' square, level with its flat edge (HillGenerator.edge_flat)
+	var m: Material = terrain.material_override  # (no indices on a plain mesh: it draws as grass)
+	var inner := AREA.size.x / 2.0 - 3.0
+	var outer := 600.0
+	for side in 4:
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(outer * 2.0, outer - inner)
+		var mi := MeshInstance3D.new()
+		mi.name = "MeadowBeyond%d" % side
+		mi.mesh = plane
+		mi.material_override = m
+		var mid := (outer + inner) / 2.0
+		mi.transform = Transform3D(Basis(Vector3.UP, side * PI / 2.0), Vector3(0, -0.02, 0)) \
+			* Transform3D(Basis(), Vector3(0, 0, mid))
+		add_child(mi)
 
 
 ## The untouched ground's height at (x, z), m.

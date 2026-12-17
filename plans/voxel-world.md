@@ -37,8 +37,18 @@ the voxel mine level is still in there, untouched.
   voxels carry the layers, stone pick digs soil and ~4 m of sandstone then rings off limestone
   ("needs Copper pick"), copper digs on, stone drops, and a save + scene reload keeps it all dug.
 
-Open: nobody has played or looked at it; no screenshots yet; stone drop rate and bite size
-untuned; collision is only built near the player (fine in play, matters for bots); trees, ore
+Shots (2026-12-17, `tools/voxel_hill_shots.gd`, 1280×720 on screen 2): `docs/images/voxel_hill/`:
+the hill from the meadow, the east face, from the top, a pit, bits flying, a walkable 11.6 m tunnel
+(stone pick rang off 4.1 m in at limestone, copper on), inside it both ways. Fixed from the first
+shots: steep faces now show their sandstone (soil thins on slopes), a speckle where dug ground met
+grass (layer indices now `flat` in the shader), the meadow's edge (flat strips in the hill's own
+grass), and the ground loading only ~64 m round you (view distance now covers the whole hill).
+
+Look notes for the user: sandstone from afar still reads a little like brick courses; limestone
+tunnels look like real dug caves; up close the dig bits are cubes and XP popups crowd the view when
+digging fast; a hair-thin line remains where the voxels meet the strips.
+
+Open: nobody has played it; stone drop rate and bite size untuned; collision is only built near the player (fine in play, matters for bots); trees, ore
 veins and caves are phases 2 and 4.
 
 A parallel spike (session "voxel-spike") is trying smooth voxels in **just the mine**. This plan is

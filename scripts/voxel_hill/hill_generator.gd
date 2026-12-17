@@ -20,6 +20,8 @@ var voxel_size := 0.5
 var hill_center := Vector2(10.0, 0.0)
 var hill_height := 28.0
 var hill_radius := 42.0
+## How far out (m, along x or z) the ground is dead flat at height 0 (VoxelHill's meadow plane).
+var edge_flat := 92.0
 
 var _lump := FastNoiseLite.new()
 var _meadow := FastNoiseLite.new()
@@ -50,13 +52,20 @@ func height(x: float, z: float) -> float:
 	var dome := hill_height * exp(-r * r * 2.2)
 	var shoulder := 7.0 * exp(-(Vector2(x, z) - hill_center - Vector2(-24.0, 20.0)).length_squared() / 300.0)
 	var lumps := _lump.get_noise_2d(x, z) * 3.5 * clampf(dome / 6.0, 0.0, 1.0)
-	return dome + shoulder + lumps + _meadow.get_noise_2d(x, z) * 0.6
+	# the meadow's ripple dies away toward the edge of the voxels, where a flat plane carries on
+	var edge := 1.0 - smoothstep(edge_flat - 14.0, edge_flat, maxf(absf(x), absf(z)))
+	return dome + shoulder + lumps + _meadow.get_noise_2d(x, z) * 0.6 * edge
 
 
-## Where each layer ends, as depth below the surface (m): [soil, sandstone, limestone].
+## Where each layer ends, as depth below the surface (m): [soil, sandstone, limestone]. Soil thins
+## out on steep ground, so cliffs and steep faces show their rock.
 func boundaries(x: float, z: float) -> Vector3:
 	var n := _depth.get_noise_2d(x, z)
-	return Vector3(1.0 + n * 0.35, 5.0 + n * 1.6, 13.0 + n * 3.0)
+	var gx := height(x + 0.5, z) - height(x - 0.5, z)
+	var gz := height(x, z + 0.5) - height(x, z - 0.5)
+	var up := 1.0 / sqrt(1.0 + gx * gx + gz * gz)  # the surface normal's y
+	var soil := (1.0 + n * 0.35) * smoothstep(0.62, 0.8, up)
+	return Vector3(soil, 5.0 + n * 1.6, 13.0 + n * 3.0)
 
 
 ## The layer at depth `depth` below the surface (m), with the column's boundaries `b`.

@@ -29,7 +29,7 @@ uniform float grass_slope = 0.62;
 
 varying vec3 v_world;
 varying vec3 v_world_normal;
-varying vec4 v_indices;
+varying flat vec4 v_indices;  // (flat: blending two indices across a triangle made a speckle)
 varying vec4 v_weights;
 
 vec4 decode_8bit_vec4(float v) {
@@ -103,18 +103,24 @@ void material(float id, vec3 n, inout vec3 col, inout vec3 tilt) {
 		col = mix(earth, grass, up);
 		return;
 	}
-	vec3 base = layer < 1.5 ? sandstone_color : (layer < 2.5 ? limestone_color : granite_color);
+	bool sand = layer < 1.5;
+	vec3 base = sand ? sandstone_color : (layer < 2.5 ? limestone_color : granite_color);
 	vec3 t;
-	vec2 fc = facet(v_world * (fresh ? fresh_facet_scale : facet_scale), t);
+	// sandstone: soft and bedded, flatter blocks with faint joints; the harder rock: sharper facets
+	vec3 fp = sand ? v_world * vec3(0.8, 1.5, 0.8) : v_world * facet_scale;
+	vec2 fc = facet(fp * (fresh ? fresh_facet_scale / facet_scale : 1.0), t);
 	float crack = 1.0 - smoothstep(0.0, crack_width * (fresh ? 0.6 : 1.0), fc.x);
-	tilt = t * facet_tilt;
-	col = base * mix(shadow_tint, vec3(2.0) - shadow_tint, fc.y);
-	col *= mix(1.0, crack_dark, crack);
+	tilt = t * facet_tilt * (sand ? 0.5 : 1.0);
+	col = base * mix(shadow_tint, vec3(2.0) - shadow_tint, mix(0.5, fc.y, sand ? 0.45 : 1.0));
+	col *= mix(1.0, sand ? mix(1.0, crack_dark, 0.22) : crack_dark, crack);
+	if (sand) {
+		// bedding: bands of warmer and paler sand, wavy
+		float bed = v_world.y * 2.6 + noise2(v_world.xz * 0.4) * 2.5;
+		col *= 0.9 + 0.1 * sin(bed * 3.14159) + 0.06 * sin(bed * 7.3);
+		col = mix(col, col * vec3(1.06, 0.97, 0.88), 0.5 + 0.5 * sin(bed * 0.9));
+	}
 	if (fresh) {
 		col *= fresh_brightness;
-	} else if (layer < 1.5) {
-		// sandstone shows its bedding: soft bands
-		col *= 0.92 + 0.08 * sin(v_world.y * 9.0 + noise2(v_world.xz * 0.5) * 3.0);
 	}
 }
 

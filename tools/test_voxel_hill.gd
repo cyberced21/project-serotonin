@@ -30,7 +30,7 @@ func _run() -> void:
 	var agree := 0
 	var seen := {}
 	var total := 0
-	for x in range(-10, 40, 3):
+	for x in range(-40, 40, 3):
 		for y in range(-6, 28, 2):
 			var p := Vector3(x, y, 0.3)
 			var k: int = hill.call("material_at", p)
@@ -61,6 +61,17 @@ func _run() -> void:
 	_check(root.get_node("Skills").get("xp").get(&"mining", 0) > xp0, "digging gives mining XP")
 
 	# tunnel west into the hill's east face with the stone pick until the rock gets too hard
+	var far := AABB(Vector3(40, 0, -4), Vector3(28, 20, 8))  # (voxels: x 20–34 m, the east face)
+	var tl := Time.get_ticks_msec()
+	while not hill.get("_tool").is_area_editable(far) and Time.get_ticks_msec() - tl < 15000:
+		await process_frame
+	print("east face loaded (seen from the spawn): %s after %d ms; viewer distance %s, terrain stats %s" % [
+		hill.get("_tool").is_area_editable(far), Time.get_ticks_msec() - tl, hill.get("_viewer").view_distance,
+		hill.get("terrain").get_statistics()])
+	var untouched := true  # (--fresh-hill: nothing dug in the hill yet)
+	for px in range(20, 34, 2):
+		untouched = untouched and (hill.call("material_at", Vector3(px, 4, 0)) >= 0) == (float(hill.call("height", float(px), 0.0)) > 4.5)
+	_check(untouched, "the hill starts untouched (--fresh-hill wiped the last run's digging)")
 	var surface := _face_spot(2)  # where the face starts, with limestone a few metres in
 	_check(surface != Vector3.INF, "found a stretch of the east face with limestone a few metres in")
 	if surface == Vector3.INF:
@@ -73,7 +84,8 @@ func _run() -> void:
 	while not hill.call("ground_ready", surface) and Time.get_ticks_msec() - tw < 10000:
 		await physics_frame
 	await _settle(10)
-	print("ground at the face ready after %d ms" % (Time.get_ticks_msec() - tw))
+	print("ground at the face ready after %d ms; face at %s, player at %s, a 10 m ray in hits %s" % [
+		Time.get_ticks_msec() - tw, surface, player.global_position, _ray(surface + Vector3.RIGHT * 1.5, Vector3.LEFT, 10.0).get("position")])
 	from = surface + Vector3.RIGHT * 1.5
 	var rang := false
 	var sand_bites := 0
