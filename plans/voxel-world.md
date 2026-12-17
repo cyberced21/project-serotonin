@@ -95,6 +95,12 @@ the cave when you went in under it (he now also catches up when you're 2.5 m abo
 Look notes: lantern glass reads white; the cave is plain round tubes of facets; the copper's
 green and brown is clear, gold glints well in the dark.
 
+Cave rock look picked 2026-12-17 from six on a page (`tools/voxel_hill_rock.gd`, shots in
+`docs/images/voxel_hill/rock/`; the user found the cave a good start but wanted more texture):
+style 3, rough (`rock_style` in the shader: a bumpy, pitted limestone and granite face that
+catches the lamp light, tone mottled, over the big facets). Others kept in the shader: chipped,
+the rock's own grain, stained, rich.
+
 Open: unplayed, unheard (the ring's loudness is a guess); the whole hill now takes
 ~5 s to load in full (the spawn ~1 s); dropped ores fly at you like stone, no new pickup art.
 

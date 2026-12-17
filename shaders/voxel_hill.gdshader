@@ -28,8 +28,9 @@ uniform vec3 shadow_tint = vec3(0.86, 0.9, 0.97);
 uniform float fresh_brightness = 1.18;
 // which sandstone look (see sandstone()); 0 the faceted, bedded one; 5 (painted stripes) picked 2026-12-17
 uniform int sand_style = 5;
-// how much finer detail the limestone and granite carry (see rock_detail()); 0 the plain facets
-uniform int rock_style = 0;
+// how much finer detail the limestone and granite carry (see rock_detail()); 0 the plain facets;
+// 3 (rough) picked 2026-12-17
+uniform int rock_style = 3;
 // where grass gives way to bare earth on a slope (normal y)
 uniform float grass_slope = 0.62;
 
