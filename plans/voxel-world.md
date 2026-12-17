@@ -1,0 +1,311 @@
+# Voxel world: what if everything were diggable?
+
+Written 2026-12-16. A **what-if plan**, not a decision. The question: pivot Project Serotonin from
+one hand-built heightmap valley with fixed gather points to a fully voxel world (a world made of
+little 3D cells of material you can remove or add anywhere, like pixels but in 3D), where mining,
+logging and farming are skills you practise *anywhere*: tunnel into a mountain to follow an iron
+vein, fell any tree on any slope, till any patch of soil. Genre reference only (the survival-
+crafting family, 7 Days to Die and friends): this stays an original, cozy game.
+
+A parallel spike (session "voxel-spike") is trying smooth voxels in **just the mine**. This plan is
+the bigger picture; the spike's findings feed its decision D1 and phase 0.
+
+**Size of the pivot, in one line: about a rebuild of the world layer (≈ 40% of the 36 k lines of
+GDScript is touched, ≈ 15% replaced outright), 6 playable phases, roughly 10–14 working sessions of
+the size of the world pass, plus art.** The UI, village, economy, skills, dog, sound and save
+framework mostly carry over.
+
+---
+
+## 1. What we have, and what happens to it
+
+Counted on this branch (off main, 2026-12-16): 134 scripts, 36 220 lines. 39 scripts talk to
+Terrain3D; 36 of them call `terrain.data.get_height()` (52 call sites) to stand things on the
+ground. Nobody uses a navmesh (navigation mesh: a precomputed walkable surface): villagers, the dog
+and animals walk straight lines over the heightmap. The world is 768 m square, 9 Terrain3D regions.
+
+Legend: **Keep** (works as is) · **Adapt** (same idea, new ground/plumbing) · **Replace** (the idea
+itself changes). Size: S < 1 session, M 1–2, L 3+.
+
+### The ground itself
+
+| System | Files | Fate | Size | Notes |
+|---|---|---|---|---|
+| Terrain3D heightmap + `terrain_data/` | main.tscn, 9 regions | **Replace** | L | Becomes a VoxelTerrain. The heightmap survives as the *generator's* surface input (see §3.4), so Hearthvale's shape is not lost. |
+| Ground shader (ground-depth, grain, layered look) | shaders/terrain* | **Replace** | M | Voxel meshes need a triplanar shader (one that projects textures from three axes so cliffs and tunnel roofs don't stretch). The look (calm greens, grain overlay) is re-made, not ported. |
+| `get_height()` callers (36 scripts) | animal, dog, player, building, prop, roads, fireflies… | **Adapt** | M | One helper `Ground.height_at(xz)` (a downward ray on the voxel collider, cached per frame) replaces every call. Mechanical, but each needs a check because in a voxel world "the ground" can be a tunnel roof. |
+| Cliff faces (Frostveil granite dressing) | cliff_face.gd | **Replace** | S | Cliffs become real voxel walls; rock props stay as dressing on top. |
+| Map data / minimap / world map | map/map_data.gd, world_map.gd | **Adapt** | M | Sample the voxel surface instead of Terrain3D data. Dug pits/tunnels optional on the map. |
+| Grass field, scenery scatter, hedges | grass_field, scenery_scatter, hedge_row | **Adapt** | M | Need re-scatter when the ground under them is dug (remove instances in a dug box). Voxel Tools has its own instancer that does this for free; our Valheim-style grass ring can stay if it asks the voxel surface. |
+| Water: creek, lake, ponds, Gerstner waves, swim/dive, falls | creek, waves, water bodies, falls, veiled_hollow | **Keep / Adapt** | M | Water stays as surfaces + boxes (not voxel fluid: flowing voxel water is a big, un-cozy can of worms). The lake bed becomes voxel; dig into a lake → nothing floods (D6). |
+| Roads, lanes, road levels, cart | autoload/roads, road_look, cart_line | **Adapt** | M | Roads are painted onto the voxel surface as a material and flattened by a "smooth" edit when laid. Cart rides along the same line. |
+| Map editor (`tools/map_editor/`) | serve.py + 17 js | **Adapt** | L | Keeps areas, roads, buildings, places, rivers. Its terrain tools (rivers/lake/smooth) write a *base heightmap* for the generator instead of Terrain3D. Adds "ore band" and "cave" brushes later. |
+| Layout bake (`tools/bake_layout.gd`) | | **Adapt** | M | Bakes onto the voxel surface. |
+
+### Gathering (the core of the pivot)
+
+| System | Files | Fate | Size | Notes |
+|---|---|---|---|---|
+| ResourceNode (3 654 lines: hits, wear, chunks, respawn, tiers, XP, juice) | resource_node.gd | **Adapt (split)** | L | The *hit feel* (sound, crumbs, XP, tool tier check, under-level) moves into a shared `Strike` helper used by voxel digging. The node part stays for things that are still objects: fish, sheaves, boulders, crystal clusters. |
+| Ore walls (break-where-struck panels, layers) | ore_wall*.gd, mine_level | **Replace** | — | The whole idea *is* voxel digging, done by hand. Retired; its sounds, dust and dent feel go into `Strike`. |
+| Crumbs / dents / crumble | crumble.gd | **Keep** | S | Still how rock comes away: the dug voxels spawn a crumb burst at the hit. |
+| Mine (3 hand-drawn levels, lift, pump, timber) | mine, mine_level, mine_layout, mine_mouth | **Replace** | L | The mountain *is* the mine. The lift/pump/timber projects become village projects that help you go deep (§2.1). |
+| Quarry + quarry dressing | quarry_dressing | **Replace** | S | Any open rock face is a quarry. Keep the place as a story spot. |
+| ForestStand (baked copies of trees) + trunk carve + logging (layers, knots, stability felling) | forest_stand, trunk_carve | **Keep** | M | Trees stay *objects* standing in the voxel world (§2.2). Their placement moves from the bake to the generator for anything outside Hearthvale. |
+| Node spawner | node_spawner | **Adapt** | S | Spawns surface objects (boulders, bushes) on generated ground. |
+| Landslide (boulders + retaining wall) | landslide | **Adapt** | S | Becomes a real voxel mud slide you dig through. A nice showcase. |
+| Fishing (rod, spear, yank, fish schools) | rod_fishing, spear_fishing, fish_school | **Keep** | — | Untouched. |
+| Farming (wheat/barley sheaves as nodes) | barley/wheat_sheaf | **Replace** | M | Real tilling (§2.3). |
+
+### Everything else
+
+| System | Fate | Size | Notes |
+|---|---|---|---|
+| Skills, XP curve, talents, perks, tool tiers (`skills`, `tools`, `perks`, levels.md) | **Keep** | S | Add new talent rows for digging; tool tiers map to stone hardness. |
+| Inventory, market, trader, Greta's forge, forge cutscene | **Keep** | S | New items (stone kinds, soil, seeds). |
+| Village: buildings, tiers, villagers, tavern, projects, noticeboard, lamps, home, trophies | **Keep / Adapt** | M | Buildings sit on a flattened, *protected* pad (you can't dig under the tavern: D5). Villager walkways unchanged. |
+| Dog | **Adapt** | S | Needs to follow you into tunnels: a short breadcrumb trail of your steps when the ground ray hits a roof. |
+| Animals, critters, fireflies | **Adapt** | S | Height via `Ground`. |
+| Day/night, sky, lighting pass, music, ambience, acoustics | **Keep** | S | Acoustics gains an "in a tunnel" reverb (it already has caves for the mine). |
+| Menus, worlds, pause, settings, debug menu | **Keep** | S | Worlds get a seed for the wild lands (§3.4). |
+| SaveGame (JSON, `register(key, obj)`) | **Adapt** | M | Keeps the JSON for systems; voxel edits go in a separate binary region store per world (§3.5). Old saves: **fresh start** (D7). |
+| Tests (`tools/run_tests.py`, 34 tests) + bots/benches | **Adapt** | M | ~half reference fixed nodes or terrain; rewrite those. Add a dig bench. |
+
+**Tally.** Replace: terrain, ground shader, ore walls, mine, quarry, farming ≈ 5.5 k lines go.
+Adapt: ≈ 9 k lines touched. Keep: everything else (≈ 20 k lines) including all the cozy work
+(village, tavern, dog, lamps, projects, sound, menus).
+
+---
+
+## 2. The new loop
+
+The cozy loop stays *gather → bring home → the village answers*. What changes is **where**:
+from "walk to the rock" to "pick a hillside and dig". The world becomes something you shape over
+time, and that's the new "the world answers your work" pillar: your tunnels, your terraced field,
+your cleared hillside stay.
+
+```
+   wander / pick a spot ──► dig, fell, till ──► haul home (cart, pack mule?) ──►
+        ▲                                                         │
+        │                                                         ▼
+   new tools & talents ◄── Greta forges / village projects ◄── sell, build, decorate
+```
+
+### 2.1 Mining: tunnelling
+
+- **Stone by depth.** The mountain is layered, softest on top: *soil → clay → sandstone →
+  limestone → granite → deepslate (the old Greystone)*. Each layer needs a pick tier (today's
+  `tool_tier`): stone pick bites soil and sandstone, copper pick limestone, iron granite, steel
+  deepslate. Below your tier, hits bounce (as now). This *is* the tool progression, now spatial.
+- **Ore veins.** Veins are 3D noise ribbons (thin wandering tubes of ore through the rock) that
+  live in depth bands: copper and tin shallow, iron mid, silver and gold deep, gems in deep
+  pockets near water. You find one by following a glint on a cut face, then chase it in.
+  Ore voxels drop ore; plain stone drops a stone block (building material, sells cheap).
+- **Hearing the vein.** A cozy helper instead of a radar: struck rock *rings* a little brighter
+  when ore is within a couple of metres (a mining talent widens it). Ties into the sound pillar.
+- **Strike feel.** Each hit removes a pick-sized sphere (≈ 0.5–0.7 m, scales with tier and
+  talents), with today's crumbs, dust and dents. A "careful" mode (hold) digs a flat square face
+  for tidy tunnels; cozy builders love straight tunnels.
+- **Collapse: recommend *no* collapse.** Tunnels stand forever. Timber supports and lanterns are
+  *decoration* that make a tunnel feel loved (and lamps light it: the Lamps system, now anywhere).
+  Option for later: big caverns get a gentle "creak + dust" if you over-mine, never a death (D3).
+- **Going deep is a village project.** The old lift/pump/timber projects become: a *winch* at a
+  shaft you dug (comes back up with you), a *pump* that drains a flooded pocket you broke into,
+  *rail track* you lay in your own tunnels for the ore cart. The world answers your work.
+- **Caves.** A few hand-placed caves (the Veiled Hollow becomes a real one) plus generated
+  pockets. No monsters (D2).
+
+### 2.2 Logging: trees stay objects
+
+Trees as voxels look wrong in a smooth stylised world and lose everything the logging work built
+(notch carving, knots, stability felling, layered logs). So: **trees stay objects standing in the
+voxel world**, like now, but *anywhere*: every tree in the wild is choppable, felled trees leave a
+stump you can dig out (voxel roots: a small root ball removed with the stump), saplings you plant
+grow back. ForestStand's cheap copies keep the forests affordable. Size: small.
+
+### 2.3 Farming: real soil
+
+- **Till** any soil voxel with a hoe: it turns into *tilled soil* (a voxel material, so it shows
+  on the ground and saves for free).
+- **Plant** seeds into tilled squares (a 1 m grid snapped onto the soil; crops are small objects,
+  like today's sheaves, growing through stages over in-game days).
+- **Water** with a can (refilled at any water), or dig a little channel from a stream: a channel
+  next to a field keeps it watered. No flowing-water simulation: a field is "watered" if a water
+  body or a dug channel touching water is within a few metres. Cozy, no fiddly physics.
+- **Terracing.** On slopes, the hoe's "level" action flattens a patch. Hillside terraces.
+- Crops never die: unwatered crops just wait (D2).
+
+### 2.4 Levels, talents, tools
+
+All carry over (`skills.gd`, `tools.gd`, `plans/levels.md`). New talent ideas per skill:
+mining *wider strike, ore ring, vein sense, soft-stone speed*; woodcutting *stump pull, sapling
+luck*; farming *wider hoe, rain luck, double harvest*. Tool tiers keep their names; what each tier
+opens becomes a stone layer instead of a list of rocks. Under-levelled stays "slower, not
+punishing".
+
+### 2.5 The village and projects
+
+Hearthvale stays the heart: hand-built, the same buildings and people, the same noticeboard. Around
+it the **wild lands** are generated (§3.4) and diggable. New projects: winch, pump, rail, stone
+bridge built from stone *you* quarried, a village wall of your granite. Building materials you dig
+become the price of upgrades, so the village visibly *contains your mountain*. Later (D8):
+player-built things (a little stone hut of your own) using the same voxels.
+
+### 2.6 What stays cozy
+
+No hunger, no thirst, no damage, no night monsters, no collapses that hurt, no losing items, no
+breaking tools. Falling into your own pit: you climb out (dug walls auto-get a few handholds, or a
+ladder you place). Getting lost underground: a breadcrumb of lit lamps and "follow the dog home".
+**If the user wants a bit of survival**, it should be opt-in per world (D2).
+
+---
+
+## 3. Technology
+
+### 3.1 Options (checked on the web 2026-12-16)
+
+| Option | What it is | Godot 4.7 | Verdict |
+|---|---|---|---|
+| **Voxel Tools (Zylann), smooth** | C++; Transvoxel meshing (a marching-cubes variant that stitches LOD levels without cracks), SDF data (each cell stores "distance to the surface", so edits are round and soft), LOD, streaming, saving, instancer | **Module**: custom Godot build tagged 4.7.2 + Voxel Tools 1.7. **GDExtension** 1.7 for "4.5+", officially "less tested" | **Recommended.** The only mature, maintained option. |
+| Voxel Tools, blocky | Same library, cube mesher, no LOD by default | same | Possible, but a different game look (D1). |
+| Voxelman (Relintai) | Marching cubes, UV mapped | Unclear 4.x / GDExtension state | Too risky. |
+| Hobby GDExtensions (Easy Voxels, Voxly) | Early | 4.4-ish | No. |
+| Roll our own in GDScript / compute shaders | Full control | — | Months of engine work; no. |
+| Terrain3D + "holes" + cave meshes | Keep the heightmap, punch holes, place cave rooms | yes | The *cheap* fallback: digging only where we place caves. Not "dig anywhere". |
+
+**Module vs GDExtension.** The module means shipping our own Godot editor/export templates (a
+custom engine build; Zylann publishes them, including 4.7.2). The GDExtension drops into `addons/`
+like Terrain3D. Recommendation: **start on the GDExtension**; if the voxel-spike hits its bugs,
+switch to the module build (both use the same API, so code carries over). Either way we pin a
+version and stop following Godot point releases until it's settled (4.8 came out 2026-12-10).
+
+### 3.2 Smooth vs blocky: the art question
+
+- **Smooth stylised** (recommended): hills look like today's valley, tunnels look carved, the
+  existing art (organic rocks, trees, village, water, lighting pass) still belongs. Dig marks are
+  soft scoops. Cost: triplanar shader, LOD seams to watch.
+- **Blocky**: unmistakably "voxel game", easy to build with, but every existing asset clashes,
+  the soft calm look is gone, and the genre comparison gets loud. Basically a new game.
+- **Stepped/terraced smooth** (middle): smooth meshing with a material that quantises slopes into
+  small ledges. Could be a look variant to show on the page.
+
+### 3.3 World size, streaming, LOD, budget
+
+- **Size:** Hearthvale today is 768 m square. Proposal: **2 km × 2 km** world (Hearthvale in the
+  middle, wild lands around), 256 m deep below sea level to the deepslate floor, 1 voxel = 0.5 m
+  near the player (pick-sized digging needs it; 1 m voxels feel crude in smooth mode).
+- **Streaming:** VoxelLodTerrain streams blocks round the viewer; LOD 0 within ~64 m, 4–5 LOD
+  levels out to ~1 km view. Far hills beyond that: a cheap impostor ring (today's fog hides most).
+- **Budget (target, to measure in phase 0):** dig a hit → mesh update in ≤ 1 frame visible, ≤ 2 ms
+  main-thread per frame for voxel work on the user's PC, 60 fps in the village at night with lamps,
+  memory ≤ 2 GB, no hitches walking at cart speed (the cart is our fastest mover; streaming must
+  keep up with it).
+- **Collision:** Voxel Tools builds collision for near blocks only; the player, dog and dropped
+  crumbs only need near collision. Villagers stay on the protected village pads.
+
+### 3.4 Generation: keep the hand-built valley
+
+The world generator is a graph (Voxel Tools' VoxelGeneratorGraph, a node graph like a shader graph,
+evaluated in C++) that mixes:
+
+1. **Hearthvale's heightmap** (today's Terrain3D data, exported once, plus the map editor's
+   rivers/lake) as the surface inside the valley,
+2. **noise hills and mountains** outside it, blended at the edges,
+3. **stone layers by depth**, bent by noise so layers tilt and outcrop on cliffs,
+4. **vein tubes** (3D noise thresholded into ribbons) per ore band, **caves** (worm noise),
+5. **protected pads** (buildings, roads) as flat, undiggable volumes.
+
+Same seed → same world, so only *edits* need saving.
+
+### 3.5 Saving edits
+
+Voxel Tools' VoxelStreamSQLite (or region files) saves only changed blocks, compressed, per world
+folder (`user://worlds/<id>/voxels.sqlite`), next to `save.json`. Expect a few MB after many hours
+of digging. Save & Quit writes both. Back-ups: copy the folder. **Old saves can't carry over**
+(their node states have nothing to map to); worlds made before the pivot are set aside, as
+SaveGame already does for old versions.
+
+### 3.6 Physics and objects in a changing world
+
+- Things standing on ground that gets dug (a lamp, a crop, a tree): on edit, re-check objects in
+  the edited box; floating ones drop gently to the new ground (or pop into the inventory).
+- The dug material: no rigid-body debris (crumbs already solved that without physics).
+
+---
+
+## 4. Phases (thin vertical slices, each playable)
+
+Each phase ends with something you can walk around in and play. Sessions ≈ the size of one world
+pass phase.
+
+| # | Slice | Playable result | Size | Depends |
+|---|---|---|---|---|
+| 0 | **Spike verdict** (the voxel-spike session) | Smooth voxels in the mine: dig, LOD, save, perf numbers on the user's PC | in progress | — |
+| 1 | **Dig a hill** | A test world: one voxel hill from noise with 3 stone layers; player walks on it, digs with the pick (strike feel, crumbs, sounds, XP, tool tier per layer); edits save and reload | M | 0 |
+| 2 | **Veins and depth** | Vein tubes per band, ore drops, ore ring sound, careful-dig mode, lamps placeable anywhere, a cave, the dog follows into tunnels | M | 1 |
+| 3 | **Hearthvale on voxels** | Valley generated from the exported heightmap + wild hills round it; village on protected pads; `Ground.height_at` swapped into the 36 scripts; roads painted; water kept; grass/scatter re-done; triplanar ground look. The old world is now gone. | L (3–4) | 2 |
+| 4 | **Trees and farms anywhere** | Every wild tree choppable, stumps dig out, saplings regrow; hoe, till, plant, water, harvest; terraces | M | 3 |
+| 5 | **Going deep** | Winch, pump, rail + ore cart, deep layers to deepslate, gems; village projects that use your stone; landslide as real voxels; old mine/quarry/ore walls deleted | M–L | 3 |
+| 6 | **Polish and release** | Map editor ore/cave brushes, map shows your tunnels, tests and benches rewritten, perf pass, playtest build | M | 4, 5 |
+
+Total ≈ 10–14 sessions + art time. Phases 4 and 5 can run side by side in separate worktrees.
+**Phase 1 is the real go/no-go:** if digging a hill isn't fun and fast, stop there and nothing in
+the main game has been touched (it lives in a test scene).
+
+---
+
+## 5. Risks
+
+1. **The engine dependency.** Voxel Tools is one maintainer's (excellent) library; the
+   GDExtension is "less tested", the module needs a custom Godot build and pins us to his release
+   cadence. GPU device-lost crashes we already fight (gpu-device-removed) plus a new mesher could
+   be hard to untangle. *Mitigation:* phase 0/1 on both builds, pin versions, keep Terrain3D on a
+   branch until phase 3 lands.
+2. **The look.** The calm, layered ground look (ground-depth, grain, lighting pass) was tuned on
+   Terrain3D; a triplanar voxel shader with LOD seams may look plainer or busier. *Mitigation:*
+   look candidates on a page before phase 3; keep the grain overlay (it's screen space).
+3. **Scope creep / genre gravity.** "Dig anywhere" pulls toward building, crafting trees,
+   survival, monsters. Each is a big plan. *Mitigation:* the cozy rules in §2.6 are the fence;
+   building-your-own (D8) is a separate later plan.
+4. Performance on a bigger world (streaming at cart speed, LOD pop with the fog).
+5. Everything placed by hand (the bake, layout anchors, 52 height calls) assumes ground never
+   changes under it: protected pads + the "re-check objects on edit" rule must be airtight or
+   lamps float.
+6. Losing what's tuned: ore wall/mine pacing (bench_mining_pace) and logging balance need
+   re-tuning; old saves are dropped.
+
+---
+
+## 6. Decisions for the user
+
+Each with a recommendation.
+
+- **D1. Smooth or blocky?** Smooth stylised keeps the existing art and calm look; blocky is a new
+  game. *Recommend: smooth*, pending the voxel-spike's look and numbers.
+- **D2. Any survival?** Hunger, damage, night threats, crops that die. *Recommend: none*; at most
+  an opt-in "hardy" world option much later.
+- **D3. Can tunnels collapse?** *Recommend: no.* Supports are decoration; maybe a harmless creak
+  in huge caverns.
+- **D4. Pivot the whole game, or a hybrid?** Whole game: everything diggable. Hybrid: Hearthvale
+  stays Terrain3D, a voxel *mountain region* (the mine, wild hills) is reached by a tunnel/road.
+  Hybrid is about half the work and keeps the polished valley as is, but two ground systems side
+  by side forever. *Recommend: decide after phase 2*; phases 1–2 are the same either way.
+- **D5. Can you dig in the village?** *Recommend: no*, the village sits on protected pads; dig
+  anywhere else.
+- **D6. Water and digging:** does breaking into a lake flood the tunnel? *Recommend: no flowing
+  water*; water stays where it was put; dug channels count as "near water" for farming only.
+- **D7. Old saves:** *Recommend: fresh start* (worlds set aside, as with save version 2).
+- **D8. Building with dug blocks** (your own walls, hut): *Recommend: later, its own plan*, after
+  phase 6.
+- **D9. Module (custom Godot build) or GDExtension?** *Recommend: GDExtension first*, module if it
+  bites. Also: stay on Godot 4.7.2 (don't chase 4.8) until phase 3 is done.
+- **D10. World size:** *Recommend: 2 km square, 0.5 m voxels*, Hearthvale in the middle.
+
+---
+
+Sources (2026-12-16): [godot_voxel releases](https://github.com/Zylann/godot_voxel/releases) ·
+[Getting Voxel Tools](https://voxel-tools.readthedocs.io/en/latest/getting_the_module/) ·
+[Voxel Tools changelog](https://voxel-tools.readthedocs.io/en/latest/changelog/) ·
+[voxelman](https://github.com/Relintai/voxelman) · [Terrain3D](https://github.com/TokisanGames/Terrain3D).
+Version details (1.7 for 4.7.2 / GDExtension "4.5+") came from search results that disagree on
+dates: confirm on the releases page in phase 0.
