@@ -70,7 +70,7 @@ const VOXEL_ROCK_AT := Vector2(12.5, 300.0)  # distance, angle round the pit
 
 
 func _voxel_rock() -> void:
-	if not ClassDB.class_exists(&"VoxelTerrain"):
+	if not ClassDB.class_exists(&"VoxelTerrain") or "--no-voxel-rock" in OS.get_cmdline_user_args():
 		return
 	var rock: Node3D = load("res://scripts/voxel_spike/voxel_rock.gd").new()
 	rock.name = "VoxelRock"

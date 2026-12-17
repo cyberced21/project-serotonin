@@ -24,7 +24,7 @@ const TIER_RADIUS := 0.08
 ## Matches voxel_rock.gdshader.
 const ORE_CELL := 1.5
 const ORE_CHANCE := 0.12
-const ORE_RADIUS := 0.45
+const ORE_RADIUS := 0.3
 const XP_STONE := 2
 const XP_ORE := 6
 
@@ -65,13 +65,6 @@ func _ready() -> void:
 	terrain.max_view_distance = 128
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
-	var grain := NoiseTexture2D.new()
-	grain.seamless = true
-	grain.width = 256
-	grain.height = 256
-	grain.noise = FastNoiseLite.new()
-	(grain.noise as FastNoiseLite).frequency = 0.04
-	mat.set_shader_parameter("grain", grain)
 	mat.set_shader_parameter("ore_cell", ORE_CELL)
 	mat.set_shader_parameter("ore_chance", ORE_CHANCE)
 	mat.set_shader_parameter("ore_radius", ORE_RADIUS)

@@ -3,7 +3,7 @@ extends SceneTree
 ## fixed spots, the frame time standing by it and while digging it, how long a dig takes to show
 ## (mesh + collider), memory, whether you can stand on it, and whether its digs come back on load.
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/voxel_shots.gd -- --save-root=user://voxel_spike --out=after
-##   ... --out=before --no-voxel     the same spots without the outcrop (taken out once loaded)
+##   ... --out=before --no-voxel --no-voxel-rock     the same spots, the game started without the outcrop
 ## Saves to docs/images/voxel_spike/<out>/. --no-perf: just the shots.
 ## (No game class names: an -s script compiles before the autoloads exist.)
 
@@ -43,20 +43,25 @@ func _run() -> void:
 	day_night.set("frozen", true)
 	day_night.set("time", 0.45)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
+	# where QuarryDressing puts the rock (its VOXEL_ROCK_AT), worked out here so --no-voxel shots
+	# (the game started with --no-voxel-rock: no rock at all) stand in the same spots
+	var wm: Script = load("res://scripts/world_map.gd")
+	var spot := Vector2(12.5, 300.0)  # (QuarryDressing.VOXEL_ROCK_AT)
+	var a := deg_to_rad(spot.y) - float(wm.call("area_yaw", &"quarry"))
+	var qc: Vector2 = wm.call("quarry_center")
+	var out_dir := Vector3(cos(a), 0.0, sin(a))  # into the wall
+	var side := Vector3.UP.cross(out_dir)  # (the rock's +X)
+	var at := Vector3(qc.x, 0.0, qc.y) + out_dir * spot.x
+	at.y = _h(at)
 	rock = root.find_child("VoxelRock", true, false) as Node3D
-	if rock == null:
+	if rock == null and not no_voxel:
 		print("VOXEL no VoxelRock in the world (is addons/zylann.voxel loaded?)")
 		quit(1)
 		return
-	var at := rock.global_position
-	var out_dir := rock.global_basis.z  # into the wall
-	var side := rock.global_basis.x
-	var mem0 := _memory()
-	if no_voxel:
-		rock.get_parent().remove_child(rock)
-		rock.free()
-		rock = null
-	else:
+	if rock:
+		side = rock.global_basis.x
+		print("VOXEL rock at ", rock.global_position, " (worked out: ", at, ")")
+	if not no_voxel:
 		var t0 := Time.get_ticks_msec()
 		while rock.get("terrain").call("get_statistics").get("blocked_lods", 0) != 0 and Time.get_ticks_msec() - t0 < 10000:
 			await process_frame
@@ -66,8 +71,7 @@ func _run() -> void:
 		print("VOXEL engine ", Engine.get_singleton("VoxelEngine").call("get_stats"))
 	await _wait(1.0)
 	var mem1 := _memory()
-	print("VOXEL memory static %.1f MB  video %.1f MB  (at load, before freeing: static %.1f MB, video %.1f MB)" % [
-		mem1[0], mem1[1], mem0[0], mem0[1]])
+	print("VOXEL memory static %.1f MB  video %.1f MB" % [mem1[0], mem1[1]])
 
 	# [name, where you stand, where you look], from the rock's foot (out: into the wall, side: along it)
 	var front := at - out_dir * 9.0
@@ -84,6 +88,11 @@ func _run() -> void:
 		await _wait(1.0)
 		await _shot(s[0])
 	if no_voxel:
+		if perf:  # the baseline: the same spot and view as the "standing" run below
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			var base_eye := _eye(front + out_dir * 4.5, at + Vector3.UP * 1.4)
+			await _wait(2.0)
+			await _frames("standing", 4000, false, base_eye, at, side)
 		print("voxel shots done")
 		quit()
 		return
