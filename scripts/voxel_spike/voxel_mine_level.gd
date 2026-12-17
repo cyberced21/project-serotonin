@@ -544,7 +544,7 @@ func _bit_material(k: int) -> Material:
 		return _bit_mats[k]
 	var m := StandardMaterial3D.new()
 	var rock := _swatch(MineLayout.LEVELS[n]["rock"])
-	m.albedo_color = rock * (1.25 if k == FRESH else 1.0)
+	m.albedo_color = rock * (0.75 if k == FRESH else 0.6)  # (as dark as the lit rock reads)
 	if k > 0 and k < FRESH:
 		var uv: Vector2 = OreWall.ORES[k]["uv"]
 		m.albedo_color = _swatch(uv)

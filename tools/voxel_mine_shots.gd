@@ -4,6 +4,7 @@ extends SceneTree
 ## times standing, digging at a player's pace and flat out, and through a break-through.
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/voxel_mine_shots.gd -- --save-root=user://voxel_mine --out=voxel
 ##   ... --out=classic --classic-mine     the same spots in the old box-and-panel level
+##   ... --probe-hitch     frame times digging a wall with voxel collision on, then off
 ## Saves to docs/images/voxel_spike/mine_<out>/. (No game class names: compiles before the autoloads.)
 
 const EYE := 1.6
@@ -63,6 +64,33 @@ func _run() -> void:
 		_eye(s[1], s[2])
 		await _wait(0.8)
 		await _shot(s[0])
+	if "--probe-hitch" in OS.get_cmdline_user_args():
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		var terrain: Node3D = l1.get("terrain")
+		for collide in [true, false, true, false]:
+			terrain.set("generate_collisions", collide)
+			await _wait(1.0)
+			var vt: Object = terrain.call("get_voxel_tool")
+			var worst := 0.0
+			var slow := 0
+			var start := c + Vector3(0, 1.4, 0) + Vector3(0, 0, 1.0 if collide else -1.0)
+			for i in 14:
+				var o: Vector3 = start + Vector3(0, sin(i * 1.3) * 0.5, 0)
+				var hit: Object = vt.call("raycast", l1.global_transform * o, Vector3.LEFT, 10.0)
+				if hit == null:
+					continue
+				var wp: Vector3 = terrain.global_transform * (Vector3(hit.get("position")) + Vector3(0.5, 0.5, 0.5))
+				l1.call("dig", load("res://scripts/hit_info.gd").new(wp, Vector3.RIGHT, terrain, wp + Vector3.RIGHT * 1.5))
+				var last := Time.get_ticks_usec()
+				for f in 10:
+					await process_frame
+					var now := Time.get_ticks_usec()
+					worst = maxf(worst, (now - last) / 1000.0)
+					slow += 1 if now - last > 25000 else 0
+					last = now
+			print("HITCH collisions=%s  worst frame %.1f ms, %d frames over 25 ms" % [collide, worst, slow])
+		quit()
+		return
 	if not voxel:
 		await _perf("standing", 4000, 0, c + Vector3(1.6, 0, 0), c + Vector3(-4, 1.4, 0))
 		print("mine shots done")
@@ -101,12 +129,6 @@ func _run() -> void:
 	_eye(pos + Vector3(0.6, 0, 0.8), pos + Vector3(-1.2, 1.1, -0.6))
 	await _wait(0.5)
 	await _shot("dug_face")
-	# the aim ring: the player's own crosshair logic draws it
-	player.set_process(true)
-	_eye(c + Vector3(0.8, 0, -0.6), c + Vector3(0.3, 1.2, -4))
-	await _wait(0.5)
-	await _shot("aim_ring")
-
 	# frame times
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await _perf("standing", 4000, 0, c + Vector3(1.6, 0, 0), c + Vector3(-4, 1.4, 0))
@@ -131,6 +153,8 @@ func _run() -> void:
 			await process_frame
 			var now := Time.get_ticks_usec()
 			frames.append((now - last) / 1000.0)
+			if (now - last) > 30000:
+				print("SLOW frame %.1f ms (swing %d, frame %d)" % [(now - last) / 1000.0, guard, i])
 			last = now
 	for i in 60:
 		await process_frame

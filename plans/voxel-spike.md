@@ -164,3 +164,102 @@ back.
      test of whether the ore walls' feel survives.
   2. Keep the ore walls for the quarry's terraces until the mine level feels at least as good.
   3. Decide alongside the full-voxel plan. If that goes ahead, it makes this one moot.
+
+---
+
+# Part 2: one mine level in voxels (2026-12-16)
+
+The follow-up the recommendation asked for: level 1 of the mine rebuilt in voxel rock, end to
+end, with the focus on how digging *feels*. On branch `claude/voxel-spike-e282c5`; not merged,
+not played by a person yet.
+
+## What's built
+
+- **`scripts/voxel_spike/voxel_mine_level.gd`** (`extends MineLevel`): level 1 is one
+  VoxelTerrain (0.5 m voxels, Transvoxel) instead of box tunnels and ore wall panels. The frames,
+  lamps, obstacles, the shaft and its cage are MineLevel's own and stay. `mine.gd` uses it for
+  level 1 whenever Voxel Tools loaded; `--classic-mine` keeps the old level (the test runner
+  passes it to every test but `test_voxel_*`, since test_mine digs level 1's panels).
+- **`voxel_mine_generator.gd`**: the rock from `MineLayout`. Open cells are rounded tunnels with
+  flat floors, the shaft cuts through the roof over the way in, and the rest is noisy rock.
+  Ore is voxel data (the indices channel): thin vein sheets and the odd pocket, picked from the
+  level's richness row and the next.
+- **`shaders/voxel_mine.gdshader`**: the level's palette rock broken into facets in 3D (cells, so
+  it doesn't stretch round the tunnels' bends; a projected texture did, badly), dark cracks, each
+  facet tilted. Ore glints in smaller facets. Fresh rock, painted round every bite, is paler,
+  warmer and finer, so you can see where you've dug. Packed-earth floor.
+
+## How a swing feels
+
+- **A ragged bite** where it lands: one sphere sunk into the face and two or three smaller ones
+  round it, bigger with a better pick (0.42 m, +0.07 a tier).
+- **Bits pop out and fall**: 2–6 lumps in the rock's or ore's colour, then gravel at the foot,
+  chips and dust (sparks on ore), and `pickaxe_hit` (the ore's own if it has one).
+- **Ore**: each ORE_PER_DROP (3) ore voxels you dig out drop a piece, with the ore's crack sound,
+  a star, and the ore's XP. A vein your pick or skill can't take **stays standing** while you dig
+  the rock round it (it's put back as a lump), and striking it rings off with "Needs Iron
+  pickaxe" or "Mining 10", as the ore walls do.
+- **Slabs**: keep working one spot (a metre's cell) and after 4–7 bites it cracks. A big chunk
+  comes away, a rock slumps out, there's a small shake and "Crack!".
+- **Breaking through**: dig 1.6 m into a hidden cell and the rest of it gives way. It caves in
+  toward you in four heaves 0.11 s apart, with rockfall, dust, falling rock, `Juice.shake(0.35)`
+  and "Broke through!". Then it's open for the mine (finds, news, lamps, the map).
+- **Limits**: solid rock (`#`) lets you about 1.1 m in, then rings off with "Solid rock"; the
+  floor stops at 0.7 m ("Bedrock").
+- **Player** (`player.gd`): the feel's strength follows the bite (1.0 rock, 1.3 ore, 1.5 slab,
+  2.0 break-through), and a swing that rings off bounces. Held mining keeps the ready stance on
+  voxel rock. A ring decal should show where the pick will land (warm on ore, red where it won't
+  bite), and the hover label says why not. **The ring is unverified**: the bench poses the
+  player with physics off, so the crosshair code never ran.
+- **Save**: every bite (four numbers) and the ore progress; loading rebuilds the rock and replays
+  them. Cells come from Mine as before.
+
+## Checks
+
+- `test_voxel_mine` (new, headless, passes): voxel level in place, no panels, standing on the
+  voxel floor (y -39.31), the way in dug out, ore in the rock (106 copper and 2 coal voxels on a
+  1 m grid round the way in), digging west breaks into the hidden tunnel (7 swings), solid rock
+  rings off 0.75 m past the cell's edge, and save → reset → load brings back a dug spot (34 bites).
+- `test_mine`, `test_ore_wall`, `test_crumbs`, `test_layout` still pass (classic level).
+- Shots, 1280×720 on the high preset, from `tools/voxel_mine_shots.gd`:
+  `docs/images/voxel_spike/mine_voxel/` (way in from three sides, roof, bits flying, the crater,
+  just after breaking through, the new tunnel with copper in its walls, a dug face) and
+  `mine_classic/` (the same four spots in the box level).
+
+## Numbers (windowed, vsync off, same machine as part 1)
+
+| | Classic level 1 | Voxel level 1 |
+|---|---|---|
+| Standing in the way in | 8.33 ms mean, p99 14.4 | 6.3–7.4 ms mean, p99 12–18 |
+| Digging at a player's pace (a swing per 0.65 s) | | 8.1–9.2 ms mean, max 18–25 |
+| Digging flat out (per 0.3 s) | | 11.6–12.2 ms mean, max 21–38 |
+| Script cost per dig | | ~0.15 ms carve + ~0.6 ms effects |
+| Memory on arrival | 1005 MB static, 1340 MB video | 1010 MB, 1340–1366 MB |
+| After ~130 bites | | +23 MB static, +14 MB video |
+
+Standing in the voxel level is *cheaper* than the box level (its ore wall panels have many
+pieces). The problem is **hitches while digging hard**: now and then a frame takes 30–80 ms right
+after a dig. It isn't the script (under 1 ms a dig), and switching voxel collision off didn't
+reliably remove it (`--probe-hitch`: one run of each, mixed results). The likeliest cause is
+meshing and collision upload when a bite crosses block edges and several 8 m blocks rebuild at
+once. **Profile this before going further**: it's the one thing here that hurts the feel.
+
+## What's missing
+
+- **Nobody has played it.** The feel is designed and bot-checked, not felt. Sounds are the
+  existing CC0 mining set, not heard together.
+- **No real loose chunks**: slabs are a big bite plus Crumble.slump's mesh. Voxel Tools 1.7's
+  VoxelToolTerrain has no `separate_floating_chunks`, so overhangs you undercut stay up.
+- **Save is a bite list**, fine for one level; a whole mine wants a `VoxelStream` under the
+  save root.
+- **Seams don't regrow**, and there are no chalk marks or layers (the ore walls' slower depth).
+- **Looks**: the facets read as broken stone up close but a little like cobbles from further
+  off. The gravel is too pale. The roof over the way in shows the parked cage through the shaft.
+- Levels 2 and 3 are still the box levels.
+
+## Verdict
+
+Digging anywhere, leaving real holes, and caving into the next tunnel already feels more like
+mining than knocking pieces off a panel, at a lower standing cost. Before replacing the ore
+walls: **play it**, fix the dig hitches, and decide whether slabs need real falling chunks
+(a later Voxel Tools, or our own floating-chunk pass).
