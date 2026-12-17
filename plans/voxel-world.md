@@ -44,7 +44,11 @@ shots: steep faces now show their sandstone (soil thins on slopes), a speckle wh
 grass (layer indices now `flat` in the shader), the meadow's edge (flat strips in the hill's own
 grass), and the ground loading only ~64 m round you (view distance now covers the whole hill).
 
-Look notes for the user: sandstone from afar still reads a little like brick courses; limestone
+Sandstone look picked 2026-12-17 from six on a page (`tools/voxel_hill_sand.gd`, shots in
+`docs/images/voxel_hill/sand/`): style 5, painted stripes (bands of cream, ochre and rust). The
+"brick courses" were mostly grass colour bleeding into bare rock along the voxel grid, now fixed.
+
+Look notes for the user: limestone
 tunnels look like real dug caves; up close the dig bits are cubes and XP popups crowd the view when
 digging fast; a hair-thin line remains where the voxels meet the strips.
 

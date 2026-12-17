@@ -24,8 +24,8 @@ uniform float crack_dark = 0.6;
 uniform float facet_tilt = 0.4;
 uniform vec3 shadow_tint = vec3(0.86, 0.9, 0.97);
 uniform float fresh_brightness = 1.18;
-// which sandstone look (see sandstone()); 0 the faceted, bedded one
-uniform int sand_style = 0;
+// which sandstone look (see sandstone()); 0 the faceted, bedded one; 5 (painted stripes) picked 2026-12-17
+uniform int sand_style = 5;
 // where grass gives way to bare earth on a slope (normal y)
 uniform float grass_slope = 0.62;
 
