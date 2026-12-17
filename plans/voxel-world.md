@@ -81,7 +81,9 @@ the player (fine in play, matters for bots); trees are phase 4.
   on and it comes down to the floor below (found in the voxels: the collision lags the edit).
 - **The dog** comes along (a terrier, adopted on a new hill): `dog.gd` asks any `voxel_ground` node
   for the floor (a ray from just above him, so in a tunnel it's the tunnel's floor) and won't step
-  into rock; in a tight tunnel he pops in right behind you.
+  into rock; in a tight tunnel he pops in right behind you. ("Into rock" is read from the distance
+  field blended between voxels: the nearest voxel alone, half a metre apart, was often under a
+  sloping floor, so he stalled and the test's "he isn't in the rock" check failed now and then.)
 - **Ore look** (shader): a dark rock full of nuggets of the ore's colour; gold and crystal glint.
 - `tools/test_voxel_hill_veins.gd` (headless, 22/22): veins for all five ores carried by the
   voxels, each drops its ore, the ring near a vein and silence far from one, careful digging's

@@ -915,9 +915,25 @@ func _floor_below(p: Vector3) -> float:
 	return NAN
 
 
-## Solid ground at `p` (world): the dog doesn't walk into it.
+## Solid ground at `p` (world): the dog doesn't walk into it. From the distance field blended
+## between the eight voxels round `p`, so it's where the drawn ground is (material_at's nearest
+## voxel, half a metre apart, can be under a sloping floor a hand above it).
 func blocked(p: Vector3) -> bool:
-	return material_at(p) >= 0
+	return sdf_at(p) <= 0.0
+
+
+## The ground's distance field at `p` (world), blended between voxels: > 0 in the air.
+func sdf_at(p: Vector3) -> float:
+	var g := to_local(p) / VOXEL
+	var lo := Vector3i(g.floor())
+	var f := g - Vector3(lo)
+	_tool.channel = VoxelBuffer.CHANNEL_SDF
+	var s := 0.0
+	for i in 8:
+		var o := Vector3i(i & 1, (i >> 1) & 1, (i >> 2) & 1)
+		var w := (f.x if o.x else 1.0 - f.x) * (f.y if o.y else 1.0 - f.y) * (f.z if o.z else 1.0 - f.z)
+		s += _tool.get_voxel_f(lo + o) * w
+	return s
 
 
 # --- saving -------------------------------------------------------------------------------------
