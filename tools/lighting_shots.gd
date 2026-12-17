@@ -14,6 +14,8 @@ var terrain: Terrain3D
 var out := "res://docs/images/lighting/before"
 var only: PackedStringArray = []
 var perf := true
+## --gi: with global illumination (SDFGI) on.
+var gi := false
 
 
 func _initialize() -> void:
@@ -24,6 +26,8 @@ func _initialize() -> void:
 			only = a.trim_prefix("--only=").split(",")
 		elif a == "--no-perf":
 			perf = false
+		elif a == "--gi":
+			gi = true
 	_run.call_deferred()
 
 
@@ -31,6 +35,8 @@ func _run() -> void:
 	for autoload in ["GraphicsSettings", "Settings"]:
 		root.get_node(autoload).set("persist", false)  # never write the player's settings.cfg
 	root.get_node("GraphicsSettings").call("apply_preset", &"high")
+	if gi:
+		root.get_node("GraphicsSettings").call("set_value", &"gi", true)
 	root.get_node("Worlds").call("play_fresh")
 	await process_frame
 	while get_first_node_in_group("player") == null:

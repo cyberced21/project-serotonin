@@ -19,17 +19,17 @@ const SECTION := "graphics"
 const PRESETS := {
 	&"low": {
 		&"msaa": 0, &"fxaa": true, &"ssao": false, &"ssil": false, &"glow": true,
-		&"volumetric_fog": false, &"shadow_distance": 50.0, &"shadow_splits": 2,
+		&"volumetric_fog": false, &"gi": false, &"shadow_distance": 50.0, &"shadow_splits": 2,
 		&"shadow_size": 2048, &"soft_shadows": 1, &"grass_density": 0.35, &"foliage_distance": 0.6, &"light_shadows": false,
 	},
 	&"medium": {
 		&"msaa": 2, &"fxaa": false, &"ssao": true, &"ssil": false, &"glow": true,
-		&"volumetric_fog": true, &"shadow_distance": 90.0, &"shadow_splits": 4,
+		&"volumetric_fog": true, &"gi": false, &"shadow_distance": 90.0, &"shadow_splits": 4,
 		&"shadow_size": 4096, &"soft_shadows": 2, &"grass_density": 0.65, &"foliage_distance": 0.8, &"light_shadows": false,
 	},
 	&"high": {
 		&"msaa": 4, &"fxaa": false, &"ssao": true, &"ssil": true, &"glow": true,
-		&"volumetric_fog": true, &"shadow_distance": 140.0, &"shadow_splits": 4,
+		&"volumetric_fog": true, &"gi": false, &"shadow_distance": 140.0, &"shadow_splits": 4,
 		&"shadow_size": 4096, &"soft_shadows": 3, &"grass_density": 1.0, &"foliage_distance": 1.0, &"light_shadows": true,
 	},
 }
@@ -128,6 +128,18 @@ func _apply_to(n: Node) -> void:
 		env.ssil_enabled = get_value(&"ssil")
 		env.glow_enabled = get_value(&"glow")
 		env.volumetric_fog_enabled = get_value(&"volumetric_fog")
+		# Global illumination (SDFGI): sunlight bouncing off the ground and walls, so the shade
+		# under trees, in alleys and in the mine is lit by what's round it, not a flat grey.
+		# Heavy, so off in every preset (plans/lighting.md); the sky's ambient steps down under it.
+		var gi: bool = get_value(&"gi")
+		env.sdfgi_enabled = gi
+		if gi:
+			env.sdfgi_use_occlusion = false
+			env.sdfgi_read_sky_light = true
+			env.sdfgi_cascades = 4
+			env.sdfgi_min_cell_size = 0.4
+			env.sdfgi_energy = 1.5
+			env.sdfgi_bounce_feedback = 0.8
 	elif n is DirectionalLight3D:
 		var sun := n as DirectionalLight3D
 		sun.directional_shadow_max_distance = get_value(&"shadow_distance")
