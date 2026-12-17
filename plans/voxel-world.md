@@ -52,8 +52,43 @@ Look notes for the user: limestone
 tunnels look like real dug caves; up close the dig bits are cubes and XP popups crowd the view when
 digging fast; a hair-thin line remains where the voxels meet the strips.
 
-Open: nobody has played it; stone drop rate and bite size untuned; collision is only built near the player (fine in play, matters for bots); trees, ore
-veins and caves are phases 2 and 4.
+Open: nobody has played it; stone drop rate and bite size untuned; collision is only built near
+the player (fine in play, matters for bots); trees are phase 4.
+
+## Phase 2: veins and depth (built 2026-12-17, same branch)
+
+- **Veins** (`hill_generator.gd`): thin tubes of ore laid out once from the seed as random walks of
+  2.2 m segments that keep to their depth band: coal (1.5–5 m down) and copper (2–6 m) in the
+  sandstone, iron (6–12 m) in the limestone, gold (13–22 m) in the granite, crystal as short fat
+  pockets deep in the granite. ~33 veins, 227 segments. Segments, not 3D noise: cheap per block,
+  and the main thread knows how far the nearest vein is. New voxel indices 4–8; fresh is now +16.
+- **Ore drops**: a coal, copper ore, iron ore, gold ore or crystal for every 3–4 of its voxels dug,
+  more XP than the stone round it. Ores need the pick their band needs (iron: copper pick; gold and
+  crystal: iron pick).
+- **Ore ring**: a strike within 2.5 m of a vein plays that ore's own hit sound under the pick,
+  louder and higher the nearer you are; striking ore rings fullest. A vein you can't dig yet still
+  rings when your pick bounces off it.
+- **Careful digging** (hold R): a flat-faced 1 m × 1 m block, half a metre deep, snapped to a grid
+  along the way you're looking (straight in, or straight down for a shaft), so tunnels come out
+  square. The aim ring turns square while R is held. (Written as raw distance values: VoxelTool's
+  `do_box` left the ground untouched.)
+- **The cave**: a passage from the east face (z ≈ −14) down through the layers to a chamber ~8 m
+  across in the granite, a lower roof and flatter floor than a plain tube, a little wobble.
+- **Lamps anywhere** (T): on a floor a post with the lantern on its arm, on a wall a bracket, under a
+  roof hanging; T on a lamp takes it up. Free, lit always, saved. Dig away the ground a lamp hangs
+  on and it comes down to the floor below (found in the voxels: the collision lags the edit).
+- **The dog** comes along (a terrier, adopted on a new hill): `dog.gd` asks any `voxel_ground` node
+  for the floor (a ray from just above him, so in a tunnel it's the tunnel's floor) and won't step
+  into rock; in a tight tunnel he pops in right behind you.
+- **Ore look** (shader): a dark rock full of nuggets of the ore's colour; gold and crystal glint.
+- `tools/test_voxel_hill_veins.gd` (headless, 22/22): veins for all five ores carried by the
+  voxels, each drops its ore, the ring near a vein and silence far from one, careful digging's
+  square block, the cave open mouth to chamber (in granite), the dog following you into the chamber
+  on its floor, lamps on floor/wall/roof, a lamp coming down when its wall is dug, lamps back after
+  a reload. Phase 1's test still passes (now compares ores too).
+
+Open: no shots yet, unplayed, unheard (the ring's loudness is a guess); the whole hill now takes
+~5 s to load in full (the spawn ~1 s); dropped ores fly at you like stone, no new pickup art.
 
 A parallel spike (session "voxel-spike") is trying smooth voxels in **just the mine**. This plan is
 the bigger picture; the spike's findings feed its decision D1 and phase 0.
