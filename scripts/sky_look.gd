@@ -112,12 +112,14 @@ static var _active: SkyLook
 @export_range(0.2, 4.0, 0.05) var fog_curve := 1.2
 ## How much the haze takes the sky's colour behind it (aerial perspective) rather than a flat tint.
 @export_range(0.0, 1.0, 0.01) var fog_aerial := 0.6
-## Biomes' extra fog and mist go no higher than this many times the base.
+## Biomes' extra fog goes no higher than this many times the base.
 @export_range(1.0, 3.0, 0.05) var biome_cap := 1.2
+## ... and their extra mist no higher than this (the pinewood's thick air catches the light shafts).
+@export_range(1.0, 4.0, 0.05) var mist_cap := 3.0
 
 @export_group("Mist")
 ## Volumetric mist in the air everywhere, and how many times thicker at the morning peak and at night.
-@export_range(0.0, 0.03, 0.0005) var mist_density := 0.003
+@export_range(0.0, 0.03, 0.0005) var mist_density := 0.007
 @export_range(0.0, 5.0, 0.05) var morning_mist := 0.4
 @export_range(0.0, 2.0, 0.05) var night_mist := 0.0
 ## Morning mist lying low over ponds, lakes and rivers (each WaterBody's Mist volume): density at
@@ -130,7 +132,7 @@ static var _active: SkyLook
 ## How much ambient (sky) light the mist takes in: higher is paler, softer mist in the shade.
 @export_range(0.0, 2.0, 0.05) var mist_ambient := 0.6
 ## Light shafts through the mist (times the sun's).
-@export_range(0.0, 2.0, 0.05) var shafts := 0.5
+@export_range(0.0, 2.0, 0.05) var shafts := 1.0
 
 
 ## The look in use: data/sky_look.tres, loaded once (the Sky tab edits this same object).

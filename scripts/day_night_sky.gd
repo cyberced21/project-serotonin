@@ -109,7 +109,7 @@ func _update() -> void:
 		env.ambient_light_sky_contribution = lerpf(1.0, look.twilight_sky_ambient, dusk)
 		var dawn := 1.0 - smoothstep(0.0, look.mist_width, absf(DayNight.time - look.mist_peak))
 		var thicker := 1.0 + look.morning_mist * dawn + look.night_mist * night
-		env.volumetric_fog_density = look.mist_density * minf(Biome.mist, look.biome_cap) * thicker
+		env.volumetric_fog_density = look.mist_density * minf(Biome.mist, look.mist_cap) * thicker
 		env.volumetric_fog_ambient_inject = look.mist_ambient
 		var mist := WaterBody.mist_material()
 		mist.density = look.water_mist * dawn
