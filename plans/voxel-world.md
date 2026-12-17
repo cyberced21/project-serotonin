@@ -7,8 +7,39 @@ logging and farming are skills you practise *anywhere*: tunnel into a mountain t
 vein, fell any tree on any slope, till any patch of soil. Genre reference only (the survival-
 crafting family, 7 Days to Die and friends): this stays an original, cozy game.
 
-**Status: decisions taken 2026-12-16 (all as recommended, §6); not started. Next: phase 0
-verdict from the voxel-spike, then phase 1.**
+**Status: decisions taken 2026-12-16 (all as recommended, §6). Phase 0 done (the voxel-spike:
+Voxel Tools 1.7 GDExtension runs on stock Godot 4.7.2, digging is cheap; plans/voxel-spike.md).
+Phase 1 (the test hill) built 2026-12-17 on branch `voxel-hill`, worktree
+`../project-serotonin-voxel`, headless-tested, not played yet: see "Phase 1: the test hill" below.**
+
+## Phase 1: the test hill
+
+A separate Godot project so it opens beside the game: the `voxel-hill` worktree's project.godot is
+renamed "Project serotonin - Voxel Hill", starts straight in `scenes/voxel_hill/hill.tscn`, and has
+its own user folder (`ProjectSerotoninVoxelHill`), so its saves never touch the game's. Branched
+from the voxel-spike (`claude/voxel-spike-e282c5`), so it has its Voxel Tools addon and dig feel;
+the voxel mine level is still in there, untouched.
+
+- `scripts/voxel_hill/hill_generator.gd`: a meadow and a 28 m hill (steeper on the east, a face to
+  tunnel into) of 0.5 m smooth voxels, 192 m square. Layers by depth below the surface: soil (~1 m,
+  grass on top), sandstone (to ~5 m), limestone (to ~13 m), granite (the core).
+- `scripts/voxel_hill/voxel_hill.gd`: the ground (VoxelTerrain + Transvoxel, viewer on the player),
+  dug with the real player's pickaxe through the spike's `voxel_rock` hooks: ragged bites, bits,
+  gravel, dust, the aim ring, fresh paler ground round each bite. Pick tiers gate layers (stone pick:
+  soil and sandstone; copper: limestone; iron: granite), bites grow a tier above, XP per bite by
+  layer, a stone every 10–14 rock voxels. Bedrock at y −20.
+- Saving: the dug ground in a `VoxelStreamSQLite` (`<user>/worlds/hill/voxels.sqlite`, the plan's
+  way, written on every save and on quit), the rest in `save.json` through SaveGame.
+  `--fresh-hill` wipes both.
+- `shaders/voxel_hill.gdshader`: grass on undug up-facing soil, earth on banks and dug soil,
+  faceted stone per layer, paler fresh breaks.
+- `tools/test_voxel_hill.gd` (headless, passes 20/20): ground ready in ~0.5 s, standing on it,
+  voxels carry the layers, stone pick digs soil and ~4 m of sandstone then rings off limestone
+  ("needs Copper pick"), copper digs on, stone drops, and a save + scene reload keeps it all dug.
+
+Open: nobody has played or looked at it; no screenshots yet; stone drop rate and bite size
+untuned; collision is only built near the player (fine in play, matters for bots); trees, ore
+veins and caves are phases 2 and 4.
 
 A parallel spike (session "voxel-spike") is trying smooth voxels in **just the mine**. This plan is
 the bigger picture; the spike's findings feed its decision D1 and phase 0.
