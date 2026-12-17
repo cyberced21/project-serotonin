@@ -11,6 +11,9 @@ const LADDER := {
 	&"pickaxe": ["Stone pick", "Copper pick", "Iron pick", "Crystal pick"],
 	&"axe": ["Stone axe", "Copper axe", "Iron axe", "Crystal axe"],
 	&"sickle": ["Stone sickle", "Copper sickle"],
+	# Goldmeadow's farm (plans/goldmeadow-farm.md): the first ones come in Rosa's basket
+	&"hoe": ["Stone hoe", "Copper hoe"],
+	&"can": ["Little can", "Big can"],
 	&"spear": ["Sharpened stick", "Copper spear", "Iron spear", "Crystal spear"],
 	&"rod": ["Willow pole", "Copper-reel rod", "Iron-reel rod", "Crystal rod"],
 }
@@ -29,6 +32,12 @@ const RECIPES := {
 	],
 	&"sickle": [
 		{"cost": {&"ore": 8, &"wood": 8}, "opens": "Opens barley"},
+	],
+	&"hoe": [
+		{"cost": {&"ore": 8, &"birch": 8}, "opens": "Tills three squares in a row"},
+	],
+	&"can": [
+		{"cost": {&"ore": 6, &"wood": 10}, "opens": "Holds 20 waterings"},
 	],
 	# the fishing tools also take a few of the fish the tier below can catch
 	&"spear": [

@@ -31,6 +31,13 @@ const NEAR_WATER := 5.0
 const MAX_RISE := 0.45
 ## Growth stages: sprout, leafy, tall, ripe. A crop is in stage k from STAGE_AT[k] of its days.
 const STAGE_AT: Array[float] = [0.0, 0.25, 0.6, 1.0]
+## The can holds this many waterings, by tier (little can, big can).
+const CAN_SIZE: Array[int] = [8, 20]
+## Hoe swings to dig a stump out.
+const STUMP_HITS := 3
+## Rosa's starter bag, and what the basket has again on a morning you've no seed and nothing planted.
+const STARTER := {&"wheat_seed": 10, &"carrot_seed": 6}
+const REFILL := {&"wheat_seed": 4}
 ## Green thumb (talent): watered crops grow this much faster.
 const GREEN_THUMB := 1.5
 ## Painted under a tilled square (dirt).
@@ -56,6 +63,11 @@ var _loaded := false
 ## Rosa's basket (FarmKit): whether the starter kit's been taken, and the day it was last refilled.
 var kit_taken := false
 var kit_day := -1
+## Sunrises seen since the farm began (the basket refills at most once a day).
+var day := 0
+## Waterings left in the can.
+var can_water := 0
+var _stump_hits: Dictionary[int, int] = {}
 
 
 func _ready() -> void:
@@ -252,6 +264,76 @@ func harvest(c: Vector2i) -> Dictionary:
 	return out
 
 
+# --- the can, stumps, Rosa's basket -------------------------------------------------------------
+
+func can_size() -> int:
+	return CAN_SIZE[clampi(Tools.tier(&"can"), 0, CAN_SIZE.size() - 1)]
+
+
+func fill_can() -> bool:
+	if can_water >= can_size():
+		return false
+	can_water = can_size()
+	SaveGame.mark_dirty()
+	changed.emit()
+	return true
+
+
+## Waters `c` from the can (a watering spent). Whether it took.
+func water_from_can(c: Vector2i) -> bool:
+	if can_water <= 0 or not water(c):
+		return false
+	can_water -= 1
+	return true
+
+
+## A hoe swing at tree `i`'s stump: the swings it still needs (0: it's out, Farming XP).
+func hit_stump(i: int) -> int:
+	if wood == null or wood.stump_near(wood.spots[i], 0.01) != i:
+		return -1
+	var left: int = _stump_hits.get(i, STUMP_HITS) - 1
+	if left > 0:
+		_stump_hits[i] = left
+		return left
+	_stump_hits.erase(i)
+	wood.dig_stump(i)
+	Skills.add_xp(&"farming", XP[&"stump"])
+	return 0
+
+
+## What the basket has for you now ({} if nothing): the starter kit the first time, then a few seed
+## on a new day when you've no seed at all and nothing planted.
+func kit_offer() -> Dictionary:
+	if not kit_taken:
+		return STARTER
+	if kit_day == day:
+		return {}
+	for crop in CROPS:
+		if Inventory.count(CROPS[crop]["seed"]) > 0:
+			return {}
+	for c in _plots:
+		if _plots[c]["crop"] != &"":
+			return {}
+	return REFILL
+
+
+## Takes what the basket has (the first time, the hoe and can too: they're yours from then on).
+func take_kit() -> Dictionary:
+	var got := kit_offer()
+	if got.is_empty():
+		return {}
+	var first := not kit_taken
+	kit_taken = true
+	kit_day = day
+	for item in got:
+		Inventory.add(item, got[item])
+	if first:
+		can_water = can_size()
+	SaveGame.mark_dirty()
+	changed.emit()
+	return got
+
+
 # --- time ---------------------------------------------------------------------------------------
 
 func _process(_delta: float) -> void:
@@ -281,6 +363,7 @@ func advance(days: float, from: float) -> void:
 		left -= step
 		if step >= to_dawn:
 			_dry_all()
+			day += 1
 			t = DayNight.SUNRISE  # (exactly: rounding mustn't leave it a hair short of dawn)
 		else:
 			t = fposmod(t + step, 1.0)
@@ -321,7 +404,7 @@ func to_dict() -> Dictionary:
 	for c in _plots:
 		var p: Dictionary = _plots[c]
 		plots["%d,%d" % [c.x, c.y]] = [String(p["crop"]), snappedf(float(p["grown"]), 0.0001), p["wet"]]
-	return {"plots": plots, "kit_taken": kit_taken, "kit_day": kit_day}
+	return {"plots": plots, "kit_taken": kit_taken, "kit_day": kit_day, "day": day, "can": can_water}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -335,6 +418,8 @@ func from_dict(d: Dictionary) -> void:
 		_plots[c] = {"crop": StringName(v[0]), "grown": float(v[1]), "wet": bool(v[2])}
 	kit_taken = d.get("kit_taken", false)
 	kit_day = int(d.get("kit_day", -1))
+	day = int(d.get("day", 0))
+	can_water = int(d.get("can", 0))
 	if _loaded:
 		_repaint_all()
 	_dirty = true

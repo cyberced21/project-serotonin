@@ -33,7 +33,8 @@ const TRACKS := {
 }
 
 ## The swinging tools' skills (the quicker-recovery track follows the tool in hand).
-const TOOL_SKILL := {&"axe": &"woodcutting", &"pickaxe": &"mining", &"sickle": &"farming"}
+const TOOL_SKILL := {&"axe": &"woodcutting", &"pickaxe": &"mining", &"sickle": &"farming", &"hoe": &"farming",
+	&"can": &"farming"}
 
 
 ## Which track (0..2) level `lvl` steps up; -1 for level 1, which gives nothing.

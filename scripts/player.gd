@@ -171,6 +171,15 @@ const SWINGS := {
 		"swing_grip": Vector3(0.22, -0.38, -0.42), "swing_turn": Vector3(0.286, 1.662, -1.258),
 		"ready": 0.6, "ready_blend": 0.75, "smooth": true, "windup_scale": 1.5, "recover_scale": 1.4,
 		"yank": Vector3(-0.038, -0.054, 0.03)},
+	# the hoe chops down like the pick, a little lighter (Goldmeadow's farm: PlayerFarming)
+	&"hoe": {"rest": -0.3, "windup": 0.9, "strike": -0.9,
+		"lift": Vector3(-0.04, 0.5, -0.1), "reach": Vector3(-0.1, 0.38, 0.05), "pace": 0.95,
+		"swing_grip": Vector3(0.2, -0.5, -0.62), "swing_turn": Vector3(0, 0.2, 0.05),
+		"smooth": true, "windup_scale": 1.4, "recover_scale": 1.3},
+	# the can tips forward and pours
+	&"can": {"rest": -0.2, "windup": 0.15, "strike": -0.75,
+		"lift": Vector3(0, 0.02, -0.02), "reach": Vector3(0, 0.08, -0.06), "pace": 0.45,
+		"smooth": true, "windup_scale": 1.0, "recover_scale": 1.5},
 }
 ## The sickle swings sideways instead: it's swung out to the right (rotation around the view
 ## axis), then cuts across to the left, a bit quicker than the axe.
@@ -303,6 +312,9 @@ var _grip_blend := 0.0  # 0 at rest .. 1 squared up for the swing
 var _look_delta := Vector2.ZERO  # mouse motion since the last frame
 var _sway := Vector2.ZERO
 var _equip_dip := 0.0
+## Goldmeadow's farm: the hands for it, and whether the crosshair's on farm ground this tick.
+var farming: PlayerFarming
+var _farm_on := false
 
 
 func _ready() -> void:
@@ -350,6 +362,20 @@ func _ready() -> void:
 		if tools.has(t) and t != &"rod":  # (RodFishing rebuilds its own rod: it bends)
 			_use_tool_model(tools[t], tool_model(t)))
 	tools[&"rod"] = rodfishing.rod  # (built by RodFishing, on its own grip like the spear)
+	farming = PlayerFarming.new()
+	farming.name = "Farming"
+	farming.player = self
+	add_child(farming)
+	for t: StringName in [&"hoe", &"can"]:
+		var slot := Node3D.new()
+		slot.name = String(t).capitalize()
+		slot.visible = false
+		tool_pivot.add_child(slot)
+		tools[t] = slot
+		_farm_tool_model(t)
+	Tools.changed.connect(func(t: StringName, _tier: int) -> void:
+		if t == &"hoe" or t == &"can":
+			_farm_tool_model(t))
 	lantern = Lantern.new()
 	lantern.player = self
 	$Viewmodel/SubViewport/Camera3D.add_child(lantern)
@@ -528,6 +554,8 @@ func _physics_process(delta: float) -> void:
 		Tools.swap_fishing_style()
 		_swap_shown = 1.0
 		Sfx.play(load("res://audio/fishing/jerk.tres"), 1.2, -10.0)
+	if Input.is_action_just_pressed("cycle_seed") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		farming.cycle_seed()
 	_update_target()
 	if rodfishing.is_busy():
 		pass  # the rod has the buttons (RodFishing reads them itself)
@@ -542,6 +570,12 @@ func _physics_process(delta: float) -> void:
 			_charge = 0.0 if _charge < 0.0 else _charge + delta  # Power swing: hold, then let go
 		elif _target:
 			_swing(_target.tool_type)
+		elif _farm_on and farming.has_job():
+			if farming.tool == &"":  # planting: by hand, no swing
+				farming.act()
+				_cooldown = 0.3
+			else:
+				_swing(farming.tool, false, farming.act)
 		elif spearfishing.can_thrust():
 			spearfishing.thrust()
 		elif rodfishing.can_cast() and Input.is_action_just_pressed("gather"):
@@ -839,6 +873,13 @@ func tool_model(tool: StringName) -> PackedScene:
 	return get("%s_model" % tool) as PackedScene
 
 
+## The hoe or can in hand, at the tier you have (PlayerFarming.make_tool).
+func _farm_tool_model(t: StringName) -> void:
+	for old in tools[t].get_children():
+		old.queue_free()
+	tools[t].add_child(PlayerFarming.make_tool(t, Tools.tier(t)))
+
+
 func _use_tool_model(slot: Node3D, model: PackedScene) -> void:
 	if model == null:
 		return
@@ -988,7 +1029,12 @@ func _update_target() -> void:
 		node = _node_under_crosshair(_blade_aim(hit))
 	if talk == null and node == null:
 		talk = _villager_behind_clutter()
-	if talk == null and node == null and seat == null:
+	_farm_on = false
+	if talk == null and node == null:
+		_farm_on = farming.update_target(hit, camera.global_position)
+	else:
+		farming.clear()
+	if talk == null and node == null and seat == null and not _farm_on:
 		_seat_prompt.seat = _seat_under_crosshair()
 		if _seat_prompt.seat:
 			talk = _seat_prompt
@@ -1004,7 +1050,7 @@ func _update_target() -> void:
 		_target = node
 		if _target:
 			_target.set_highlighted(true)
-	if _target or _talk_target:
+	if _target or _talk_target or _farm_on:
 		spearfishing.clear_target()
 		rodfishing.clear_target()
 	elif not _swinging:  # mid-thrust, SpearFishing re-aims on its own impact frame
@@ -1024,6 +1070,8 @@ func _update_target() -> void:
 	if not _swinging:
 		if _target:
 			_equip(_target.tool_type)
+		elif _farm_on and farming.tool != &"":
+			_equip(farming.tool)
 		elif spearfishing.can_thrust():
 			_equip(&"spear")
 		elif rodfishing.can_cast():
@@ -1031,7 +1079,7 @@ func _update_target() -> void:
 
 	var fish := spearfishing.fish_target
 	var water := spearfishing.can_thrust() or rodfishing.can_cast()
-	dot.scale = Vector2.ONE * (1.75 if _target or fish or _talk_target else (1.3 if water else 1.0))
+	dot.scale = Vector2.ONE * (1.75 if _target or fish or _talk_target or farming.has_job() else (1.3 if water else 1.0))
 	if _talk_target:
 		hover_label.text = _talk_target.prompt() if not _panel_open() else ""
 		hover_label.modulate = Color.WHITE
@@ -1041,6 +1089,9 @@ func _update_target() -> void:
 	elif _target and _target.is_under_levelled():
 		hover_label.text = _target.under_text()
 		hover_label.modulate = UNDER_COLOR
+	elif _farm_on:
+		hover_label.text = farming.hint
+		hover_label.modulate = farming.hint_color
 	elif fish and not fish.tool_can_take(&"spear"):
 		hover_label.text = fish.needs_text(&"spear")
 		hover_label.modulate = DEFLECT_COLOR
@@ -1239,7 +1290,8 @@ func _equip(tool: StringName) -> void:
 		create_tween().tween_property(self, "_equip_dip", 0.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _swing(tool: StringName, power := false) -> void:
+## `on_impact`: instead of hitting a node, call this on the impact frame (the farm's jobs).
+func _swing(tool: StringName, power := false, on_impact := Callable()) -> void:
 	_swinging = true
 	_equip(tool)
 	var pose := _swing_pose(tool)
@@ -1279,8 +1331,11 @@ func _swing(tool: StringName, power := false) -> void:
 	await t.finished
 
 	# 3. impact frame — hits whatever the crosshair is on *now*; looked away = whiff
-	var hit := _aim()
-	if tool == &"sickle" and _node_under_crosshair(hit) == null:
+	if on_impact.is_valid():
+		on_impact.call()
+		camera.kick(impact_kick * 0.35, 0.0, 0.0)
+	var hit := _aim() if not on_impact.is_valid() else {}
+	if tool == &"sickle" and not on_impact.is_valid() and _node_under_crosshair(hit) == null:
 		hit = _blade_aim(hit)
 	var node := _node_under_crosshair(hit)
 	if node:

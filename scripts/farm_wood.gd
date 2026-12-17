@@ -17,6 +17,9 @@ const PLOT_CLEAR := 2.0
 ## ... nor this near you (m).
 const NEAR_PLAYER := 20.0
 
+## Rosa's basket goes at the wood's corner nearest this (world x/z): the field road comes in there.
+const KIT_NEAR := Vector2(268, 252)
+
 ## The wood's outline (the patch's polygon, world x/z): where you may till.
 @export var zone := PackedVector2Array()
 
@@ -30,7 +33,33 @@ func _ready() -> void:
 	plots.name = "Plots"
 	plots.wood = self
 	add_child(plots)
+	_place_kit()
 	super._ready()
+
+
+## Rosa's basket, just outside the wood's corner nearest KIT_NEAR (the road in).
+func _place_kit() -> void:
+	if zone.size() < 3:
+		return
+	var mid := Vector2.ZERO
+	for q in zone:
+		mid += q / zone.size()
+	var best := zone[0]
+	for q in zone:
+		if q.distance_to(KIT_NEAR) < best.distance_to(KIT_NEAR):
+			best = q
+	var at := best + (best - mid).normalized() * 2.5
+	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
+	var h := 0.0
+	if terrain and terrain.data:
+		h = terrain.data.get_height(Vector3(at.x, 0, at.y))
+		h = 0.0 if is_nan(h) else h
+	var kit := FarmKit.new()
+	kit.name = "RosasBasket"
+	kit.plots = plots
+	add_child(kit)
+	kit.global_position = Vector3(at.x, h, at.y)
+	kit.rotation.y = (mid - at).angle_to(Vector2.UP)
 
 
 ## Whether `p` (world x/z) is inside the wood's outline.

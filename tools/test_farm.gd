@@ -32,6 +32,7 @@ func _run() -> void:
 	await _frames(10)
 	_test_wood()
 	await _test_dig_stump()
+	await _test_hands()
 	await _test_loop()
 	await _test_reload()
 	_finish()
@@ -126,6 +127,98 @@ func _test_dig_stump() -> void:
 	_check(not wood.call("is_felled", i) and wood.call("copy_shown", i), "away a couple of days, it grew back")
 
 
+## Rosa's basket, then the player's hands (PlayerFarming): what the crosshair on the ground means.
+func _test_hands() -> void:
+	var plots: Node = wood.get("plots")
+	var inv := root.get_node("Inventory")
+	var kit: Node = get_first_node_in_group("farm_kit")
+	_check(kit != null, "Rosa's basket is at the wood's edge")
+	if kit == null:
+		return
+	var hands: Node = player.get("farming")
+	var spots: PackedVector3Array = wood.get("spots")
+	var open := _open_cell(plots)
+	var at: Vector3 = plots.call("centre", open)
+	var eye := at + Vector3(-1.2, 1.6, 0)
+	_check(not hands.call("update_target", {"position": at}, eye), "no basket taken yet: no farm jobs")
+	_check(String(kit.call("prompt")).contains("hoe"), "the basket offers a hoe, a can, seed (%s)" % kit.call("prompt"))
+	kit.call("interact")
+	_check(plots.get("kit_taken") and inv.call("count", &"wheat_seed") >= 10 and inv.call("count", &"carrot_seed") >= 6,
+		"taken: the starter seed in your bag")
+	_check(plots.get("can_water") == 8, "...and a full little can (%d)" % plots.get("can_water"))
+	_check(kit.call("prompt") == "Rosa's basket (empty)", "...the basket's empty now")
+	kit.call("interact")
+	_check(inv.call("count", &"wheat_seed") < 20, "...and stays empty")
+	_check(hands.call("update_target", {"position": at}, eye) and hands.get("job") == 2 and hands.get("tool") == &"hoe",
+		"open ground in the wood: Till, with the hoe (%s)" % hands.get("hint"))
+	hands.call("act")
+	_check(plots.call("is_tilled", open), "...the swing tills it")
+	hands.call("update_target", {"position": at}, eye)
+	_check(hands.get("job") == 3 and String(hands.get("hint")).begins_with("Plant wheat"), "tilled: Plant (%s)" % hands.get("hint"))
+	hands.call("cycle_seed")
+	hands.call("update_target", {"position": at}, eye)
+	_check(String(hands.get("hint")).begins_with("Plant carrots"), "R: carrots instead (%s)" % hands.get("hint"))
+	hands.call("act")
+	_check(plots.call("crop_at", open) == &"carrot", "...planted")
+	hands.call("update_target", {"position": at}, eye)
+	_check(hands.get("job") == 4 and hands.get("tool") == &"can", "planted and dry: Water, with the can (%s)" % hands.get("hint"))
+	hands.call("act")
+	_check(plots.call("is_wet", open) and plots.get("can_water") == 7, "...watered, a watering spent")
+	hands.call("update_target", {"position": at}, eye)
+	_check(hands.get("job") == 0 and String(hands.get("hint")).begins_with("Carrots"), "growing: just how it's doing (%s)" % hands.get("hint"))
+	plots.call("advance", 0.6, 0.2)
+	plots.call("water", open)
+	plots.call("advance", 0.95, 0.2)
+	hands.call("update_target", {"position": at}, eye)
+	_check(hands.get("job") == 6 and hands.get("tool") == &"hoe", "ripe carrots: dig them up with the hoe (%s)" % hands.get("hint"))
+	hands.call("act")
+	_check(plots.call("crop_at", open) == &"", "...harvested")
+	await _frames(2)
+	var drops := 0
+	for n in player.get_parent().get_children():
+		if n.get("item") in [&"carrot", &"carrot_seed"]:
+			drops += 1
+	_check(drops >= 4, "...carrots and seed fly out as pickups (%d)" % drops)
+	# a stump: dig it out, three swings
+	var k := _a_birch(2)
+	_place(spots[k] + Vector3(-3, 0, 0))
+	await _frames(40)
+	var tree: Node3D = wood.call("awake_tree", k)
+	if tree:
+		for n in 80:
+			if not tree.call("is_available"):
+				break
+			_swing(tree)
+			await _frames(2)
+		for n in 1200:
+			if not tree.call("is_busy"):
+				break
+			await _frames(1)
+	var near := spots[k] + Vector3(0.3, 0, 0.2)
+	hands.call("update_target", {"position": near}, near + Vector3(-1.5, 1.6, 0))
+	_check(hands.get("job") == 1 and hands.get("tool") == &"hoe", "a stump: Dig it out (%s)" % hands.get("hint"))
+	for n in 3:
+		hands.call("act")
+	_check(not wood.call("has_stump", k) and wood.call("awake_tree", k) == null, "...three swings and it's out")
+	_place(_spawn)
+	await _frames(20)
+
+
+## A square in the wood that can be tilled, near its middle.
+func _open_cell(plots: Node) -> Vector2i:
+	var zone: PackedVector2Array = wood.get("zone")
+	var mid := Vector2.ZERO
+	for q in zone:
+		mid += q / zone.size()
+	for r in 40:
+		for k in 16:
+			var p := mid + Vector2.from_angle(TAU * k / 16.0) * r
+			var c := Vector2i(floori(p.x), floori(p.y))
+			if plots.call("can_till", c):
+				return c
+	return Vector2i(floori(mid.x), floori(mid.y))
+
+
 ## The whole loop by calls: fell and dig a stump, till its spot and the squares round it, plant,
 ## water, grow (only while wet; dry at sunrise), harvest.
 func _test_loop() -> void:
@@ -154,9 +247,11 @@ func _test_loop() -> void:
 	var problem: String = plots.call("till_problem", c)
 	_check(problem == "", "its spot can be tilled (%s)" % problem)
 	var xp0: int = (skills.get("xp") as Dictionary).get(&"farming", 0)
+	var squares0: int = plots.call("count")
 	_check(plots.call("till", c), "tilled")
 	_check(plots.call("is_tilled", c) and not plots.call("till", c), "...once")
 	_check(terrain.get("data").call("get_control_base_id", Vector3(c.x + 0.5, 0, c.y + 0.5)) == 1, "...the ground under it painted dirt")
+	inv.call("set_count", &"wheat_seed", 0)
 	_check(not plots.call("plant", c, &"wheat"), "no seed, no planting")
 	inv.call("add", &"wheat_seed", 2)
 	_check(plots.call("plant", c, &"wheat") and inv.call("count", &"wheat_seed") == 1, "planted wheat, a seed spent")
@@ -192,7 +287,7 @@ func _test_loop() -> void:
 			plots.call("water", c + o)
 			bed += 1
 	_check(bed >= 2, "a little carrot bed round it (%d)" % bed)
-	_check(plots.call("count") == bed + 1, "the farm has its squares (%d)" % plots.call("count"))
+	_check(plots.call("count") == squares0 + bed + 1, "the farm has its squares (%d)" % plots.call("count"))
 	# nothing grows back on a plot, even away for days
 	_place(_spawn)
 	await _frames(30)

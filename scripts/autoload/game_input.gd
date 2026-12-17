@@ -15,6 +15,8 @@ const BINDINGS := {
 	"crouch": [KEY_CTRL, KEY_C],
 	# swap the fishing tool: spear <-> rod
 	"swap_fishing": [KEY_Q],
+	# the seed you plant (Goldmeadow's farm: plans/goldmeadow-farm.md)
+	"cycle_seed": [KEY_R],
 	# the Skills page (levels, XP, perks, talents), straight from play
 	"skills": [KEY_K],
 	# the world map (scripts/map)
