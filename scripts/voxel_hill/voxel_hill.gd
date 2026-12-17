@@ -440,7 +440,7 @@ func _paint_fresh(spheres: Array[Vector4]) -> void:
 func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 	var chip: Color = LAYERS[layer]["chip"]
 	var at := info.position
-	HitFx.spawn(HIT_FX, self, at, info.normal, -info.away(), chip, Color(0, 0, 0, 0), 1.0, 0)
+	_hit_fx(at, info.normal, -info.away(), chip)
 	var total := 0
 	for k: int in dug:
 		total += dug[k]
@@ -527,8 +527,7 @@ func _deflect(info: HitInfo, why: String) -> void:
 	a.play()
 	a.finished.connect(a.queue_free)
 	var k := material_at(info.position - info.normal * 0.2)
-	HitFx.spawn(HIT_FX, self, info.position, info.normal, -info.away(), LAYERS[layer_of(maxi(k, 0))]["chip"],
-		Color(0, 0, 0, 0), 0.5, 6)
+	_hit_fx(info.position, info.normal, -info.away(), LAYERS[layer_of(maxi(k, 0))]["chip"], 0.5, 6)
 	PopupText.spawn(self, info.position + info.normal * 0.3 + Vector3.UP * 0.3, why, DEFLECT_COLOR)
 	last_impact = 0.6
 	_ring(info.position, layer_of(maxi(k, 0)))  # (a vein you can't reach yet still rings)
@@ -595,30 +594,61 @@ func _make_aim() -> void:
 
 func _make_bits() -> void:
 	for v in 5:  # a few low lumps, each knocked about differently
-		var sphere := SphereMesh.new()
-		sphere.radius = 0.07
-		sphere.height = 0.12
-		sphere.radial_segments = 5
-		sphere.rings = 3
-		var st := SurfaceTool.new()
-		st.create_from(sphere, 0)
-		var arrays := st.commit_to_arrays()
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 77 + v
-		var moved: Dictionary[Vector3, Vector3] = {}  # (seam vertices move together)
-		for i in verts.size():
-			var key := verts[i].snapped(Vector3.ONE * 0.001)
-			if not moved.has(key):
-				moved[key] = verts[i] * rng.randf_range(0.7, 1.3)
-			verts[i] = moved[key]
-		var st2 := SurfaceTool.new()
-		st2.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		for i in idx:
-			st2.add_vertex(verts[i])
-		st2.generate_normals()
-		_bit_meshes.append(st2.commit())
+		_bit_meshes.append(_lump(77 + v, Vector3(0.07, 0.06, 0.07), 5, 3, 0.3))
+	# the hit effect's chips and shards (boxes and wedges in hit_fx.tscn, shared with the game) as
+	# rough lumps and flakes of rock here; same size, same vertex-coloured material
+	var fx := HIT_FX.instantiate()
+	var chip_mesh: Mesh = (fx.get_node("Chips") as GPUParticles3D).draw_pass_1
+	var mat := chip_mesh.surface_get_material(0)
+	_chip_mesh = _lump(311, Vector3(0.04, 0.03, 0.035), 6, 4, 0.35, mat)
+	_shard_mesh = _lump(523, Vector3(0.03, 0.012, 0.025), 5, 3, 0.45, mat)
+	fx.free()
+
+
+var _chip_mesh: Mesh
+var _shard_mesh: Mesh
+
+
+## A low-poly rock lump: a sphere of `segs` x `rings` squashed to `radii`, every corner pushed in or
+## out by up to `rough`, flat-shaded so its facets catch the light.
+static func _lump(seed_: int, radii: Vector3, segs: int, rings: int, rough: float, mat: Material = null) -> Mesh:
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = segs
+	sphere.rings = rings
+	var st := SurfaceTool.new()
+	st.create_from(sphere, 0)
+	var arrays := st.commit_to_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var moved: Dictionary[Vector3, Vector3] = {}  # (seam vertices move together)
+	for i in verts.size():
+		var key := verts[i].snapped(Vector3.ONE * 0.001)
+		if not moved.has(key):
+			moved[key] = verts[i] * radii * rng.randf_range(1.0 - rough, 1.0 + rough)
+		verts[i] = moved[key]
+	var st2 := SurfaceTool.new()
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for i in idx:
+		st2.add_vertex(verts[i])
+	st2.generate_normals()
+	if mat:
+		st2.set_material(mat)
+	return st2.commit()
+
+
+## HitFx.spawn, with the chips and shards swapped for rock lumps and flakes.
+func _hit_fx(at: Vector3, normal: Vector3, swing: Vector3, chip: Color, strength := 1.0, sparks := 0,
+		parent: Node = self) -> void:
+	var fx := HIT_FX.instantiate() as HitFx
+	(fx.get_node("Chips") as GPUParticles3D).draw_pass_1 = _chip_mesh
+	(fx.get_node("Shards") as GPUParticles3D).draw_pass_1 = _shard_mesh
+	parent.add_child(fx)
+	fx.global_transform = Transform3D(HitFx.facing(normal), at + normal * 0.04)
+	fx._play(normal, swing, chip, Color(0, 0, 0, 0), strength, sparks, Color(0, 0, 0, 0))
 
 
 func _bit_material(layer: int) -> Material:
@@ -650,7 +680,7 @@ func _warm_up() -> void:
 	cam.global_transform = Transform3D(Basis(), spot.global_position + Vector3(0, 0.3, 2.0)).looking_at(spot.global_position)
 	cam.current = true
 	var at := spot.global_position
-	HitFx.spawn(HIT_FX, spot, at, Vector3.BACK, Vector3.FORWARD, LAYERS[1]["chip"], Color(0, 0, 0, 0), 1.0, 6)
+	_hit_fx(at, Vector3.BACK, Vector3.FORWARD, LAYERS[1]["chip"], 1.0, 6, spot)
 	for k in LAYERS.size():
 		var m := MeshInstance3D.new()
 		m.mesh = _bit_meshes[0]
