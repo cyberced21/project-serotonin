@@ -366,6 +366,33 @@ Total ≈ 10–14 sessions + art time. Phases 4 and 5 can run side by side in se
 **Phase 1 is the real go/no-go:** if digging a hill isn't fun and fast, stop there and nothing in
 the main game has been touched (it lives in a test scene).
 
+### 4b. The hybrid phases (D4 decided 2026-12-17: hybrid; these replace phases 3–6 above)
+
+The user's choices: the voxel ground **replaces the quarry corner** (inside today's map), you get in
+**through a tunnel**, the **old mine, ore walls and quarry nodes retire**, and **Goldmeadow becomes a
+small wood you clear, till, plant and harvest** (on Terrain3D ground, not voxels).
+
+**The Quarry Basin** (working name). Everything west of the Frostveil gorge round the quarry and
+Frostpeak's west flank, about x −256…−60, z −120…+170 (roughly 200 × 290 m), becomes one
+VoxelLodTerrain. Frostveil itself (gorge, falls, Snowcup Tarn, the Veiled Hollow, the camp) stays
+Terrain3D and untouched; the boundary runs along the gorge's west rim. Terrain3D gets a *hole*
+(its control map's hole bit) over the basin so the two grounds never both draw. The basin is ringed
+by a high rock rim: where the rim meets Terrain3D the voxel height is made to match the heightmap
+exactly, and rock dressing covers the line, so the join is never at your feet. You get in by a short
+timbered tunnel from the quarry road (≈ −65, 61); the tunnel's far mouth opens onto the basin.
+
+| # | Slice | Playable result | Size | Depends |
+|---|---|---|---|---|
+| H1 | **The basin in Hearthvale** | The test hill's ground (layers, veins, cave, prying, crystals, lamps, dog, saving) moved into the main game as the basin: generator seeded from the heightmap there, Terrain3D hole, rim match, the tunnel in. Only player, dog, lamps and drops learn voxel ground (a `Ground` helper that asks the voxel collider inside the basin and Terrain3D outside). Map and minimap show the basin. | L (2) | 2 |
+| H2 | **Retire the old mining** | The old mine (3 levels, lift, pump, timber), ore walls and quarry rock nodes removed; their jobs (Prospector's orders, projects, trophies, talents, the mine map) pointed at the basin. Lift/pump/timber become basin projects (winch down a shaft, pump a flooded pocket, prop a tunnel). Mining pace re-tuned. | M | H1 |
+| H3 | **Going deep** | Deeper layers to a deepslate floor, gems, rail + ore cart out of the tunnel, the landslide as real voxels. | M | H2 |
+| H4 | **Goldmeadow wood to farm** | Goldmeadow's wheat and barley become a small mixed wood (the Pinewood stand code); clear it, stumps dig out, then hoe the cleared ground into plots (a furrowed soil mesh and Terrain3D paint, not voxels), plant, water, harvest. | M | — (can run beside H1–H3) |
+| H5 | **Polish and release** | Map editor basin/ore brushes, tests and benches, perf pass at the basin's edge, playtest build. | M | H3, H4 |
+
+Total ≈ 6–8 sessions. **H4 doesn't touch voxels**: it can start any time in its own worktree.
+Still to check in H1: whether Voxel Tools' VoxelLodTerrain and Terrain3D can share one scene without
+the GPU device-lost crashes (gpu-device-removed), and the frame cost of both at once.
+
 ---
 
 ## 5. Risks
@@ -405,6 +432,9 @@ the GDExtension can't work, those two come back to the user.
   an opt-in "hardy" world option much later.
 - **D3. Can tunnels collapse?** *Recommend: no.* Supports are decoration; maybe a harmless creak
   in huge caverns.
+- **D4 decided 2026-12-17: hybrid**, as the quarry corner reached by a tunnel; old mining retired;
+  Goldmeadow becomes a wood to clear and farm. See §4b. (D10's 2 km world no longer applies; D5
+  holds trivially, the village stays Terrain3D.)
 - **D4. Pivot the whole game, or a hybrid?** Whole game: everything diggable. Hybrid: Hearthvale
   stays Terrain3D, a voxel *mountain region* (the mine, wild hills) is reached by a tunnel/road.
   Hybrid is about half the work and keeps the polished valley as is, but two ground systems side
