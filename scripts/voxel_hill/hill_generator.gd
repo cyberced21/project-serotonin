@@ -117,6 +117,20 @@ func _lay_veins(seed_: int) -> void:
 				p = q
 				dir = (dir + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.25, 0.25), rng.randf_range(-0.6, 0.6))).normalized()
 			placed += 1
+	# and a few that show in the cave's walls (none of the random ones reach it), so walking in you
+	# see what a deposit looks like: copper near the mouth, iron down the passage, gold and a
+	# crystal pocket in the chamber. Each runs along the wall, its middle just inside the rock.
+	for s: Array in [[1, 2, -1.0, 0.3, COPPER, 0.42], [2, 3, 1.0, 0.5, IRON, 0.42], [4, 5, -1.0, 0.9, GOLD, 0.38],
+			[4, 4, 1.0, 1.2, CRYSTAL, 0.7]]:
+		var c0: Vector4 = CAVE[s[0]]
+		var c1: Vector4 = CAVE[s[1]]
+		var a := Vector3(c0.x, c0.y + s[3], c0.z + s[2] * (c0.w * 0.95 + float(s[5]) * 0.5))
+		var b := Vector3(c1.x, c1.y + s[3], c1.z + s[2] * (c1.w * 0.95 + float(s[5]) * 0.5))
+		if s[0] == s[1]:  # (a pocket: short)
+			b = a + Vector3(-1.2, 0.3, 0.0)
+		_seg_a.append(a)
+		_seg_b.append(b)
+		_seg_info.append(Vector2(s[5], s[4]))
 
 
 ## How far `p` (m) is from the nearest vein's middle, and which ore that is: Vector2(m, index).

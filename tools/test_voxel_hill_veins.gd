@@ -45,18 +45,61 @@ func _run() -> void:
 	_check(by_ore.size() == 5, "all five ores have veins")
 	_check(carried >= veins.size() * 0.7, "the voxels carry the veins (the rest are in the cave, or cut by the surface)")
 
-	# digging a vein drops its ore
+	# ore is pried, not dug: striking a vein cracks it, and a few strikes on break a chunk loose
 	for k: int in ORE_NAMES:
 		if not mids.has(k):
-			_check(false, "found a %s vein to dig" % ORE_NAMES[k])
+			_check(false, "found a %s vein to pry" % ORE_NAMES[k])
 			continue
 		var at: Vector3 = mids[k]
 		var before: int = hill.get("drops").get(ITEMS[k], 0)
-		for i in 4:
-			var p := at + Vector3.UP * (0.6 - i * 0.3)
+		var p := at + Vector3.UP * 0.2  # (the hit's "inside" is 0.2 m in: the vein's middle)
+		hill.call("dig", _hit(p, Vector3.UP, p + Vector3.UP * 2.0))
+		var first: int = hill.get("drops").get(ITEMS[k], 0) - before
+		var strikes := 1
+		while hill.get("drops").get(ITEMS[k], 0) == before and strikes < 8:
 			hill.call("dig", _hit(p, Vector3.UP, p + Vector3.UP * 2.0))
+			strikes += 1
 		var got: int = hill.get("drops").get(ITEMS[k], 0) - before
-		_check(got >= 1, "digging a %s vein drops %s (%d)" % [ORE_NAMES[k], ITEMS[k], got])
+		_check(first == 0 and got >= 1 and strikes >= 2,
+			"a %s vein takes %d strikes, then a chunk breaks loose (%d %s)" % [ORE_NAMES[k], strikes, got, ITEMS[k]])
+		_check(hill.call("material_at", at) < 4, "and that ore is gone from the vein")
+
+	# a bite in the rock beside a vein takes the rock and leaves the ore standing, crystals on it
+	var beside := Vector3.INF
+	var vein_v := Vector3.INF
+	for v: Array in veins:
+		var m: Vector3 = (v[0] + v[1]) * 0.5
+		if int(v[3]) == 8 or hill.call("material_at", m) != int(v[3]):
+			continue
+		for off: Vector3 in [Vector3(0, 0.75, 0), Vector3(0, -0.75, 0), Vector3(0.75, 0, 0), Vector3(0, 0, 0.75)]:
+			var q := m + off
+			var mq: int = hill.call("material_at", q)
+			if mq >= 0 and mq % 16 < 4:
+				beside = q
+				vein_v = m
+				break
+		if beside != Vector3.INF:
+			break
+	_check(beside != Vector3.INF, "found rock right beside a vein")
+	if beside != Vector3.INF:
+		var n0: int = hill.get("clusters").size()
+		var dir := (beside - vein_v).normalized()
+		hill.call("dig", _hit(beside + dir * 0.2, dir, beside + dir * 2.0))
+		var ore_left: int = hill.call("material_at", vein_v)
+		_check(ore_left >= 4 and ore_left % 16 >= 4, "a bite beside a vein leaves its ore standing (%d)" % ore_left)
+		_check(hill.get("clusters").size() > n0, "and crystals grow where the ore meets the air (%d new)" % (hill.get("clusters").size() - n0))
+
+	# the cave cuts through veins: crystals grow on them once it's loaded
+	var t_cave := Time.get_ticks_msec()
+	while not hill.get("_cave_grown") and Time.get_ticks_msec() - t_cave < 10000:
+		await physics_frame
+	var on_cave := 0
+	var cave_box: AABB = gen.get("_cave_box")
+	for mi: Node3D in hill.get("clusters").values():
+		on_cave += 1 if cave_box.grow(0.5).has_point(mi.global_position) else 0
+	print("clusters: %d, in the cave %d" % [hill.get("clusters").size(), on_cave])
+	_check(on_cave > 0, "crystals grow on the veins the cave cuts through (%d)" % on_cave)
+	var clusters_saved: int = hill.get("clusters").size()
 
 	# the ore ring: near a vein the rock rings, far from every vein it doesn't
 	var near := Vector3.INF
@@ -155,6 +198,7 @@ func _run() -> void:
 	await _load_scene()
 	await _settle(20)
 	_check(hill.get("lamps").size() == n0 + 3, "the lamps are back after a reload (%d)" % hill.get("lamps").size())
+	_check(hill.get("clusters").size() >= clusters_saved, "and so are the crystals (%d of %d)" % [hill.get("clusters").size(), clusters_saved])
 	_finish()
 
 

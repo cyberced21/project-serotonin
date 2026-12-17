@@ -135,6 +135,15 @@ func _physics_process(_delta: float) -> void:
 		_held = false
 		_player.process_mode = Node.PROCESS_MODE_INHERIT
 		_bring_dog()
+	if not _held and not _cave_grown and Engine.get_physics_frames() % 15 == 0:
+		# crystals on the veins the cave cuts through, once its ground is loaded (then saved)
+		var box: AABB = _gen.get("_cave_box")
+		box = box.grow(0.5)
+		if _tool.is_area_editable(AABB((box.position / VOXEL).floor(), (box.size / VOXEL).ceil())):
+			var t0 := Time.get_ticks_msec()
+			_grow_box(box)
+			_cave_grown = true
+			print("VoxelHill: %d crystal clusters on the cave's veins (%d ms)" % [clusters.size(), Time.get_ticks_msec() - t0])
 
 
 func _process(_delta: float) -> void:
@@ -279,6 +288,10 @@ func dig(info: HitInfo) -> bool:
 		last_dig_usec = Time.get_ticks_usec() - t0
 		return false
 	var layer := layer_of(maxi(struck, 0))
+	if layer >= FIRST_ORE:
+		var pried := _pry(info, inside, layer)
+		last_dig_usec = Time.get_ticks_usec() - t0
+		return pried
 	var above := Tools.tiers_above(&"pickaxe", int(LAYERS[layer]["tier"]))
 	var r := BITE + TIER_BITE * above
 	var at := to_local(info.position)
@@ -296,12 +309,17 @@ func dig(info: HitInfo) -> bool:
 	else:
 		spheres = _bite_spheres(at, nrm, r, hash(_voxel(at)) ^ digs)
 		dug = _sample(spheres)
+		var keep := _ore_in(spheres)  # (the bite takes the rock and leaves the ore standing)
 		for s in spheres:
 			_tool.mode = VoxelTool.MODE_REMOVE
 			_tool.channel = VoxelBuffer.CHANNEL_SDF
 			_tool.do_sphere(Vector3(s.x, s.y, s.z) / VOXEL, s.w / VOXEL)
+		_tool.channel = VoxelBuffer.CHANNEL_SDF
+		for v: Vector3i in keep:
+			_tool.set_voxel_f(v, keep[v])
 	_paint_fresh(spheres)
 	_settle_lamps(spheres)
+	_grow_clusters(Vector3(spheres[0].x, spheres[0].y, spheres[0].z), spheres[0].w + 1.0)
 	digs += 1
 	last_dig_usec = Time.get_ticks_usec() - t0
 	SaveGame.mark_dirty()
@@ -337,13 +355,17 @@ func careful_box(at: Vector3, from: Vector3) -> AABB:
 ## between, exactly on the box. (VoxelTool.do_box left the ground as it was.)
 func _carve_box(box: AABB) -> void:
 	var vb := _box_voxels(box)
-	_tool.channel = VoxelBuffer.CHANNEL_SDF
 	for z in range(vb[0].z - 1, vb[1].z + 2):
 		for y in range(vb[0].y - 1, vb[1].y + 2):
 			for x in range(vb[0].x - 1, vb[1].x + 2):
 				var v := Vector3i(x, y, z)
+				_tool.channel = VoxelBuffer.CHANNEL_INDICES
+				var ore := layer_of(_tool.get_voxel(v)) >= FIRST_ORE
+				_tool.channel = VoxelBuffer.CHANNEL_SDF
 				var old := _tool.get_voxel_f(v)
 				var inside := x >= vb[0].x and x <= vb[1].x and y >= vb[0].y and y <= vb[1].y and z >= vb[0].z and z <= vb[1].z
+				if ore and old <= 0.0:
+					continue  # (the ore stays: pry it loose)
 				if inside:
 					_tool.set_voxel_f(v, maxf(old, 0.5))
 				elif old < -0.5:
@@ -370,7 +392,8 @@ func _sample_box(box: AABB) -> Dictionary:
 					continue
 				_tool.channel = VoxelBuffer.CHANNEL_INDICES
 				var k := layer_of(_tool.get_voxel(v))
-				dug[k] = dug.get(k, 0) + 1
+				if k < FIRST_ORE:  # (ore isn't dug: it's pried)
+					dug[k] = dug.get(k, 0) + 1
 	return dug
 
 
@@ -410,8 +433,34 @@ func _sample(spheres: Array[Vector4]) -> Dictionary:
 						continue
 					_tool.channel = VoxelBuffer.CHANNEL_INDICES
 					var k := layer_of(_tool.get_voxel(v))
-					dug[k] = dug.get(k, 0) + 1
+					if k < FIRST_ORE:
+						dug[k] = dug.get(k, 0) + 1
 	return dug
+
+
+## The solid ore voxels a bite's spheres could touch (with a voxel's margin: the sphere's edge
+## softens the voxels just outside it too), and their distance values, to put back after it.
+func _ore_in(spheres: Array[Vector4]) -> Dictionary:
+	var keep: Dictionary[Vector3i, float] = {}
+	for s in spheres:
+		var c := Vector3(s.x, s.y, s.z) / VOXEL
+		var rv := s.w / VOXEL + 1.5
+		var lo := Vector3i((c - Vector3.ONE * rv).floor())
+		var hi := Vector3i((c + Vector3.ONE * rv).ceil())
+		for z in range(lo.z, hi.z + 1):
+			for y in range(lo.y, hi.y + 1):
+				for x in range(lo.x, hi.x + 1):
+					var v := Vector3i(x, y, z)
+					if keep.has(v) or Vector3(v).distance_to(c) > rv:
+						continue
+					_tool.channel = VoxelBuffer.CHANNEL_SDF
+					var d := _tool.get_voxel_f(v)
+					if d > 0.0:
+						continue
+					_tool.channel = VoxelBuffer.CHANNEL_INDICES
+					if layer_of(_tool.get_voxel(v)) >= FIRST_ORE:
+						keep[v] = d
+	return keep
 
 
 ## The ground round the bite turns fresh (bare earth, paler stone), so what you've dug shows.
@@ -477,6 +526,223 @@ func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 	var gained := Skills.add_xp(&"mining", xp + dropped)
 	if gained > 0:
 		_xp_tally(at + info.normal * 0.3 + Vector3.UP * 0.35, gained)
+
+
+# --- ore: crystals and chunks -------------------------------------------------------------------
+# Ore isn't dug like stone (the user, 2026-12-17: "extracting ore chunks instead of just mining
+# stone"). A bite takes the rock round a vein and leaves the ore standing; wherever ore meets the
+# air a cluster of its crystals grows (OreCrystals: each ore its own habit); striking ore cracks it,
+# and after a few strikes (ORE_STRIKES) a chunk breaks free: the ore within PRY_RADIUS comes away,
+# its clusters with it, and one to three chunks of it tumble out to pick up.
+
+const ORE_CRYSTALS := preload("res://scripts/voxel_hill/ore_crystals.gd")
+## Strikes an ore spot takes, by index (with the pick it needs; one fewer a tier above, two at least).
+const ORE_STRIKES := [0, 0, 0, 0, 3, 3, 4, 5, 5]
+const PRY_RADIUS := 0.7
+var clusters: Dictionary[Vector3i, Node3D] = {}  # by the ore voxel each grows from
+var ore_chunks := 0  # chunks pried loose (tests, shots)
+var _pry_hits: Dictionary[Vector3i, int] = {}
+var _cave_grown := false
+
+
+## A strike on ore (`inside`: just inside the struck face). Always bites: a crack, or a chunk loose.
+func _pry(info: HitInfo, inside: Vector3, layer: int) -> bool:
+	var c := to_local(inside)
+	var key := Vector3i((c / PRY_RADIUS).floor())
+	var need := maxi(int(ORE_STRIKES[layer]) - Tools.tiers_above(&"pickaxe", int(LAYERS[layer]["tier"])), 2)
+	var hits: int = _pry_hits.get(key, 0) + 1
+	var chip: Color = LAYERS[layer]["chip"]
+	var at := info.position
+	var metal := layer in [5, 6, 7]
+	last_careful = false
+	_ring(at, layer)
+	if hits < need:
+		_pry_hits[key] = hits
+		_hit_fx(at, info.normal, -info.away(), chip, 0.45, 4 if metal else 0)
+		Sfx.play_at(HIT, at, randf_range(1.08, 1.16))
+		last_impact = 1.15
+		_shake_clusters(c, PRY_RADIUS + 0.4, float(hits) / need)
+		return true
+	_pry_hits.erase(key)
+	var taken := _take_ore(c)
+	var sphere: Array[Vector4] = [Vector4(c.x, c.y, c.z, PRY_RADIUS)]
+	_paint_fresh(sphere)
+	_settle_lamps(sphere)
+	_drop_clusters(c, PRY_RADIUS + 0.6)
+	_grow_clusters(c, PRY_RADIUS + 1.0)
+	digs += 1
+	ore_chunks += 1
+	SaveGame.mark_dirty()
+	# what comes away: a chunk for every so many ore voxels, one to three
+	var item: StringName = LAYERS[layer]["item"]
+	var n := clampi(ceili(taken / float(LAYERS[layer]["per"])), 1, 3)
+	for i in n:
+		_drop(item, at + info.normal * 0.25, info, i, layer)
+		drops[item] = drops.get(item, 0) + 1
+	_hit_fx(at, info.normal, -info.away(), chip, 1.5, 8 if metal else 0)
+	HitFx.star(self, at + info.normal * 0.1, chip.lightened(0.3), 0.6)
+	for i in 3:
+		var m := MeshInstance3D.new()
+		m.mesh = _bit_meshes.pick_random()
+		m.material_override = _bit_material(layer)
+		var off := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.2
+		Crumble.bit(self, m, Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), at + info.normal * 0.15 + off),
+			info.normal + off, _rock_fx, chip, Color(0, 0, 0, 0), 0.3)
+	Sfx.play_at(DEBRIS, at, randf_range(0.9, 1.0))
+	Sfx.play_at(HIT, at, randf_range(0.8, 0.88))
+	last_impact = 1.5
+	var gained := Skills.add_xp(&"mining", int(LAYERS[layer]["xp"]) * 2 + n * 2)
+	if gained > 0:
+		_xp_tally(at + info.normal * 0.3 + Vector3.UP * 0.35, gained)
+	return true
+
+
+## Takes the solid ore within PRY_RADIUS of `c` (local) out of the ground; how many voxels.
+func _take_ore(c: Vector3) -> int:
+	var cv := c / VOXEL
+	var rv := PRY_RADIUS / VOXEL
+	var lo := Vector3i((cv - Vector3.ONE * rv).floor())
+	var hi := Vector3i((cv + Vector3.ONE * rv).ceil())
+	var taken := 0
+	for z in range(lo.z, hi.z + 1):
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				var v := Vector3i(x, y, z)
+				if Vector3(v).distance_to(cv) > rv:
+					continue
+				_tool.channel = VoxelBuffer.CHANNEL_SDF
+				if _tool.get_voxel_f(v) > 0.0:
+					continue
+				_tool.channel = VoxelBuffer.CHANNEL_INDICES
+				if layer_of(_tool.get_voxel(v)) < FIRST_ORE:
+					continue
+				_tool.channel = VoxelBuffer.CHANNEL_SDF
+				_tool.set_voxel_f(v, 0.6)
+				taken += 1
+	if taken == 0:  # (the struck voxel's neighbours were all that showed: take a small scoop)
+		_tool.mode = VoxelTool.MODE_REMOVE
+		_tool.channel = VoxelBuffer.CHANNEL_SDF
+		_tool.do_sphere(cv, 0.35 / VOXEL)
+		taken = 1
+	return taken
+
+
+## Clusters on ore that's newly open to the air within `r` of `c` (local).
+func _grow_clusters(c: Vector3, r: float) -> void:
+	var cv := c / VOXEL
+	var rv := r / VOXEL
+	var lo := Vector3i((cv - Vector3.ONE * rv).floor())
+	var hi := Vector3i((cv + Vector3.ONE * rv).ceil())
+	for z in range(lo.z, hi.z + 1):
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				var v := Vector3i(x, y, z)
+				if Vector3(v).distance_to(cv) <= rv:
+					_try_cluster(v)
+
+
+## Clusters on every open ore face inside `box` (local m): the veins the cave cuts through.
+func _grow_box(box: AABB) -> void:
+	var lo := Vector3i((box.position / VOXEL).floor())
+	var hi := Vector3i((box.end / VOXEL).ceil())
+	for z in range(lo.z, hi.z + 1):
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				_try_cluster(Vector3i(x, y, z))
+
+
+const _SIDES: Array[Vector3i] = [Vector3i.UP, Vector3i.DOWN, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]
+
+
+func _try_cluster(v: Vector3i) -> void:
+	if clusters.has(v):
+		return
+	_tool.channel = VoxelBuffer.CHANNEL_SDF
+	if _tool.get_voxel_f(v) > 0.0:
+		return
+	_tool.channel = VoxelBuffer.CHANNEL_INDICES
+	var k := layer_of(_tool.get_voxel(v))
+	if k < FIRST_ORE:
+		return
+	_tool.channel = VoxelBuffer.CHANNEL_SDF
+	var open := false
+	for d in _SIDES:
+		if _tool.get_voxel_f(v + d) > 0.0:
+			open = true
+			break
+	if not open:
+		return
+	for d in _SIDES:  # (not right beside another: about a metre apart, or diagonal)
+		if clusters.has(v + d):
+			return
+	var p := to_global(Vector3(v) * VOXEL)
+	var e := 0.25
+	var n := Vector3(sdf_at(p + Vector3.RIGHT * e) - sdf_at(p + Vector3.LEFT * e),
+		sdf_at(p + Vector3.UP * e) - sdf_at(p + Vector3.DOWN * e),
+		sdf_at(p + Vector3.BACK * e) - sdf_at(p + Vector3.FORWARD * e))
+	if n.length() < 0.0001:
+		return
+	n = n.normalized()
+	var s := p
+	for i in 16:
+		if sdf_at(s) > 0.0:
+			break
+		s += n * 0.05
+	var h := absi(hash(v))
+	_add_cluster(v, k, h % ORE_CRYSTALS.VARIANTS, s - n * 0.03, n, float(h % 628) / 100.0, 0.8 + float(h % 45) / 100.0)
+
+
+func _add_cluster(v: Vector3i, ore: int, variant: int, pos: Vector3, n: Vector3, twist: float, size: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = ORE_CRYSTALS.cluster(ore, variant)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var up := Basis(Vector3.RIGHT, PI) if n.dot(Vector3.UP) < -0.999 else Basis(Quaternion(Vector3.UP, n))
+	mi.global_transform = Transform3D((up * Basis(Vector3.UP, twist)).scaled(Vector3.ONE * size), pos)
+	mi.set_meta("home", mi.position)
+	mi.set_meta("saved", [v.x, v.y, v.z, ore, variant, pos.x, pos.y, pos.z, n.x, n.y, n.z, twist, size])
+	clusters[v] = mi
+
+
+## The clusters within `r` of `c` (local) whose ore is gone pop off.
+func _drop_clusters(c: Vector3, r: float) -> void:
+	for v: Vector3i in clusters.keys():
+		var mi := clusters[v]
+		if mi.position.distance_to(c) > r:
+			continue
+		_tool.channel = VoxelBuffer.CHANNEL_SDF
+		var gone := _tool.get_voxel_f(v) > 0.0
+		_tool.channel = VoxelBuffer.CHANNEL_INDICES
+		if not gone and layer_of(_tool.get_voxel(v)) >= FIRST_ORE:
+			continue
+		clusters.erase(v)
+		var t := mi.create_tween()
+		t.tween_property(mi, "scale", Vector3.ZERO, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_callback(mi.queue_free)
+
+
+## The clusters round a strike shiver, more as the crack grows.
+func _shake_clusters(c: Vector3, r: float, crack: float) -> void:
+	for mi: Node3D in clusters.values():
+		if mi.position.distance_to(c) > r:
+			continue
+		var home: Vector3 = mi.get_meta("home")
+		var t := mi.create_tween()
+		t.tween_property(mi, "position", home + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.012 * (1.0 + crack * 2.0), 0.04)
+		t.tween_property(mi, "position", home, 0.08)
+
+
+## A dropped ore looks like the chunk it came out as (the pickup's own model hidden).
+func _chunk_look(p: Node, ore: int) -> void:
+	var model: Node3D = p.get("_model")
+	if model == null:
+		return
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).visible = false
+	var mi := MeshInstance3D.new()
+	mi.mesh = ORE_CRYSTALS.chunk(ore, randi() % ORE_CRYSTALS.VARIANTS)
+	mi.scale = Vector3.ONE * 1.5
+	model.add_child(mi)
 
 
 # --- the XP tally ------------------------------------------------------------------------------
@@ -564,12 +830,14 @@ func _ring_sound(id: String) -> SoundLayers:
 	return _ring_sounds[id]
 
 
-func _drop(item: StringName, at: Vector3, info: HitInfo, i: int) -> void:
+func _drop(item: StringName, at: Vector3, info: HitInfo, i: int, ore := -1) -> void:
 	var p := PICKUP_SCENE.instantiate()
 	p.item = item
 	p.skill = &"mining"
 	p.icon = Items.icon(item)
 	add_child(p)
+	if ore >= FIRST_ORE:
+		_chunk_look(p, ore)
 	var vel := -info.away() * randf_range(1.0, 2.0) + Vector3.UP * randf_range(2.5, 3.5) \
 		+ Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.6
 	p.launch(at, vel, 0.05 + i * 0.08)
@@ -1013,7 +1281,8 @@ func to_dict() -> Dictionary:
 		var n: Vector3 = a[1]
 		lit.append([at.x, at.y, at.z, n.x, n.y, n.z])
 	return {"digs": digs, "stone": _stone_dug.keys().map(func(k: int) -> Array: return [k, _stone_dug[k]]),
-		"lamps": lit}
+		"lamps": lit, "clusters": clusters.values().map(func(mi: Node3D) -> Array: return mi.get_meta("saved")),
+		"cave_grown": _cave_grown}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1026,3 +1295,10 @@ func from_dict(d: Dictionary) -> void:
 	lamps.clear()
 	for a: Array in d.get("lamps", []):
 		place_lamp(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]))
+	for mi: Node3D in clusters.values():
+		mi.queue_free()
+	clusters.clear()
+	for a: Array in d.get("clusters", []):
+		_add_cluster(Vector3i(int(a[0]), int(a[1]), int(a[2])), int(a[3]), int(a[4]), Vector3(a[5], a[6], a[7]),
+			Vector3(a[8], a[9], a[10]), float(a[11]), float(a[12]))
+	_cave_grown = bool(d.get("cave_grown", false))
