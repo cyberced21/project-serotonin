@@ -375,7 +375,7 @@ small wood you clear, till, plant and harvest** (on Terrain3D ground, not voxels
 **The Quarry Basin** (working name). Everything west of the Frostveil gorge round the quarry and
 Frostpeak's west flank, about x −256…−60, z −120…+170 (roughly 200 × 290 m), becomes one
 VoxelLodTerrain. Frostveil itself (gorge, falls, Snowcup Tarn, the Veiled Hollow, the camp) stays
-Terrain3D and untouched; the boundary runs along the gorge's west rim. Terrain3D gets a *hole*
+Terrain3D and untouched (confirmed by the user 2026-12-17); the boundary runs along the gorge's west rim. Terrain3D gets a *hole*
 (its control map's hole bit) over the basin so the two grounds never both draw. The basin is ringed
 by a high rock rim: where the rim meets Terrain3D the voxel height is made to match the heightmap
 exactly, and rock dressing covers the line, so the join is never at your feet. You get in by a short
