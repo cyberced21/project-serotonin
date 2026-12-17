@@ -385,6 +385,8 @@ func from_dict(d: Dictionary) -> void:
 func _not_under_ground() -> void:
 	if not is_inside_tree():
 		return
+	if Ground.voxels_at(global_position):
+		return  # (voxel ground holds you until it's loaded under you, and you may be in a tunnel)
 	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
 	var ground: float = terrain.data.get_height(global_position) if terrain and terrain.data else NAN
 	if not is_nan(ground) and global_position.y < ground - 0.2 and not VeiledHollow.contains(global_position):
@@ -395,6 +397,8 @@ func _not_under_ground() -> void:
 ## Never start under the ground (a fresh world on a map whose land is higher where you start:
 ## plans/map-maker.md). Above it, you just land.
 func _onto_ground() -> void:
+	if Ground.voxels_at(global_position):
+		return  # (voxel ground holds you until it's loaded under you)
 	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
 	var ground: float = terrain.data.get_height(global_position) if terrain and terrain.data else NAN
 	if not is_nan(ground) and global_position.y < ground - 0.2:
@@ -1163,8 +1167,7 @@ func stand() -> void:
 		seat.remove_meta(&"taken_by")
 	if seat.has_meta(&"cart"):
 		_stand_at = seat.global_transform * Vector3(0, 0, -2.4)
-		var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
-		var ground: float = terrain.data.get_height(_stand_at) if terrain and terrain.data else NAN
+		var ground := Ground.floor_or_nan(_stand_at + Vector3.UP * 1.5)
 		_stand_at.y = (ground if not is_nan(ground) else _stand_at.y) + 0.1
 	seat = null
 	global_position = _stand_at

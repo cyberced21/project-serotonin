@@ -63,7 +63,12 @@ const LAMP_REACH := 4.5
 const LAMP_LIGHT := Color(1.0, 0.72, 0.45)
 const POST_COLOR := Color(0.36, 0.25, 0.16)
 
-var terrain: VoxelTerrain
+var terrain: Node3D  # VoxelTerrain here; QuarryBasin's is a VoxelLodTerrain
+## The ground's box (m) and the deepest you can dig: AREA and BEDROCK_Y here (QuarryBasin's own).
+var area := AREA
+var bedrock_y := BEDROCK_Y
+## This node's key in the save.
+var save_key := &"voxel_hill"
 var _gen: Object  # main-thread copy of the generator, for heights and layers
 var _tool: VoxelTool
 var _viewer: VoxelViewer
@@ -108,14 +113,27 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	_gen = GENERATOR.new()
-	_gen.call("setup", SEED)
-	_gen.set("voxel_size", VOXEL)
+	_gen = _make_generator()
 	_gravel = Crumble.Gravel.new()
 	add_child(_gravel)
 	_make_bits()
 	_make_aim()
 	_build()
+	_place_player()
+	SaveGame.register(save_key, self)
+	SaveGame.saving.connect(save_ground)
+
+
+## A generator set up for this ground (one for the main thread, one for the terrain's threads).
+func _make_generator() -> Object:
+	var gen: Object = GENERATOR.new()
+	gen.call("setup", SEED)
+	gen.set("voxel_size", VOXEL)
+	return gen
+
+
+## The meadow round the hill, the player on the hill and the voxel viewer on the player.
+func _place_player() -> void:
 	_meadow_beyond()
 	_player = get_parent().get_node_or_null("Player") as Node3D
 	if _player:
@@ -125,9 +143,7 @@ func _ready() -> void:
 		_player.process_mode = Node.PROCESS_MODE_DISABLED
 		_viewer.reparent(_player, false)
 		_viewer.position = Vector3.ZERO
-	add_to_group("voxel_ground")  # (the dog walks on it: Dog._ground_or_nan)
-	SaveGame.register(&"voxel_hill", self)
-	SaveGame.saving.connect(save_ground)
+	Ground.voxels = self  # (the dog walks on it: Ground.floor_or_nan)
 
 
 func _physics_process(_delta: float) -> void:
@@ -164,34 +180,33 @@ func _notification(what: int) -> void:
 # --- the ground ---------------------------------------------------------------------------------
 
 func _build() -> void:
-	var gen: Object = GENERATOR.new()
-	gen.call("setup", SEED)
-	gen.set("voxel_size", VOXEL)
-	terrain = VoxelTerrain.new()
+	var gen := _make_generator()
+	var t := VoxelTerrain.new()
+	terrain = t
 	terrain.name = "Ground"
 	terrain.scale = Vector3.ONE * VOXEL
 	var mesher := VoxelMesherTransvoxel.new()
 	mesher.texturing_mode = VoxelMesherTransvoxel.TEXTURES_SINGLE_S4
 	mesher.textures_ignore_air_voxels = true
-	terrain.mesher = mesher
+	t.mesher = mesher
 	var format := VoxelFormat.new()
 	format.indices_depth = VoxelBuffer.DEPTH_8_BIT
-	terrain.format = format
-	terrain.generator = gen
+	t.format = format
+	t.generator = gen
 	var stream := VoxelStreamSQLite.new()
 	stream.database_path = ProjectSettings.globalize_path(folder.path_join("voxels.sqlite"))
-	terrain.stream = stream
-	terrain.generate_collisions = true
-	terrain.collision_layer = 1
-	terrain.collision_mask = 0
-	terrain.bounds = AABB((AREA.position / VOXEL).floor(), (AREA.size / VOXEL).ceil())
-	terrain.max_view_distance = 1024
+	t.stream = stream
+	t.generate_collisions = true
+	t.collision_layer = 1
+	t.collision_mask = 0
+	t.bounds = AABB((area.position / VOXEL).floor(), (area.size / VOXEL).ceil())
+	t.max_view_distance = 1024
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
 	terrain.material_override = mat
 	terrain.set_meta("voxel_rock", self)
 	add_child(terrain)
-	_tool = terrain.get_voxel_tool()
+	_tool = t.get_voxel_tool()
 	_viewer = VoxelViewer.new()
 	_viewer.name = "VoxelViewer"
 	_viewer.view_distance = 640  # (the whole area from any corner: 256 loaded only ~64 m round you)
@@ -202,7 +217,7 @@ func _build() -> void:
 func _meadow_beyond() -> void:
 	# four strips round the voxels' square, level with its flat edge (HillGenerator.edge_flat)
 	var m: Material = terrain.material_override  # (no indices on a plain mesh: it draws as grass)
-	var inner := AREA.size.x / 2.0 - 3.0
+	var inner := area.size.x / 2.0 - 3.0
 	var outer := 600.0
 	for side in 4:
 		var plane := PlaneMesh.new()
@@ -215,6 +230,11 @@ func _meadow_beyond() -> void:
 		mi.transform = Transform3D(Basis(Vector3.UP, side * PI / 2.0), Vector3(0, -0.02, 0)) \
 			* Transform3D(Basis(), Vector3(0, 0, mid))
 		add_child(mi)
+
+
+## This ground is under `p` (world), not Terrain3D (Ground.voxels_at): all of the test hill.
+func covers(_p: Vector3) -> bool:
+	return true
 
 
 ## The untouched ground's height at (x, z), m.
@@ -235,7 +255,7 @@ func ground_ready(p: Vector3) -> bool:
 func save_ground(wait := false) -> void:
 	if not is_instance_valid(terrain):
 		return
-	var tracker := terrain.save_modified_blocks()
+	var tracker: VoxelSaveCompletionTracker = terrain.call("save_modified_blocks")
 	if wait and tracker:
 		var until := Time.get_ticks_msec() + 3000
 		while not tracker.is_complete() and Time.get_ticks_msec() < until:
@@ -263,7 +283,7 @@ static func layer_of(index: int) -> int:
 
 ## Why the pick won't bite at `p` (world space, just inside the ground), or "".
 func _too_hard(p: Vector3, k: int) -> String:
-	if p.y < BEDROCK_Y:
+	if p.y < bedrock_y:
 		return "Bedrock"
 	if k < 0:
 		return ""
@@ -1005,7 +1025,7 @@ func _warm_up() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var spot := Node3D.new()
 	add_child(spot)
-	spot.position = Vector3(0, AREA.position.y - 8.0, 0)
+	spot.position = Vector3(area.get_center().x, area.position.y - 8.0, area.get_center().z)
 	var cam := Camera3D.new()
 	vp.add_child(cam)
 	add_child(vp)

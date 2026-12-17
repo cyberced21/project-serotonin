@@ -122,7 +122,6 @@ var _player: CharacterBody3D  # (player.gd has no class_name)
 var _terrain: Terrain3D
 ## Ground made of voxels (the voxel test hill, plans/voxel-world.md): he walks on its floors, in
 ## tunnels too, and doesn't walk into its rock. Its floor_near(p) and blocked(p).
-var _voxels: Node
 const VOXEL_CATCH_UP_Y := 2.5
 var _parts: Dictionary[StringName, Node3D] = {}
 var _rest: Dictionary[StringName, Transform3D] = {}
@@ -393,8 +392,6 @@ func _physics_process(delta: float) -> void:
 		_player = get_tree().get_first_node_in_group("player") as CharacterBody3D
 	if _terrain == null:
 		_terrain = get_tree().get_first_node_in_group("terrain") as Terrain3D
-	if _voxels == null:
-		_voxels = get_tree().get_first_node_in_group("voxel_ground")
 	if _player and _leaving != Vector3.INF:
 		_wander_off(delta)
 	elif _player and stray:
@@ -442,7 +439,7 @@ func _think(delta: float) -> void:
 	_gathering = _gathering + delta if _busy > 0.0 else 0.0
 	# (on voxel ground also when you're far above or below him: you went into a tunnel, he's on the
 	# hill over it)
-	if _flat(global_position - pp) > CATCH_UP or (_voxels and absf(global_position.y - pp.y) > VOXEL_CATCH_UP_Y):
+	if _flat(global_position - pp) > CATCH_UP or (Ground.voxels_at(pp) and absf(global_position.y - pp.y) > VOXEL_CATCH_UP_Y):
 		_pop_in()
 		return
 	var look := _look_dir()
@@ -781,7 +778,7 @@ func _move(delta: float) -> void:
 	if dist > 0.01 and _speed > 0.0:
 		var step := minf(_speed * delta, dist)
 		var next := pos + to / dist * step
-		if _voxels and _voxels.call("blocked", next + Vector3.UP * 0.35):
+		if Ground.blocked(next + Vector3.UP * 0.35):
 			next = pos  # (rock in the way: he waits, and pops in behind you if you get far ahead)
 		pos = next
 		_turn_to(atan2(to.x, to.z), delta, 8.0)
@@ -812,7 +809,7 @@ func _pop_in() -> void:
 		var back := (-look).rotated(Vector3.UP, turn)
 		var at := pp + back * POP_BEHIND
 		var g := _ground_or_nan(at)
-		if _voxels and not is_nan(g) and (_voxels.call("blocked", Vector3(at.x, g + 0.35, at.z)) or absf(g - pp.y) > 1.5):
+		if Ground.voxels_at(at) and not is_nan(g) and (Ground.blocked(Vector3(at.x, g + 0.35, at.z)) or absf(g - pp.y) > 1.5):
 			g = NAN  # (inside the rock round a tunnel, or another passage)
 		if not is_nan(g) and WaterBody.depth_at(get_tree(), Vector3(at.x, g, at.z)) == 0.0:
 			at.y = g
@@ -822,11 +819,11 @@ func _pop_in() -> void:
 			_speed = WALK * 2.0
 			state = State.FOLLOW
 			return
-	if _voxels:  # in a tight tunnel nothing's free out of view: right behind you, then
+	if Ground.voxels_at(pp):  # in a tight tunnel nothing's free out of view: right behind you, then
 		for back: float in [1.0, 0.5, 0.0]:
 			var at := pp - look * back
 			var g := _ground_or_nan(at)
-			if not is_nan(g) and not _voxels.call("blocked", Vector3(at.x, g + 0.35, at.z)):
+			if not is_nan(g) and not Ground.blocked(Vector3(at.x, g + 0.35, at.z)):
 				global_transform = Transform3D(Basis(Vector3.UP, _yaw), Vector3(at.x, g, at.z))
 				reset_physics_interpolation()
 				state = State.FOLLOW
@@ -857,14 +854,7 @@ func _ground(p: Vector3) -> float:
 
 
 func _ground_or_nan(p: Vector3) -> float:
-	if _voxels:
-		return _voxels.call("floor_near", p)
-	var cave := VeiledHollow.floor_at(p)  # (in the Hollow the floor is the cave's: plans/frostveil.md)
-	if not is_nan(cave):
-		return cave
-	if _terrain and _terrain.data:
-		return _terrain.data.get_height(p)
-	return NAN
+	return Ground.floor_or_nan(p, _terrain)  # (voxels, the Hollow's floor, or the heightmap)
 
 
 func _turn_to(yaw: float, delta: float, rate: float) -> void:
