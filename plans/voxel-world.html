@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Voxel Hearthvale pitch</title>
-<meta name="claude:search" content="A one-page pitch for pivoting a cozy gathering game to a fully diggable voxel world. It shows a cross-section of a mountain with stone layers, ore veins, a dug tunnel and shaft, a village on a protected pad and a tilled field, then compares today's loop with the voxel loop, what code is kept or replaced, the six build phases, the top risks and the open decisions.">
+<meta name="claude:search" content="A one-page pitch for pivoting a cozy gathering game to a fully diggable voxel world. It shows a cross-section of a mountain with stone layers, ore veins, a dug tunnel and shaft, a village on a protected pad and a tilled field, then compares today's loop with the voxel loop, what code is kept or replaced, the six build phases, the top risks and the decisions taken.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -196,7 +196,8 @@ a{color:var(--acc)}
 
 <section class="band">
 <div class="in">
-<h2>Decisions waiting on you</h2>
+<h2>Decided: every recommendation taken</h2>
+<p>Settled 2026-12-16. Smooth voxels and the GDExtension get a last check against the voxel-spike's results; whole game or hybrid is settled after phase 2.</p>
 <div class="dec" id="dec"></div>
 </div>
 </section>
@@ -207,8 +208,8 @@ a{color:var(--acc)}
 {
 const ph=[["0 · Spike verdict","Smooth voxels in the mine (running now)",1,1],["1 · Dig a hill","Noise hill, 3 layers, pick strike feel, edits save",1.5],["2 · Veins and depth","Ore tubes, ore ring, lamps anywhere, a cave, dog in tunnels",1.5],["3 · Hearthvale on voxels","Valley from the old heightmap, wild hills, roads, water, new ground look",3.5],["4 · Trees and farms anywhere","Choppable wilds, stumps, saplings; till, plant, water, terraces",1.5],["5 · Going deep","Winch, pump, rail, deepslate, gems; old mine retired",2.5],["6 · Polish and release","Editor brushes, tunnels on the map, tests, perf, playtest build",1.5]];
 document.getElementById('ph').innerHTML=ph.map(([a,b,s,run])=>`<div class="row"><div><b>${a}</b><small>${b}</small></div><div><div class="bar${run?' run':''}" style="width:${run?18:Math.round(s/3.5*100)}%">${run?'running':s+' sessions'}</div></div></div>`).join('');
-const dec=[["D1","Smooth or blocky voxels?","Smooth stylised: keeps the art and the calm look; blocky is a new game."],["D2","Any survival at all?","None. At most an opt-in hardy world much later."],["D3","Can tunnels collapse?","No. Supports are decoration."],["D4","Whole game or hybrid?","Decide after phase 2. Hybrid keeps the valley on Terrain3D with a voxel mountain region: half the work, two ground systems forever."],["D5","Dig inside the village?","No: protected pads, dig anywhere else."],["D6","Does digging into a lake flood?","No flowing water; water stays where it was put."],["D7","Old saves?","Fresh start."],["D8","Build with dug blocks?","Later, as its own plan after phase 6."],["D9","Module build or GDExtension?","GDExtension first, module if it bites; stay on Godot 4.7.2."],["D10","World size?","2 km square, 0.5 m voxels, Hearthvale in the middle."]];
-document.getElementById('dec').innerHTML=dec.map(([k,q,r])=>`<div><b>${k}</b> <strong>${q}</strong><p><em>Recommend:</em> ${r}</p></div>`).join('');
+const dec=[["D1","Smooth or blocky voxels?","Smooth stylised: keeps the art and the calm look; blocky is a new game."],["D2","Any survival at all?","None. At most an opt-in hardy world much later."],["D3","Can tunnels collapse?","No. Supports are decoration."],["D4","Whole game or hybrid?","Settled after phase 2. Hybrid keeps the valley on Terrain3D with a voxel mountain region: half the work, two ground systems forever."],["D5","Dig inside the village?","No: protected pads, dig anywhere else."],["D6","Does digging into a lake flood?","No flowing water; water stays where it was put."],["D7","Old saves?","Fresh start."],["D8","Build with dug blocks?","Later, as its own plan after phase 6."],["D9","Module build or GDExtension?","GDExtension first, module if it bites; stay on Godot 4.7.2."],["D10","World size?","2 km square, 0.5 m voxels, Hearthvale in the middle."]];
+document.getElementById('dec').innerHTML=dec.map(([k,q,r])=>`<div><b>${k}</b> <strong>${q}</strong><p><em>Decided:</em> ${r}</p></div>`).join('');
 }
 </script>
 </body>

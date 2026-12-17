@@ -7,6 +7,9 @@ logging and farming are skills you practise *anywhere*: tunnel into a mountain t
 vein, fell any tree on any slope, till any patch of soil. Genre reference only (the survival-
 crafting family, 7 Days to Die and friends): this stays an original, cozy game.
 
+**Status: decisions taken 2026-12-16 (all as recommended, §6); not started. Next: phase 0
+verdict from the voxel-spike, then phase 1.**
+
 A parallel spike (session "voxel-spike") is trying smooth voxels in **just the mine**. This plan is
 the bigger picture; the spike's findings feed its decision D1 and phase 0.
 
@@ -276,9 +279,14 @@ the main game has been touched (it lives in a test scene).
 
 ---
 
-## 6. Decisions for the user
+## 6. Decisions
 
-Each with a recommendation.
+**Decided 2026-12-16: the user took every recommendation below.** So: smooth voxels, no
+survival, no collapse, no digging in the village, no flooding, fresh start for saves, building
+with blocks later, GDExtension first on Godot 4.7.2, a 2 km world with 0.5 m voxels. D4 (whole
+game or hybrid) is *decided to be decided after phase 2*, as recommended. D1 and D9 still get a
+sanity check against the voxel-spike's results in phase 0; if the spike shows smooth voxels or
+the GDExtension can't work, those two come back to the user.
 
 - **D1. Smooth or blocky?** Smooth stylised keeps the existing art and calm look; blocky is a new
   game. *Recommend: smooth*, pending the voxel-spike's look and numbers.
