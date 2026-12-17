@@ -79,6 +79,10 @@ func _run() -> void:
 	var mat: ShaderMaterial = hill.get("terrain").material_override
 	for spot: Array in spots:
 		spot[1] = _in_air(spot[1], spot[2])
+	for dog in current_scene.find_children("*", "Node3D", true, false):
+		if dog.get_script() != null and str(dog.get_script().resource_path).ends_with("dog.gd"):
+			dog.visible = false  # (the rock's the subject; he wanders into the shots)
+			dog.process_mode = Node.PROCESS_MODE_DISABLED
 	for style in STYLES:
 		mat.set_shader_parameter("rock_style", style)
 		for spot: Array in spots:

@@ -192,26 +192,25 @@ void rock_detail(int style, bool lime, inout vec3 col, inout vec3 tilt) {
 		float parting = 1.0 - smoothstep(0.0, 0.045, min(k, 1.0 - k));
 		col *= (0.93 + 0.14 * hash12(vec2(floor(bed), 5.3))) * mix(1.0, 0.62, parting);
 		vec3 t3;
-		vec2 fl = facet(p * 11.0, t3);
-		col = mix(col, vec3(0.95, 0.93, 0.88), step(0.9, fl.y) * smoothstep(0.02, 0.12, fl.x) * 0.7);
+		vec2 fl = facet(p * 17.0, t3);
+		col = mix(col, col * 1.25, step(0.93, fl.y) * smoothstep(0.02, 0.1, fl.x) * 0.6);
 	} else if (grain) {
 		vec3 t3;
-		vec2 xt = facet(p * 13.0, t3);
+		vec2 xt = facet(p * 20.0, t3);
 		float h = xt.y;
-		vec3 crystal = h < 0.2 ? col * 0.32 : (h > 0.78 ? mix(col, vec3(0.78, 0.56, 0.5), 0.65) : (h > 0.6 ? col * 1.3 : col));
-		col = mix(col * 0.85, crystal, smoothstep(0.0, 0.06, xt.x));
-		tilt += t3 * 0.1;
+		vec3 crystal = h < 0.1 ? col * 0.55 : (h > 0.86 ? mix(col, vec3(0.74, 0.55, 0.5), 0.35) : (h > 0.72 ? col * 1.14 : col));
+		col = mix(col * 0.95, crystal, smoothstep(0.0, 0.05, xt.x));
 	}
 	if (rough) {
-		tilt += bump(p, 3.0) * (style == 5 ? 0.25 : 0.55);
-		col *= 0.88 + fbm3(p * 1.3) * 0.24;
-		col *= mix(0.7, 1.0, smoothstep(0.18, 0.32, fbm3(p * 5.5)));  // pits
+		tilt += bump(p, 2.5) * (style == 5 ? 0.35 : 0.9) + bump(p, 9.0) * (style == 5 ? 0.12 : 0.3);
+		col *= 0.9 + fbm3(p * 1.3) * 0.2;
+		col *= mix(0.75, 1.0, smoothstep(0.16, 0.3, fbm3(p * 5.5)));  // pits
 	}
 	if (stain) {
 		float streak = fbm3(p * vec3(2.6, 0.22, 2.6) + vec3(0.0, fbm3(p * 0.5) * 0.6, 0.0));
 		col = mix(col, col * vec3(1.12, 0.78, 0.55), smoothstep(0.56, 0.7, streak) * 0.65);
 		col *= mix(1.0, 0.68, smoothstep(0.33, 0.2, streak));
-		col = mix(col, vec3(0.9, 0.89, 0.84), smoothstep(0.62, 0.74, fbm3(p * 0.7 + 11.0)) * 0.45);
+		col = mix(col, col * vec3(1.15, 1.13, 1.08), smoothstep(0.6, 0.75, fbm3(p * 0.7 + 11.0)) * 0.5);
 	}
 }
 
