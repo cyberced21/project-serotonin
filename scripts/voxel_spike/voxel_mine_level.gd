@@ -65,6 +65,9 @@ var _aim: Decal
 var _aim_frame := -100
 var _bit_meshes: Array[Mesh] = []
 var _bit_mats: Dictionary[int, Material] = {}
+## Each ore's own hit and crack sounds (loaded with the level, not mid-swing).
+var _ore_sounds: Dictionary[int, Array] = {}
+var _warmed := false
 ## For the player's feel (Player._impact_feel) and the bench.
 var last_impact := 1.0
 var last_dig_usec := 0
@@ -80,12 +83,23 @@ func _ready() -> void:
 	_make_bits()
 	_make_aim()
 	CHIP = _swatch(MineLayout.LEVELS[n]["rock"]).darkened(0.1)
+	for k in OreWall.ORES.size():
+		if k == 0:
+			continue
+		var pair := []
+		for what in ["pickaxe_hit", "crack_tip"]:
+			var path := "res://audio/mining/%s/%s.tres" % [String(OreWall.ORES[k]["item"]), what]
+			pair.append(load(path) if ResourceLoader.exists(path) else null)
+		_ore_sounds[k] = pair
 	SaveGame.register(StringName("mine_voxel%d" % n), self)
 
 
 func _process(_delta: float) -> void:
 	if _aim and _aim.visible and Engine.get_process_frames() - _aim_frame > 1:
 		_aim.visible = false
+	if not _warmed and terrain and mine.get("here") == n:
+		_warmed = true
+		_warm_up()
 	if terrain == null or (_pending_bites.is_empty() and _pending_cells.is_empty()):
 		return
 	if not _tool.is_area_editable(terrain.bounds):
@@ -400,10 +414,8 @@ func _dig_effects(info: HitInfo, at: Vector3, nrm: Vector3, r: float, struck: in
 	# the sound: ore rings; a slab comes away with a crack and a slump
 	var pitch := randf_range(0.95, 1.05)
 	var hit_layers: SoundLayers = HIT
-	if on_ore:
-		var kind_hit := "res://audio/mining/%s/pickaxe_hit.tres" % String(OreWall.ORES[struck]["item"])
-		if ResourceLoader.exists(kind_hit):
-			hit_layers = load(kind_hit)
+	if on_ore and _ore_sounds.has(struck) and _ore_sounds[struck][0]:
+		hit_layers = _ore_sounds[struck][0]
 	Sfx.play_at(hit_layers, world_at, pitch)
 	last_impact = 1.0
 	if slab:
@@ -427,8 +439,8 @@ func _dig_effects(info: HitInfo, at: Vector3, nrm: Vector3, r: float, struck: in
 			xp += int(OreWall.ORES[k]["xp"])
 			dropped += 1
 	if dropped > 0:
-		var crack := "res://audio/mining/%s/crack_tip.tres" % String(OreWall.ORES[ore_kind if ore_kind > 0 else 1]["item"])
-		Sfx.play_at(load(crack) if ResourceLoader.exists(crack) else CRACK, world_at, randf_range(0.97, 1.05), 2.0)
+		var crack: Resource = _ore_sounds.get(ore_kind, [null, null])[1]
+		Sfx.play_at(crack if crack else CRACK, world_at, randf_range(0.97, 1.05), 2.0)
 		HitFx.star(self, world_at + info.normal * 0.2, tint if tint.a > 0.0 else Color.WHITE, 0.5)
 		last_impact = maxf(last_impact, 1.3)
 	var gained := Skills.add_xp(&"mining", xp)
@@ -568,6 +580,57 @@ static func _swatch(uv: Vector2) -> Color:
 	return _palette.get_pixelv(Vector2i(uv * Vector2(_palette.get_size())))
 
 
+## Down here for the first time: draw every effect a swing can make once, out of sight, so the
+## renderer builds their shaders now and not on your first hit, slab or ore (each new one used to
+## cost a 30–40 ms frame). A tiny viewport with the main one's settings looks at them in the
+## empty space under the level for a few frames, then it all goes.
+func _warm_up() -> void:
+	var main := get_viewport()
+	var vp := SubViewport.new()
+	vp.size = Vector2i(64, 64)
+	vp.msaa_3d = main.msaa_3d
+	vp.screen_space_aa = main.screen_space_aa
+	vp.use_hdr_2d = main.use_hdr_2d
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var spot := Node3D.new()
+	add_child(spot)
+	var size := MineLayout.size(n)
+	spot.position = Vector3(size.x * CELL / 2, -6.0, size.y * CELL / 2)
+	var cam := Camera3D.new()
+	vp.add_child(cam)
+	add_child(vp)
+	cam.global_transform = Transform3D(Basis(), spot.global_position + Vector3(0, 0.3, 2.0)).looking_at(spot.global_position)
+	cam.current = true
+	var at := spot.global_position
+	HitFx.spawn(HIT_FX, spot, at, Vector3.BACK, Vector3.FORWARD, CHIP, Color(0, 0, 0, 0), 2.0, 4)
+	HitFx.spawn(HIT_FX, spot, at, Vector3.BACK, Vector3.FORWARD, CHIP, OreWall.ORES[_ore_kinds()[0]]["color"], 1.0, 4)
+	HitFx.star(spot, at, Color.WHITE, 0.5)
+	var keys: Array[int] = [0, FRESH]
+	keys.append_array(_ore_kinds())
+	for k in keys:
+		var m := MeshInstance3D.new()
+		m.mesh = _bit_meshes[0]
+		m.material_override = _bit_material(k)
+		Crumble.bit(spot, m, Transform3D(Basis(), at + Vector3(randf_range(-0.4, 0.4), 0.3, 0)), Vector3.BACK, HIT_FX, CHIP)
+	var big := MeshInstance3D.new()
+	big.mesh = _bit_meshes[0]
+	big.material_override = _bit_material(FRESH)
+	Crumble.slump(spot, big, Transform3D(Basis.from_scale(Vector3.ONE * 4.0), at), Vector3.BACK, HIT_FX, CHIP)
+	_gravel.add(at, 2, CHIP)
+	PopupText.spawn(spot, at + Vector3.UP * 0.4, "+0123456789 Crack! Broke through!", Color.WHITE, 9)
+	_aim.visible = true
+	_aim.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, Vector3.BACK)), at)
+	for i in 12:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	vp.queue_free()
+	_aim.visible = false
+	await get_tree().create_timer(3.0).timeout
+	if is_instance_valid(spot):
+		spot.queue_free()
+
+
 # --- breaking through ---------------------------------------------------------------------------
 
 ## Dug far enough into hidden cell `c`: the rest of it gives way in a few heaves, toward you from
@@ -588,12 +651,28 @@ func _break_through(c: Vector2i, from: Vector3, nrm: Vector3) -> void:
 	var voxels: Array = await _cell_voxels(c, true)
 	if not is_inside_tree():
 		return
-	var start := to_local(from)
-	voxels.sort_custom(func(a: Array, b: Array) -> bool:
-		return (Vector3(a[0]) * VOXEL).distance_squared_to(start) < (Vector3(b[0]) * VOXEL).distance_squared_to(start))
+	# toward you from where you broke in, in heaves: split by distance (a native sort of the
+	# distances; sort_custom with a lambda over ~3500 voxels was a 25 ms frame)
+	var start := to_local(from) / VOXEL
+	var dist := PackedFloat32Array()
+	dist.resize(voxels.size())
+	for i in voxels.size():
+		dist[i] = Vector3(voxels[i][0]).distance_squared_to(start)
+	var sorted := dist.duplicate()
+	sorted.sort()
 	var waves := 4
+	var parts: Array[Array] = []
+	var cuts := PackedFloat32Array()
 	for w in waves:
-		var part := voxels.slice(voxels.size() * w / waves, voxels.size() * (w + 1) / waves)
+		parts.append([])
+		cuts.append(sorted[mini(sorted.size() - 1, sorted.size() * (w + 1) / waves)] if not sorted.is_empty() else 0.0)
+	for i in voxels.size():
+		var w := 0
+		while w < waves - 1 and dist[i] > cuts[w]:
+			w += 1
+		parts[w].append(voxels[i])
+	for w in waves:
+		var part := parts[w]
 		_apply(part)
 		var mid := global_transform * (Vector3(part[part.size() / 2][0]) * VOXEL) if not part.is_empty() else from
 		for i in 3:
@@ -609,6 +688,7 @@ func _break_through(c: Vector2i, from: Vector3, nrm: Vector3) -> void:
 		if not is_inside_tree():
 			return
 	_shape.get("open")[c] = kind(c)
+	_carved[c] = true  # (already dug out: refresh() mustn't work its shape out again, a 30 ms frame)
 	_breaking.erase(c)
 	mine.on_broke_through(n, c, from)
 	opened_cell.emit(c)

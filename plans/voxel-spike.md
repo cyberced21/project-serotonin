@@ -230,19 +230,40 @@ not played by a person yet.
 
 | | Classic level 1 | Voxel level 1 |
 |---|---|---|
-| Standing in the way in | 8.33 ms mean, p99 14.4 | 6.3–7.4 ms mean, p99 12–18 |
-| Digging at a player's pace (a swing per 0.65 s) | | 8.1–9.2 ms mean, max 18–25 |
-| Digging flat out (per 0.3 s) | | 11.6–12.2 ms mean, max 21–38 |
+| Standing in the way in | 8.33 ms mean, p99 14.4 | 5.8–6.0 ms mean, p99 9–10 |
+| Digging at a player's pace (a swing per 0.65 s) | | 7.8–7.9 ms mean, max 16–17 |
+| Digging flat out (per 0.3 s) | | 9.0–9.1 ms mean, p99 13.5–13.7 |
+| Breaking through, digging all the while | | p50 8.1, p99 12–14, max 13–15 ms |
 | Script cost per dig | | ~0.15 ms carve + ~0.6 ms effects |
 | Memory on arrival | 1005 MB static, 1340 MB video | 1010 MB, 1340–1366 MB |
 | After ~130 bites | | +23 MB static, +14 MB video |
 
 Standing in the voxel level is *cheaper* than the box level (its ore wall panels have many
-pieces). The problem is **hitches while digging hard**: now and then a frame takes 30–80 ms right
-after a dig. It isn't the script (under 1 ms a dig), and switching voxel collision off didn't
-reliably remove it (`--probe-hitch`: one run of each, mixed results). The likeliest cause is
-meshing and collision upload when a bite crosses block edges and several 8 m blocks rebuild at
-once. **Profile this before going further**: it's the one thing here that hurts the feel.
+pieces).
+
+### The dig hitches (chased 2026-12-16)
+
+The first numbers had 30–80 ms frames while digging. There were three real causes, all fixed, and
+none of them was voxel meshing or collision (switching collision off changed nothing):
+
+1. **Shaders built on first use** (~35 ms on your first hit, first ore, first slab): each debris
+   material and effect compiled its pipeline the first time it was drawn. Now `_warm_up()` draws
+   every one of them once, in a 64 px viewport with the main one's settings, out of sight under
+   the level, the first time you're down there. The ore sounds are loaded with the level, not
+   from disk mid-swing.
+2. **The cave-in's order** (25 ms on its first heave): `sort_custom` with a GDScript lambda over
+   ~3500 voxels. Now a native sort of the distances.
+3. **The opened cell worked out again** (30 ms just after): when a break-through finished, the
+   level took the new cell for one opened some other way and recomputed its whole shape in one
+   frame. Now it's marked dug out first.
+
+The rest of the 50–60 ms frames were **the bench's own fault**: after a miss it stepped forward
+and counted those frames as part of the next dig. Fixed too.
+
+`--probe-hitch` (72 digs and a break-through, the camera at the face, with process, physics,
+render CPU/GPU and compile counts per slow frame) now finds no frame over 25 ms. One frame of
+about 30 ms still shows up while digging flat out (probably the bench teleporting the camera
+every dig); it's not in the probe.
 
 ## What's missing
 
@@ -260,6 +281,6 @@ once. **Profile this before going further**: it's the one thing here that hurts 
 ## Verdict
 
 Digging anywhere, leaving real holes, and caving into the next tunnel already feels more like
-mining than knocking pieces off a panel, at a lower standing cost. Before replacing the ore
-walls: **play it**, fix the dig hitches, and decide whether slabs need real falling chunks
-(a later Voxel Tools, or our own floating-chunk pass).
+mining than knocking pieces off a panel, at a lower cost, now without hitches. Before replacing
+the ore walls: **play it**, and decide whether slabs need real falling chunks (a later Voxel
+Tools, or our own floating-chunk pass).

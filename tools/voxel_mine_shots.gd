@@ -4,7 +4,7 @@ extends SceneTree
 ## times standing, digging at a player's pace and flat out, and through a break-through.
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/voxel_mine_shots.gd -- --save-root=user://voxel_mine --out=voxel
 ##   ... --out=classic --classic-mine     the same spots in the old box-and-panel level
-##   ... --probe-hitch     frame times digging a wall with voxel collision on, then off
+##   ... --probe-hitch     digs four walls (and through into a tunnel), logging where each slow frame's time went
 ## Saves to docs/images/voxel_spike/mine_<out>/. (No game class names: compiles before the autoloads.)
 
 const EYE := 1.6
@@ -64,31 +64,40 @@ func _run() -> void:
 		_eye(s[1], s[2])
 		await _wait(0.8)
 		await _shot(s[0])
-	if "--probe-hitch" in OS.get_cmdline_user_args():
+	if "--probe-break" in OS.get_cmdline_user_args():
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		var hidden: Array = []
+		for cell: Vector2i in load("res://scripts/mine_layout.gd").cells(0):
+			if l1.call("_diggable_cell", cell) and not mine.call("is_open", 0, cell):
+				hidden.append(cell)
 		var terrain: Node3D = l1.get("terrain")
-		for collide in [true, false, true, false]:
+		for i in 4:
+			var cell: Vector2i = hidden[i]
+			var collide := i % 2 == 0
 			terrain.set("generate_collisions", collide)
-			await _wait(1.0)
-			var vt: Object = terrain.call("get_voxel_tool")
+			_eye(Vector3((cell.x + 0.5) * 4.0 + 6.0, 0, (cell.y + 0.5) * 4.0), Vector3((cell.x + 0.5) * 4.0, 1.4, (cell.y + 0.5) * 4.0))
+			await _wait(1.5)
+			var at: Vector3 = l1.global_transform * Vector3((cell.x + 1) * 4.0, 1.4, (cell.y + 0.5) * 4.0)
+			l1.call("_break_through", cell, at, Vector3.RIGHT)
 			var worst := 0.0
-			var slow := 0
-			var start := c + Vector3(0, 1.4, 0) + Vector3(0, 0, 1.0 if collide else -1.0)
-			for i in 14:
-				var o: Vector3 = start + Vector3(0, sin(i * 1.3) * 0.5, 0)
-				var hit: Object = vt.call("raycast", l1.global_transform * o, Vector3.LEFT, 10.0)
-				if hit == null:
-					continue
-				var wp: Vector3 = terrain.global_transform * (Vector3(hit.get("position")) + Vector3(0.5, 0.5, 0.5))
-				l1.call("dig", load("res://scripts/hit_info.gd").new(wp, Vector3.RIGHT, terrain, wp + Vector3.RIGHT * 1.5))
-				var last := Time.get_ticks_usec()
-				for f in 10:
-					await process_frame
-					var now := Time.get_ticks_usec()
-					worst = maxf(worst, (now - last) / 1000.0)
-					slow += 1 if now - last > 25000 else 0
-					last = now
-			print("HITCH collisions=%s  worst frame %.1f ms, %d frames over 25 ms" % [collide, worst, slow])
+			var times := []
+			var last := Time.get_ticks_usec()
+			for f in 120:
+				await process_frame
+				var now := Time.get_ticks_usec()
+				times.append(snappedf((now - last) / 1000.0, 0.1))
+				worst = maxf(worst, (now - last) / 1000.0)
+				last = now
+			var idx := []
+			for f in times.size():
+				if times[f] > 15.0:
+					idx.append("%d:%.0f" % [f, times[f]])
+			times = idx
+			print("BREAK %s collisions=%s worst %.1f ms, frames over 15 ms (frame:ms): %s" % [cell, collide, worst, times])
+		quit()
+		return
+	if "--probe-hitch" in OS.get_cmdline_user_args():
+		await _probe_hitch(c)
 		quit()
 		return
 	if not voxel:
@@ -135,6 +144,7 @@ func _run() -> void:
 	await _perf("dig_pace", 6000, 650, c + Vector3(0.5, 0, 0.6), c + Vector3(0.4, 1.3, -4))
 	await _perf("dig_fast", 4000, 300, c + Vector3(0.5, 0, -0.4), c + Vector3(4, 1.3, -0.4))
 	# a break-through: dig south (5, 5) flat out and time the frames round it
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	var south := c + Vector3(0, 0, 0.8)
 	var worst := 0.0
 	var frames: Array[float] = []
@@ -149,12 +159,19 @@ func _run() -> void:
 			continue
 		guard += 1
 		l1.call("dig", load("res://scripts/hit_info.gd").new(hit["position"], hit["normal"], hit["collider"], camera.global_position))
+		last = Time.get_ticks_usec()  # (from the dig: a miss's step forward isn't the dig's frame)
 		for i in 8:
 			await process_frame
 			var now := Time.get_ticks_usec()
 			frames.append((now - last) / 1000.0)
 			if (now - last) > 30000:
-				print("SLOW frame %.1f ms (swing %d, frame %d)" % [(now - last) / 1000.0, guard, i])
+				var vp := root.get_viewport_rid()
+				print("SLOW frame %.1f ms (swing %d, frame %d, impact %.1f, breaking %d) render cpu %.1f gpu %.1f, physics %.1f, objects %d, compiles %d" % [
+					(now - last) / 1000.0, guard, i, l1.get("last_impact"), l1.get("_breaking").size(),
+					RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
+					RenderingServer.viewport_get_measured_render_time_gpu(vp), Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+					Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+					Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)])
 			last = now
 	for i in 60:
 		await process_frame
@@ -168,6 +185,68 @@ func _run() -> void:
 	print("MINE after digging: memory static %.1f MB  video %.1f MB  bites %d" % [mem[0], mem[1], l1.get("_bites").size()])
 	print("mine shots done")
 	quit()
+
+
+## Where a slow frame's time goes: digs south from the way in through a break-through, then flat
+## out at a wall, logging every frame over 25 ms with the main thread's process and physics time,
+## the renderer's CPU and GPU time, pipeline (shader) compiles, and the voxel terrain's stats.
+func _probe_hitch(c: Vector3) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var vp := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var terrain: Node3D = l1.get("terrain")
+	print("voxel stats keys: ", (terrain.call("get_statistics") as Dictionary).keys())
+	var compiles := func() -> float:
+		return Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH) \
+			+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION) \
+			+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS)
+	var plans := [[c + Vector3(0, 0, 0.8), Vector3(0, 0, 1), 18], [c + Vector3(0.5, 0, -0.4), Vector3(1, 0, -0.1), 18],
+		[c + Vector3(-0.5, 0, -0.4), Vector3(-1, 0, -0.3), 18], [c + Vector3(0.2, 0, -0.6), Vector3(0.2, 0, -1), 18]]
+	var slow := 0
+	var frames := 0
+	var sums := [0.0, 0.0, 0.0, 0.0, 0.0]
+	for plan: Array in plans:
+		var at: Vector3 = plan[0]
+		var dir: Vector3 = plan[1]
+		var swings := 0
+		var guard := 0
+		while (swings < plan[2] or (plan == plans[0] and not mine.call("is_open", 0, Vector2i(5, 5)))) and guard < 80:
+			guard += 1
+			_eye(at, at + dir * 4 + Vector3(0.4 * sin(swings * 1.3), 1.2 + 0.3 * cos(swings * 1.7), 0))
+			await process_frame
+			var hit := _aim()
+			if hit.is_empty() or (hit["position"] as Vector3).distance_to(camera.global_position) > 2.6:
+				at += dir * 0.5
+				continue
+			swings += 1
+			var c0: float = compiles.call()
+			l1.call("dig", load("res://scripts/hit_info.gd").new(hit["position"], hit["normal"], hit["collider"], camera.global_position))
+			var last := Time.get_ticks_usec()
+			for f in 6:
+				await process_frame
+				var now := Time.get_ticks_usec()
+				var dt := (now - last) / 1000.0
+				last = now
+				frames += 1
+				var proc := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+				var phys := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+				var rcpu := RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+				var rgpu := RenderingServer.viewport_get_measured_render_time_gpu(vp)
+				for i in 5:
+					sums[i] += [dt, proc, phys, rcpu, rgpu][i]
+				var c1: float = compiles.call()
+				if dt > 25.0:
+					slow += 1
+					var st: Dictionary = terrain.call("get_statistics")
+					print("SLOW %.1f ms  swing %d frame %d | nodes %d | process %.1f physics %.1f | render cpu %.1f gpu %.1f | compiles +%d | objects %d | voxel %s" % [
+						dt, swings, f, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+						Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+						RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
+						RenderingServer.viewport_get_measured_render_time_gpu(vp), int(c1 - c0),
+						Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), st])
+				c0 = c1
+	print("HITCH %d slow frames of %d; means: frame %.1f process %.1f physics %.1f render cpu %.1f gpu %.1f ms" % [slow, frames,
+		sums[0] / frames, sums[1] / frames, sums[2] / frames, sums[3] / frames, sums[4] / frames])
 
 
 ## Frame times over `ms` at a spot; a swing's dig every `every` ms (0: none).
@@ -202,6 +281,14 @@ func _perf(label: String, ms: int, every: int, at: Vector3, look: Vector3) -> vo
 
 func _aim() -> Dictionary:
 	var from := camera.global_position
+	if "--no-collision" in OS.get_cmdline_user_args() and voxel:  # (probe: aim by the voxels themselves)
+		var terrain: Node3D = l1.get("terrain")
+		terrain.set("generate_collisions", false)
+		var r: Object = terrain.call("get_voxel_tool").call("raycast", from, -camera.global_basis.z, 4.0)
+		if r == null:
+			return {}
+		var wp: Vector3 = terrain.global_transform * (Vector3(r.get("position")) + Vector3.ONE * 0.5)
+		return {"position": wp, "normal": camera.global_basis.z, "collider": terrain}
 	var q := PhysicsRayQueryParameters3D.create(from, from - camera.global_basis.z * 4.0, 1)
 	q.exclude = [player.get_rid()]
 	return player.get_world_3d().direct_space_state.intersect_ray(q)
