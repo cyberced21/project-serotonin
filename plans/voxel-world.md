@@ -423,6 +423,26 @@ the GPU device-lost crashes (gpu-device-removed), and the frame cost of both at 
   is as on `voxel-hill` (test_quarry, test_creek and test_dog's water checks fail there too;
   test_voxel_hill's east-face dig fails on `voxel-hill` too).
 
+### The two halves (decided 2026-12-17, after H1)
+
+The user widened H1's basin into a **mining half**: the map splits into the hand-built side (village,
+clearing, Pinewood, the lake, Goldmeadow) and one enormous diggable pit.
+
+- **The line** (page: docs/two-halves, https://claude.ai/artifact/SZx44wq5FhqeKoMuzfebgC): the
+  quarry, everything behind Frostpeak to the north edge, and the west side to the south edge, about
+  23% of the map. Frostpeak and Frostveil stay out (Terrain3D), and the line runs on Frostpeak's area
+  outline (radius 76). It's terrain shape `mining_half` (type `mining`) in
+  data/layout/hearthvale.json, editable in the map editor. The game doesn't read it yet.
+- **Inside: one big pit, shape C, canyon with mesas** (page: docs/big-pit,
+  https://claude.ai/artifact/GEpLAmVd4nNebETXizxTfn). Sheer walls drop about 45 m from the rim to a
+  flat floor (y ≈ −15), with big flat-topped rock islands (mesas) left standing inside, ore-rich,
+  to tunnel into. It replaces today's hills and the quarry's pit. The old mine and the quarry nodes
+  retire, as in H1.
+- **Still open:** the way in and down (the tunnel from the quarry road onto a ledge, or a ramp road
+  cut down the wall from the rim), and where the mesas stand. Next: rebuild H1's basin
+  (QuarryBasinShape, basin_generator) to the `mining_half` outline and the canyon. Expect H1's
+  per-frame cost to grow with an area about 2.5× bigger (the H5 perf pass).
+
 ---
 
 ## 5. Risks
