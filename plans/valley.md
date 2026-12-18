@@ -66,14 +66,36 @@ lined by its own trade, so what you're doing tells you which way to walk.
 - Where the groves and outcrops go on the valley floor.
 - The paths up onto the ridges for the views.
 
-## How it gets built (when the design holds)
+## How it gets built
 
-As a new map beside Hearthvale (the map maker's `data/maps.json`, `Maps`), so today's valley keeps
-working. Groundwork first:
+The user said "build the valley" on 2026-12-18. It's built as a new map, `valley`, beside Hearthvale
+(the map maker's `data/maps.json` and `Maps`). Hearthvale stays the map the game plays, and its land
+must come out the same after every phase (`generate_test_terrain.gd --dry-run --hash`). The valley
+is played with `-- --map=valley`. Each phase gets its own commit.
 
-- The areas' fixed sizes in `WorldMap` (village bowl, quarry walls, Frostpeak's radius, the
-  Pinewood) become per map.
-- The side canyon is a VoxelHill canyon sized to it.
-- The land gets a point every half metre. Terrain3D's `vertex_spacing` 0.5 means `Maps.TILE`
-  and the generator's one-pixel-a-metre grid change. That was step 2 of
-  [terrain-detail.md](terrain-detail.md).
+The map is 384 × 512 m, from (-128, -256). That's 3 × 4 Terrain3D regions of 128 m at 0.5 m
+spacing. The valley's own 300 × 420 m sits inside it with hills round it. In world coordinates
+(x east, z south) the valley runs x -86..214, z -210..210, and the green is at (46, 4).
+
+1. **Finer land:** each map has its own vertex spacing (`Maps.spacing()`: Hearthvale 1 m, the
+   valley 0.5 m), and a tile is `region_size × spacing`. The generator works on a grid of
+   `spacing`. So do the map export, the map data, the editor's picture and Main's Terrain3D.
+2. **The valley's map and land:** `tools/valley/make_layout.py` writes the valley's layout from one
+   list of coordinates. The design is kept in one place, so redrawing it means editing one file and
+   running it again. The generator gets a `valley` base shape (`scripts/valley_land.gd`): the long
+   floor, the canyon ridge, the wooded east ridge, the pass, the hills round the edge and
+   Frostpeak. The layout's own shapes add the lake, the river, the falls' cliff and the flats.
+3. **Village and places:** the green with its four lanes, the 21 buildings standing as drawn,
+   walkways, roads (pass → green, the canyon gap, the bridge, the lake path), Goldmeadow, the
+   Pinewood, the watermill, the orchard and the haven.
+4. **The side canyon:** the voxel canyon on any map with a `mining` shape. Its mesas, ramp and cave
+   are read from the layout instead of Hearthvale's constants. On the valley, the ramp comes down
+   through the gap by the village.
+5. **The north end:** the falls off Frostpeak into Stillwater, the Veiled Hollow behind them, and
+   the river leaving the lake.
+6. **Checked:** a valley test (the places where drawn, no building on a slope, the roads joined,
+   the canyon live), the full suite with Hearthvale unchanged, load time and frame time, and
+   pictures from above.
+
+Left for picks on a page: the clock tower's look, and the smoke and lit windows (if today's aren't
+enough).
