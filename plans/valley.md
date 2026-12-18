@@ -99,3 +99,34 @@ spacing. The valley's own 300 × 420 m sits inside it with hills round it. In wo
 
 Left for picks on a page: the clock tower's look, and the smoke and lit windows (if today's aren't
 enough).
+
+## As built (2026-12-18)
+
+Phases 1–5 are built, and the checks in phase 6 that run headless pass. The commits are e1ef2b9
+(finer land), aa3d1cc (the canyon per map), 12a9117 (the valley's land shape, layout maker and test)
+and 44d2846 (generated and baked). Play it with `-- --map=valley`. Hearthvale stays the active map,
+and its land hash is unchanged.
+
+- **Redrawing:** edit `tools/valley/make_layout.py` (the design in local coordinates; world = local
+  + (-86, -210)), run it, then run `generate_test_terrain.gd -- --map=valley` and
+  `bake_layout.gd -- --map=valley`.
+- **Land:** `scripts/valley_land.gd`. The floor falls from 9 m at the lake end to 0.6 m at the pass.
+  The canyon gap is cut out to the canyon's rim. Frostpeak is a cone with crags up top. The pass
+  saddle is at (182, 446), and the river leaves the valley west of it. The pass road crosses the
+  river once, on a bridge (River builds one wherever a road crosses).
+- **Water:** Stillwater is 4 m deep at its own level (6.6). The river steps down in four drops. The
+  falls and the Veiled Hollow were moved from Hearthvale onto the lake's north shore. Each map now
+  has its own baked cave shell (`data/maps/<id>/<cave>_shell.res`), so Hearthvale's is untouched.
+- **Village:** all 21 buildings stand on level pads with none overlapping (`settle()` pushes them
+  apart and keeps them 9 m beyond the river's half width). The ore store moved off the ridge's slope.
+  The mill faces its wheel to the river.
+- **Changed from the design:** Goldmeadow lies between the canyon ridge and the pass road, on its
+  crop ground, with 30 wheat (about 25 fit between the tracks) and 34 barley. The haven sits on the
+  wooded ridge's flank at (244, 196), not its crest: the path to it climbed at 73%, and it's 49% now
+  over 18 m.
+- **Checks:** test_valley passes. The full suite is 49 passed, 5 failed. Dog, creek, voxel_hill and
+  trophies are the known failures; movement fails only when run 4 at once and passes alone. The
+  world comes in headless in 10.4 s, and the canyon builds in 0.56 s.
+- **Not done yet:** the frame rate and the pictures from above need a game window (ask first). The
+  picks for the clock tower's look and for smoke and lit windows. Playing it.
+

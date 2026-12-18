@@ -174,8 +174,9 @@ work digging builds on).
    - Designed from scratch 2026-12-18: [valley.md](valley.md). One long valley, 300 × 420 m,
      entered over a pass at the low end with the whole valley in view. It has a side canyon west,
      the Pinewood on a ridge east, and Frostpeak, the falls and the lake at the far end. A river
-     runs down the middle, the village is halfway up and the fields are at the entry. Not built yet.
-     The design may still change.
+     runs down the middle, the village is halfway up and the fields are at the entry.
+   - Built 2026-12-18 as the map `valley` (`-- --map=valley`; Hearthvale stays active): land,
+     village, canyon, falls and cave, test_valley passing. Not played yet, frame rate not measured.
 6. **Motion and atmosphere.**
 7. **The morning reveal.**
 8. **Wildlife.**
