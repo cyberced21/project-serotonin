@@ -81,8 +81,27 @@ Applies to every gathering action: trees, rocks, canyon digging, maybe fishing l
 A small test scene with one of each thing (trees, rocks, a voxel wall, ledges to mantle, grapple
 targets, gaps to fling across), so a mechanic can be tried without loading the whole valley.
 
+### Life and finish — in this order
+
+1. **Terrain shape.** Finer terrain, hand-sculpted landmarks, rock outcrops and small detail; no
+   blobby hills or hard seams. Done while the smaller map is laid out again.
+2. **Motion and atmosphere.** Wind in grass and trees, drifting leaves and pollen, fireflies at
+   night, chimney smoke, ripples and splashes.
+3. **Wildlife.** Birds lifting off as you pass, deer and rabbits at the wood's edge, fish jumping,
+   crows on fence posts.
+4. **Villagers with routines.** Walking to work, chatting, the tavern at dusk, reacting to you and
+   to finished projects.
+
+### Session — one day per sitting
+
+- One in-game day (20 minutes) is a sitting: plan at the noticeboard in the morning, gather through
+  the day, turn things in at dusk, tavern or home at night, sleep. Sleeping saves and is the natural
+  place to stop. You're never forced to sleep.
+- **Upgrades and projects build overnight, but you see them build.** In the morning each one plays
+  its build-up moment (like the villager houses' upgrade animation) where you can watch it: a
+  short morning reveal, skippable. That moment is the day's payoff.
+
 ## Still to decide
 
-- Life and finish: what makes the world feel alive, and how the terrain gets less rough.
-- Session shape: how long a sitting is, and what you have to show for it at the end.
-- Then: check every existing system (canyon, village, projects, gathering, levels) against this.
+- Check every existing system (canyon, village, projects, gathering, levels) against this.
+- The build order, as a phased plan.
