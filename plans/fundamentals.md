@@ -101,7 +101,28 @@ targets, gaps to fling across), so a mechanic can be tried without loading the w
   its build-up moment (like the villager houses' upgrade animation) where you can watch it: a
   short morning reveal, skippable. That moment is the day's payoff.
 
+## Build order
+
+Feel first, in the playground; then the world. Built on `claude/pensive-mendel-66fdb4` (the voxel
+work digging builds on).
+
+1. **The playground** — built 2026-12-18. `scenes/playground/playground.tscn` (Playground on the
+   main menu in debug builds, or `godot --path . res://scenes/playground/playground.tscn`). Loads in
+   about a second, always fresh, every tool at its best tier, F9 starts over, falling off puts you
+   back. A 96 m square: each tree and each rock in rows, a 16 m block of voxel rock to dig with a
+   tunnel in, steps 0.5–2.5 m, platforms with 2–8 m gaps, posts 6–20 m with a beam between two.
+   Checked by `tools/test_playground.gd`.
+2. **Movement:** mantling, the higher jump, the momentum grapple.
+3. **Gathering skill:** rhythm, and several weak-spot styles side by side on trees and rocks.
+4. **Digging rebuilt** to the Deep Rock Galactic bar on the playground's block.
+5. **The smaller valley,** laid out again at 350–400 m with the finer terrain shape.
+6. **Motion and atmosphere.**
+7. **The morning reveal.**
+8. **Wildlife.**
+9. **Villagers.**
+
+The Goldmeadow farm (H4, its own branch) was placed on the 768 m map; step 5 moves it.
+
 ## Still to decide
 
 - Check every existing system (canyon, village, projects, gathering, levels) against this.
-- The build order, as a phased plan.
