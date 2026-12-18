@@ -41,6 +41,7 @@ func _run() -> void:
 	var worst := 0.0
 	var risen := 0
 	var rimmed := 0
+	var trench := 0.0
 	for i in outline.size():
 		var a: Vector2 = outline[i]
 		var b: Vector2 = outline[(i + 1) % outline.size()]
@@ -51,9 +52,13 @@ func _run() -> void:
 			var q := p + n * 3.5 if float(shape.call("edge_distance", p.x + n.x * 3.5, p.y + n.y * 3.5)) > 0.0 else p - n * 3.5
 			if shape.call("rimmed", q.x, q.y):
 				rimmed += 1
+				# (1.2 m out Terrain3D's cells round its hole are gone: the voxels mustn't sink there yet)
+				var o := p - n * 1.2 if float(shape.call("edge_distance", p.x + n.x * 1.2, p.y + n.y * 1.2)) > 0.0 else p + n * 1.2
+				trench = maxf(trench, float(gen.call("heightmap", o.x, o.y)) - float(gen.call("height", o.x, o.y)))
 				risen += 1 if float(gen.call("height", q.x, q.y)) > float(gen.call("heightmap", q.x, q.y)) + 3.0 else 0
 	_check(worst < 0.01, "the voxel ground meets the heightmap at the outline (worst %.3f m)" % worst)
 	_check(rimmed > 60 and risen >= rimmed * 0.9, "the rim rises 3.5 m in (%d of %d)" % [risen, rimmed])
+	_check(trench < 0.06, "no trench just outside the seam (deepest %.2f m under the heightmap)" % trench)
 	var edge_h: float = data.call("get_height", Vector3(-65.8, 0, 120))  # (just outside, on the east side)
 	_check(absf(edge_h - float(gen.call("heightmap", -65.8, 120.0))) < 0.05, "and the sampled heightmap is Terrain3D's (%.2f)" % edge_h)
 	var beyond := -INF

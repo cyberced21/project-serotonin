@@ -18,12 +18,15 @@ var out := "res://docs/images/quarry_basin/after"
 var perf := true
 var shots := true
 var soak := 0.0
+var only: PackedStringArray = []  # (--only=a,b: just those shots)
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = "res://docs/images/quarry_basin/" + a.trim_prefix("--out=")
+		elif a.begins_with("--only="):
+			only = a.trim_prefix("--only=").split(",")
 		elif a == "--no-perf":
 			perf = false
 		elif a == "--no-shots":
@@ -56,6 +59,8 @@ func _run() -> void:
 		print("BASIN generated and meshed %d ms after the world started loading; engine %s" % [Time.get_ticks_msec() - t_load, _engine_stats()])
 	await _wait(2.0)
 	var mem := _memory()
+	if basin and "--x-hidevox" in OS.get_cmdline_user_args():
+		basin.get("terrain").visible = false
 	print("BASIN memory static %.1f MB  video %.1f MB" % [mem[0], mem[1]])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 
@@ -75,6 +80,8 @@ func _run() -> void:
 			["quarry_floor", Vector3(-118.0, 0, 88.0), Vector3(-160.0, 12, 40.0)],
 			["cave_mouth", Vector3(-168.0, 0, -12.0), Vector3(-160.0, 1.0, -20.0)],
 		]:
+			if not only.is_empty() and not s[0] in only:
+				continue
 			var look: Vector3 = s[2]
 			if look.y < 2.0 or s[0] in ["rim_east_seam"]:
 				look.y += _h(look)
@@ -104,7 +111,13 @@ func _run() -> void:
 				["basin", Vector3(-118.0, 0, 88.0), Vector3(-160.0, 12, 40.0)],
 				["rim", Vector3(-150.0, 0, 150.0), Vector3(-150.0, 30, 171.0)]]:
 			_eye(p[1], p[2])
-			await _wait(2.5)
+			# (a teleport: the voxel engine re-meshes round the new spot first; then the steady cost)
+			var t0 := Time.get_ticks_msec()
+			await _wait(0.5)
+			while _voxel_tasks() > 0 and Time.get_ticks_msec() - t0 < 30000:
+				await process_frame
+			print("  SETTLE %s: voxel work done %d ms after the jump" % [p[0], Time.get_ticks_msec() - t0])
+			await _wait(1.0)
 			await _frames(p[0], 4000, false)
 		var at := Vector3(-112.0, 0.0, 92.0)
 		at.y = _h(at)
@@ -115,17 +128,35 @@ func _run() -> void:
 		print("BASIN memory after: static %.1f MB  video %.1f MB" % [mem[0], mem[1]])
 
 	if soak > 0.0:
+		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		# round the basin at a run (8 m/s), 14 m up, looking in: both grounds drawing, the voxels
+		# re-meshing as you go; frame times as a player moving through would see them
 		var end := Time.get_ticks_msec() + int(soak * 1000.0)
 		var t := 0.0
-		var frames := 0
+		var times: Array[float] = []
+		var last := Time.get_ticks_usec()
+		var hitches := 0
 		while Time.get_ticks_msec() < end:
-			t += 0.004
-			var p := Vector3(-150.0 + cos(t) * 110.0, 0.0, 30.0 + sin(t) * 150.0)
+			var p := Vector3(-150.0 + cos(t) * 80.0, 0.0, 30.0 + sin(t) * 110.0)
 			_eye(Vector3(p.x, _h(p) + 14.0, p.z), Vector3(-150.0, 20.0, 30.0))
 			await process_frame
-			frames += 1
-		print("SOAK %.0f s, %d frames, no device loss" % [soak, frames])
+			var now := Time.get_ticks_usec()
+			var dt := (now - last) / 1000000.0
+			last = now
+			times.append(dt * 1000.0)
+			hitches += 1 if dt > 0.05 else 0
+			if dt > 0.1 and hitches % 10 == 1:  # (where a long frame went: scripts, physics, the renderer's CPU side)
+				print("  SOAK HITCH %.0f ms: process %.1f  physics %.1f  render cpu %.1f  gpu %.1f ms, voxel tasks %s" % [dt * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()), _engine_stats().get("tasks", {})])
+			t += 8.0 * minf(dt, 0.1) / 95.0  # (≈ 8 m/s round an ellipse ~95 m across on average)
+		times.sort()
+		var mean := 0.0
+		for x in times:
+			mean += x
+		mean /= times.size()
+		print("SOAK %.0f s at a run, %d frames, no device loss: mean %.2f ms  p50 %.2f  p99 %.2f  max %.2f ms, %d frames over 50 ms" % [
+			soak, times.size(), mean, times[times.size() / 2], times[int(times.size() * 0.99)], times[-1], hitches])
 	print("BASIN done")
 	quit()
 
@@ -160,6 +191,9 @@ func _frames(label: String, ms: int, digging: bool, at := Vector3.ZERO) -> void:
 		await process_frame
 		var now := Time.get_ticks_usec()
 		times.append((now - last) / 1000.0)
+		if times[-1] > 50.0:  # (a hitch: when, and what the voxel engine and the renderer were doing)
+			print("  HITCH %s %.0f ms at frame %d: voxel tasks %d, draw calls %d, %s" % [label, times[-1], times.size(), _voxel_tasks(),
+				int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), _engine_stats().get("tasks", {})])
 		last = now
 	times.sort()
 	var mean := 0.0

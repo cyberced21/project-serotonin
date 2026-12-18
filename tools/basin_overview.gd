@@ -9,6 +9,7 @@ static var Z0 := -140
 static var W := 280
 static var H := 340
 static var PX := 2
+static var PLAIN := false  # (--plain: no basin tint, no quarry rings or markers)
 
 
 func _init() -> void:
@@ -19,6 +20,8 @@ func _init() -> void:
 		elif a.begins_with("--rect="):  # x0,z0,w,h,px
 			var r := a.substr(7).split(",")
 			X0 = int(r[0]); Z0 = int(r[1]); W = int(r[2]); H = int(r[3]); PX = int(r[4])
+		elif a == "--plain":
+			PLAIN = true
 		elif a.begins_with("--probe="):  # x,z;x,z…: print heights
 			for pr in a.substr(8).split(";"):
 				var xz := pr.split(",")
@@ -44,7 +47,7 @@ func _init() -> void:
 			var c := Color(0.35, 0.55, 0.3).lerp(Color(0.85, 0.82, 0.78), t) * shade
 			if int(floor(h)) % 5 == 0 and absf(h - floor(h)) < 0.18:
 				c = c.darkened(0.25)  # contour every 5 m
-			if QuarryBasinShape.inside(x, z):
+			if not PLAIN and QuarryBasinShape.inside(x, z):
 				c = c.lerp(Color(0.9, 0.5, 0.2), 0.18)
 			img.set_pixel(px, pz, c)
 	# roads
@@ -60,7 +63,7 @@ func _init() -> void:
 			var at := Vector2(r["at"][0], r["at"][1])
 			_ring(img, at, float(r["radii"][0]), Color(0.3, 0.6, 1.0))
 	_ring(img, Vector2(-51, 34), 7, Color(0.3, 0.5, 1.0))
-	for rr in [63, 55, 45, 35, 25, 15]:
+	for rr in ([] if PLAIN else [63, 55, 45, 35, 25, 15]):
 		_ring(img, Vector2(-118, 88), rr, Color(0.5, 0.3, 0.2))
 	_dot(img, Vector2(-65, 61), Color.RED, 3)
 	_dot(img, Vector2(-128.6, 98.6), Color.MAGENTA, 3)
@@ -80,8 +83,8 @@ func _init() -> void:
 
 static func _heights() -> Dictionary:
 	var out := {}
-	for rx in [-1, 0]:
-		for rz in [-1, 0]:
+	for rx in [-1, 0, 1]:
+		for rz in [-1, 0, 1]:
 			var path := "res://terrain_data/terrain3d%s%s.res" % [("-%02d" % -rx) if rx < 0 else ("_%02d" % rx), ("-%02d" % -rz) if rz < 0 else ("_%02d" % rz)]
 			var reg: Resource = load(path)
 			var img: Image = reg.call("get_height_map")

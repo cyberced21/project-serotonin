@@ -16,12 +16,19 @@ const RIM_VARY := 3.0
 const RIM_RISE := 2.5
 const RIM_CREST := 3.8
 const RIM_W := 8.0
-## How deep the voxels sink under the heightmap outside the outline (m), and over how far.
+## How deep the voxels sink under the heightmap outside the outline (m), from how far out, and
+## over how far. Not right at the outline: Terrain3D drops every 1 m cell that touches its hole, so
+## up to ~1.4 m out the voxels are the only ground drawn and must stay on the heightmap (sunk at
+## once, they left a dark trench along the seam).
 const SINK := 3.0
+const SINK_FROM := 2.0
 const SINK_W := 2.0
+## Just under the heightmap outside (m), so the two grounds don't flicker where both draw.
+const TUCK := 0.04
 ## Past the sunk skirt the voxels are air: the terrain's bounds round out to whole chunks (to x 0
-## and further), and ground out there would stand in Terrain3D's way.
-const SKIRT := SINK_W + 2.0
+## and further), and ground out there would stand in Terrain3D's way. On the world's west edge
+## (no rim, no Terrain3D past it) they stop at the outline.
+const SKIRT := SINK_FROM + SINK_W + 2.0
 const NONE := -1000.0
 ## The tunnel in from the quarry road: its line (m, floor height + TUNNEL_R / 1.6 so the floor is
 ## at the given y) and radius. Its mouth sits on the outline beside the road's end (≈ -65, 61).
@@ -94,7 +101,7 @@ func _make_grids() -> void:
 			var wx := float(heights_origin.x + x)
 			var wz := float(heights_origin.y + z)
 			var d := Shape.edge_distance(wx, wz)
-			grid_h[z * heights_size.x + x] = NONE if d < -SKIRT else heights[z * heights_size.x + x] + rim(wx, wz, d)
+			grid_h[z * heights_size.x + x] = NONE if d < -SKIRT or (d < 0.0 and not Shape.rimmed(wx, wz)) else heights[z * heights_size.x + x] + rim(wx, wz, d)
 	for z in heights_size.y:
 		for x in heights_size.x:
 			var i := z * heights_size.x + x
@@ -137,7 +144,7 @@ func heightmap(x: float, z: float) -> float:
 ## The rim's height over the heightmap `d` m in from the outline (negative: sunk, outside it).
 func rim(x: float, z: float, d: float) -> float:
 	if d <= 0.0:
-		return -SINK * smoothstep(0.0, SINK_W, -d)
+		return -TUCK * smoothstep(0.0, 0.3, -d) - SINK * smoothstep(SINK_FROM, SINK_FROM + SINK_W, -d)
 	if not Shape.rimmed(x, z) or d >= RIM_W:
 		return 0.0
 	var top := RIM_H + _rim.get_noise_2d(x, z) * RIM_VARY

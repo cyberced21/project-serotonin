@@ -22,8 +22,8 @@ const BASIN_BEDROCK := -30.0
 const FALL_CATCH_Y := -110.0  # (below Mine.LEVEL_Y's deepest level, -80)
 const HOLE_IN := 0.5
 ## The sampled heightmap: a metre past the voxels' box all round.
-const HEIGHTS_ORIGIN := Vector2i(-262, -126)  # (the outline's box and the generator's skirt, and a bit)
-const HEIGHTS_SIZE := Vector2i(210, 304)
+const HEIGHTS_ORIGIN := Vector2i(-264, -128)  # (the outline's box and the generator's skirt, and a bit)
+const HEIGHTS_SIZE := Vector2i(214, 308)
 const FILE := "basin_voxels.sqlite"
 const BOULDERS := ["res://models/frostveil/boulder_b.glb", "res://models/frostveil/boulders.glb", "res://models/scenery/boulder_big.glb"]
 ## Boulders along the rim's foot: one every so many metres, and kept this far from the tunnel's mouth.
