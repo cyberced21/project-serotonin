@@ -29,12 +29,14 @@ const SPAWN := Vector2(-40.0, 6.0)
 
 ## Each layer and ore (HillGenerator's indices): its name, the pick tier it needs, XP a bite, the
 ## colour its chips and bits fly in, what digging it gives and how many of its voxels make one
-## (per 0: nothing). Ores (phase 2) give their ore, and ring when struck nearby (ORE_RING).
+## (per 0: nothing). Ores (phase 2) give their ore, and ring when struck nearby (ORE_RING). Stone's
+## "per" set by tools/bench_dig_pace.gd (H2): about 7 swings a stone with the pick a layer needs,
+## about one with the best.
 const LAYERS := [
 	{"name": "Soil", "tier": 0, "xp": 1, "chip": Color(0.36, 0.27, 0.19), "item": &"stone", "per": 0},
-	{"name": "Sandstone", "tier": 0, "xp": 2, "chip": Color(0.74, 0.6, 0.42), "item": &"stone", "per": 14},
-	{"name": "Limestone", "tier": 1, "xp": 4, "chip": Color(0.72, 0.7, 0.64), "item": &"stone", "per": 12},
-	{"name": "Granite", "tier": 2, "xp": 6, "chip": Color(0.46, 0.46, 0.49), "item": &"stone", "per": 10},
+	{"name": "Sandstone", "tier": 0, "xp": 2, "chip": Color(0.74, 0.6, 0.42), "item": &"stone", "per": 8},
+	{"name": "Limestone", "tier": 1, "xp": 4, "chip": Color(0.72, 0.7, 0.64), "item": &"stone", "per": 8},
+	{"name": "Granite", "tier": 2, "xp": 6, "chip": Color(0.46, 0.46, 0.49), "item": &"stone", "per": 7},
 	{"name": "Coal", "tier": 0, "xp": 4, "chip": Color(0.12, 0.12, 0.13), "item": &"coal", "per": 3, "sound": "coal"},
 	{"name": "Copper ore", "tier": 0, "xp": 5, "chip": Color(0.35, 0.6, 0.45), "item": &"ore", "per": 3, "sound": "iron"},
 	{"name": "Iron ore", "tier": 1, "xp": 8, "chip": Color(0.55, 0.3, 0.18), "item": &"iron", "per": 3, "sound": "iron"},

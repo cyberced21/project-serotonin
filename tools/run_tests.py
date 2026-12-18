@@ -41,7 +41,7 @@ EXTRA: list[str] = []
 def run(name: str) -> tuple[str, float, bool, str]:
     root = SAVE_ROOT.get(name, f"user://test_run/{name}")
     pace = [] if REAL_TIME else ["--fixed-fps", "60", "--audio-driver", "Dummy"]
-    cmd = [GODOT, "--headless", *pace, "--path", ROOT, "-s", f"res://tools/{name}.gd", "--", f"--save-root={root}", *(["--fresh-hill"] if name.startswith("test_voxel_hill") else [] if name.startswith("test_voxel") else ["--classic-mine"]), *EXTRA]
+    cmd = [GODOT, "--headless", *pace, "--path", ROOT, "-s", f"res://tools/{name}.gd", "--", f"--save-root={root}", *(["--fresh-hill"] if name.startswith("test_voxel_hill") or name == "test_dig_talents" else [] if name.startswith("test_voxel") else ["--classic-mine"]), *EXTRA]
     start = time.monotonic()
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT)
