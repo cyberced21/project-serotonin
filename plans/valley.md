@@ -127,6 +127,12 @@ and its land hash is unchanged.
 - **Checks:** test_valley passes. The full suite is 49 passed, 5 failed. Dog, creek, voxel_hill and
   trophies are the known failures; movement fails only when run 4 at once and passes alone. The
   world comes in headless in 10.4 s, and the canyon builds in 0.56 s.
-- **Not done yet:** the frame rate and the pictures from above need a game window (ask first). The
-  picks for the clock tower's look and for smoke and lit windows. Playing it.
+- **Pictures and frame rate** (`tools/valley_shots.gd`, a window on screen 2, 2026-12-18): from the
+  pass, the green and the lanes the valley reads as drawn. From the air, Terrain3D's flat
+  background plane shows past the 30 m edge hills. The frame rate was measured while a game held
+  the GPU at about 75%, so it isn't a real number: the valley got 10–42 fps (GPU 18–86 ms) and
+  Hearthvale got 10–20 fps at the same time. The valley costs no more than Hearthvale. Measure it
+  again with nothing else running.
+- **Not done yet:** a clean frame-rate run, and the picks for the clock tower's look and for smoke
+  and lit windows. Playing it.
 
