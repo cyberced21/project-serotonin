@@ -321,10 +321,15 @@ func ground_ready(p: Vector3) -> bool:
 func _cut_hole() -> void:
 	var data := _terrain3d.data
 	var grid: PackedFloat32Array = _gen.get("grid_d")
-	for z in _heights_size.y:
-		for x in _heights_size.x:
-			if grid[z * _heights_size.x + x] > HOLE_IN:
-				data.set_control_hole(Vector3(_heights_origin.x + x, 0.0, _heights_origin.y + z), true)
+	# (the grid is a metre a cell; the land's vertices may be finer: each takes its nearest cell's)
+	var step := _terrain3d.vertex_spacing
+	var per := maxi(roundi(1.0 / step), 1)
+	for z in _heights_size.y * per:
+		for x in _heights_size.x * per:
+			var gx := mini(roundi(x * step), _heights_size.x - 1)
+			var gz := mini(roundi(z * step), _heights_size.y - 1)
+			if grid[gz * _heights_size.x + gx] > HOLE_IN:
+				data.set_control_hole(Vector3(_heights_origin.x + x * step, 0.0, _heights_origin.y + z * step), true)
 				holes += 1
 	data.update_maps(Terrain3DRegion.TYPE_CONTROL, true, false)
 	var col: Object = _terrain3d.get_collision()

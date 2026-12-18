@@ -262,6 +262,10 @@ var _ramp_span: Array[float] = []  # per quarry wall: angle its ramp covers
 var _layout_terrain: Array = []  # the map editor's terrain shapes
 var _layout_caves: Array = []  # the layout's caves (plans/frostveil.md): their mouths are cut out of the land
 var _layout_roads: Array = []    # ...its roads and paths, as WorldMap.road_spec makes them
+## The long valley's land (plans/valley.md: the layout's `valley`): on such a map it is the base the
+## shapes go on, in place of Hearthvale's bowl, hills, peak, rim and biome lifts. Null elsewhere.
+const VALLEY_LAND := preload("res://scripts/valley_land.gd")
+var _valley: RefCounted = null
 
 
 func _initialize() -> void:
@@ -309,8 +313,9 @@ func _run() -> void:
 	for y in SZ:
 		for x in SX:
 			var w := _world(x, y)
-			h[y * SX + x] = _biomes(w, base[y * SX + x]) + (_peak(w) + _rim(w)) * _off_quarry(w)
-	_glades(h)
+			h[y * SX + x] = base[y * SX + x] if _valley else _biomes(w, base[y * SX + x]) + (_peak(w) + _rim(w)) * _off_quarry(w)
+	if _valley == null:
+		_glades(h)
 	_cliff_mask.resize(SX * SZ)
 	_layout_shapes(h)
 	_level_pads(h)
@@ -426,6 +431,9 @@ func _setup() -> void:
 	if layout is Dictionary:
 		_layout_terrain = layout.get("terrain", [])
 		_layout_caves = layout.get("caves", [])
+		_valley = VALLEY_LAND.new()
+		if not _valley.setup(layout.get("valley", {}), Vector2(ORIGIN.x, ORIGIN.z), Vector2(MX, MZ)):
+			_valley = null
 		for p in LayoutWater.ponds():  # (a built-in pond the layout has: as the layout has it)
 			for k in _ponds.size():
 				if _ponds[k]["id"] == p.get("id"):
@@ -482,6 +490,11 @@ func _world(x: int, y: int) -> Vector2:
 ## down to the clearing, the village and the lake basin, valleys along the paths between them,
 ## and the ponds.
 func _height(w: Vector2) -> float:
+	if _valley:
+		var v: float = _valley.height(w)
+		for pond in _ponds:
+			v = _pond(w, v, pond, _shore)
+		return v
 	# a product, not a min: where two places' rims meet there's no crease
 	var outside := _rise(w, CLEARING_CENTER, CLEARING_RADIUS, HILL_RAMP) 			* _rise(w, VILLAGE_CENTER, VILLAGE_RADIUS, VILLAGE_RAMP) 			* _rise(w, LAKE_BASIN["center"], LAKE_BASIN["radius"], LAKE_BASIN["ramp"])
 	for path in _valleys:

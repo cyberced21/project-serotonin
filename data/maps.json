@@ -1,6 +1,13 @@
 {
 	"active": "hearthvale",
 	"maps": [
-		{"id": "hearthvale", "name": "Hearthvale"}
+		{
+			"id": "hearthvale",
+			"name": "Hearthvale"
+		},
+		{
+			"id": "valley",
+			"name": "The valley"
+		}
 	]
 }
