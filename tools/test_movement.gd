@@ -181,6 +181,15 @@ func _grapple_up() -> void:
 ## Hook the block's face high up from far back, let go halfway: you keep flying.
 func _fling() -> void:
 	await _put(Vector3(-8, 0.05, -9), Vector3(12, 12, -9))
+	var eye: Vector3 = player.get("camera").global_position
+	var tw := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - tw < 10000:  # (the far face's collision is meshed last)
+		var q := PhysicsRayQueryParameters3D.create(eye, Vector3(12, 12, -9) + (Vector3(12, 12, -9) - eye).normalized(), 1)
+		q.exclude = [player.get_rid()]
+		if not player.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			break
+		player.velocity = Vector3.ZERO
+		await physics_frame
 	Input.action_press("grapple")
 	await _frames(32)
 	var v0 := Vector2(player.velocity.x, player.velocity.z).length()
@@ -197,6 +206,15 @@ func _fling() -> void:
 ## Jump while hooked: let go with a kick up.
 func _jump_off() -> void:
 	await _put(Vector3(-8, 0.05, -9), Vector3(12, 12, -9))
+	var eye: Vector3 = player.get("camera").global_position
+	var tw := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - tw < 10000:  # (the far face's collision is meshed last)
+		var q := PhysicsRayQueryParameters3D.create(eye, Vector3(12, 12, -9) + (Vector3(12, 12, -9) - eye).normalized(), 1)
+		q.exclude = [player.get_rid()]
+		if not player.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			break
+		player.velocity = Vector3.ZERO
+		await physics_frame
 	Input.action_press("grapple")
 	await _frames(25)
 	var vy0 := player.velocity.y

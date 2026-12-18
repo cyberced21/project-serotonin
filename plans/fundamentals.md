@@ -148,7 +148,27 @@ work digging builds on).
      taps: held 0 0 0, in time 0 1 2 3, mashed 0).
    - Next, by playing: which style (or styles: one for trees, one for rocks), the beat window,
      how much a spot and a run are worth; then sounds for the beat and the spot, picked on a page.
-4. **Digging rebuilt** to the Deep Rock Galactic bar on the playground's block.
+4. **Digging rebuilt** — built 2026-12-18 in the playground (the canyon digs as before until picked):
+   - Why it felt bad, measured (`tools/bench_dig_feel.gd` tunnels into the block like a player,
+     best pick): today's bite (a 0.45 m ball and smaller ones round it, on 0.5 m voxels) took 4.7
+     swings a metre and 9 swings before you could step into the wall; on the pick a layer needs,
+     several times that.
+   - Three ways to dig to compare, F7 in the playground (it starts over; a sign by the start says
+     which): **Today**; **Big bites** (one clean 0.75 m ball sunk a third into the wall: 2.5 swings
+     a metre, step in after 2); **Big bites, fine ground** (the same on 0.25 m voxels, so holes come
+     out crisp and round instead of blobby: 2.0 a metre, step in after 2; the playground's default).
+   - Fine ground costs: the playground loads in about 2.5–3.4 s (1.6 s before) and a bite takes
+     about 3.5 ms on the main thread (1 ms before; under 6 ms checked). Fine enough for the
+     playground; for the whole canyon it needs measuring when the valley shrinks (step 5).
+   - Feel, for the big bites: the hole's worth of rock bursts out as fist-sized chunks that
+     tumble and crumble, two clouds of chips and dust across the hole, a crunch under the strike
+     (stand-in: the rock split sound) and the rubble trickling after; a harder camera kick.
+   - Drops keep pace: a bigger bite or finer voxels, more rock to a stone (about one every two
+     swings either way).
+   - Checked by `tools/test_dig_feel.gd` (the bench with the bar: step in within 3 swings, 3 a
+     metre or fewer, never stuck, a bite under 6 ms).
+   - Next, by playing: which way, the bite's size (the best pick makes it about 0.93 m), the crunch
+     and rubble sounds (picked on a page), and then the canyon at that resolution.
 5. **The smaller valley,** laid out again at 350–400 m with the finer terrain shape.
 6. **Motion and atmosphere.**
 7. **The morning reveal.**

@@ -146,7 +146,7 @@ func _make_generator() -> Object:
 		for g in ["grid_h", "grid_up", "grid_b", "grid_d"]:
 			gen.set(g, _gen.get(g))
 	gen.call("setup", BASIN_SEED)
-	gen.set("voxel_size", VOXEL)
+	gen.set("voxel_size", voxel)
 	return gen
 
 
@@ -165,7 +165,7 @@ func _build() -> void:
 	var t := VoxelLodTerrain.new()
 	terrain = t
 	t.name = "BasinGround"
-	t.scale = Vector3.ONE * VOXEL
+	t.scale = Vector3.ONE * voxel
 	var mesher := VoxelMesherTransvoxel.new()
 	mesher.texturing_mode = VoxelMesherTransvoxel.TEXTURES_SINGLE_S4
 	mesher.textures_ignore_air_voxels = true
@@ -177,7 +177,7 @@ func _build() -> void:
 	var stream := VoxelStreamSQLite.new()
 	stream.database_path = ProjectSettings.globalize_path(folder.path_join(FILE))
 	t.stream = stream
-	t.voxel_bounds = AABB((area.position / VOXEL).floor(), (area.size / VOXEL).ceil())
+	t.voxel_bounds = AABB((area.position / voxel).floor(), (area.size / voxel).ceil())
 	# all of LOD0's data kept in memory (dig anywhere, at once): streamed instead, digging somewhere
 	# and then going ~100 m off left the levels of detail stuck, nothing loading round you again
 	# (Voxel Tools 1.7; --basin-streaming to try it again)
@@ -264,7 +264,7 @@ func _physics_process(delta: float) -> void:
 			_player.set("velocity", Vector3.ZERO)
 			_player.reset_physics_interpolation()
 			_hold()
-	elif not _tool.is_area_editable(AABB((to_local(p) / VOXEL).floor() - Vector3(4, 6, 4), Vector3(8, 12, 8))):
+	elif not _tool.is_area_editable(AABB((to_local(p) / voxel).floor() - Vector3(4, 6, 4), Vector3(8, 12, 8))):
 		_hold()
 
 
@@ -296,7 +296,7 @@ func _hold() -> void:
 func ground_ready(p: Vector3) -> bool:
 	if not covers(p):
 		return true  # (taken out of the basin while held: Terrain3D's ground)
-	if not _tool.is_area_editable(AABB((to_local(p) / VOXEL).floor() - Vector3(8, 16, 8), Vector3(16, 32, 16))):
+	if not _tool.is_area_editable(AABB((to_local(p) / voxel).floor() - Vector3(8, 16, 8), Vector3(16, 32, 16))):
 		return false
 	var space := get_world_3d().direct_space_state
 	for top in [Vector3(p.x, height(p.x, p.z) + 4.0, p.z), p + Vector3.UP * 1.0]:

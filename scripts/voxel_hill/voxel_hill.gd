@@ -68,6 +68,15 @@ const POST_COLOR := Color(0.36, 0.25, 0.16)
 var terrain: Node3D  # VoxelTerrain here; QuarryBasin's is a VoxelLodTerrain
 ## The ground's box (m) and the deepest you can dig: AREA and BEDROCK_Y here (QuarryBasin's own).
 var area := AREA
+## The voxels' size (m). A hill can set its own in _enter_tree (the playground tries finer ground).
+var voxel := VOXEL
+## A bite: its radius (m) with the tier a layer needs and how much more a tier above, and its
+## shape: &"lumpy" (a ball and two or three smaller ones round it: the hill and the canyon today)
+## or &"round" (one clean ball, sunk a third into the wall: plans/fundamentals.md's digging).
+## Drops keep pace whatever the size (a bigger bite, more rock to a stone).
+var bite := BITE
+var tier_bite := TIER_BITE
+var bite_shape := &"lumpy"
 var bedrock_y := BEDROCK_Y
 ## This node's key in the save.
 var save_key := &"voxel_hill"
@@ -76,7 +85,7 @@ var _tool: VoxelTool
 var _viewer: VoxelViewer
 var _player: Node3D
 var _held := true  # the player waits in the air until the ground under the spawn has collision
-var _stone_dug: Dictionary[int, int] = {}  # voxels of each kind dug toward its next drop
+var _stone_dug: Dictionary[int, float] = {}  # rock of each kind dug toward its next drop (0.5 m voxels' worth, per bite size)
 var _ring_sounds: Dictionary[String, SoundLayers] = {}
 var _gravel: Crumble.Gravel
 var _aim: Decal
@@ -136,7 +145,7 @@ func _ready() -> void:
 func _make_generator() -> Object:
 	var gen: Object = GENERATOR.new()
 	gen.call("setup", SEED)
-	gen.set("voxel_size", VOXEL)
+	gen.set("voxel_size", voxel)
 	return gen
 
 
@@ -163,7 +172,7 @@ func _physics_process(_delta: float) -> void:
 		# crystals on the veins the cave cuts through, once its ground is loaded (then saved)
 		var box: AABB = _gen.get("_cave_box")
 		box = box.grow(0.5)
-		if _tool.is_area_editable(AABB((box.position / VOXEL).floor(), (box.size / VOXEL).ceil())):
+		if _tool.is_area_editable(AABB((box.position / voxel).floor(), (box.size / voxel).ceil())):
 			var t0 := Time.get_ticks_msec()
 			_grow_box(box)
 			_cave_grown = true
@@ -195,7 +204,7 @@ func _build() -> void:
 	var t := VoxelTerrain.new()
 	terrain = t
 	terrain.name = "Ground"
-	terrain.scale = Vector3.ONE * VOXEL
+	terrain.scale = Vector3.ONE * voxel
 	var mesher := VoxelMesherTransvoxel.new()
 	mesher.texturing_mode = VoxelMesherTransvoxel.TEXTURES_SINGLE_S4
 	mesher.textures_ignore_air_voxels = true
@@ -210,7 +219,7 @@ func _build() -> void:
 	t.generate_collisions = true
 	t.collision_layer = 1
 	t.collision_mask = 0
-	t.bounds = AABB((area.position / VOXEL).floor(), (area.size / VOXEL).ceil())
+	t.bounds = AABB((area.position / voxel).floor(), (area.size / voxel).ceil())
 	t.max_view_distance = 1024
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
@@ -256,7 +265,7 @@ func height(x: float, z: float) -> float:
 
 ## The ground under `p` has collision (its blocks are loaded and meshed).
 func ground_ready(p: Vector3) -> bool:
-	if not _tool.is_area_editable(AABB((p / VOXEL).floor() - Vector3(8, 64, 8), Vector3(16, 128, 16))):
+	if not _tool.is_area_editable(AABB((p / voxel).floor() - Vector3(8, 64, 8), Vector3(16, 128, 16))):
 		return false
 	var top := Vector3(p.x, height(p.x, p.z) + 4.0, p.z)
 	var q := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 10.0)
@@ -275,7 +284,7 @@ func save_ground(wait := false) -> void:
 
 
 func _voxel(p: Vector3) -> Vector3i:
-	return Vector3i((p / VOXEL).round())
+	return Vector3i((p / voxel).round())
 
 
 ## What the ground is at `p` (world space): -1 air, else its index (a layer, + FRESH if dug round).
@@ -325,7 +334,7 @@ func dig(info: HitInfo) -> bool:
 		last_dig_usec = Time.get_ticks_usec() - t0
 		return pried
 	var above := Tools.tiers_above(&"pickaxe", int(LAYERS[layer]["tier"]))
-	var r := BITE + TIER_BITE * above
+	var r := bite + tier_bite * above
 	var at := to_local(info.position)
 	last_careful = Input.is_action_pressed("careful_dig")
 	var spheres: Array[Vector4]
@@ -353,7 +362,7 @@ func dig(info: HitInfo) -> bool:
 		for s in spheres:
 			_tool.mode = VoxelTool.MODE_REMOVE
 			_tool.channel = VoxelBuffer.CHANNEL_SDF
-			_tool.do_sphere(Vector3(s.x, s.y, s.z) / VOXEL, s.w / VOXEL)
+			_tool.do_sphere(Vector3(s.x, s.y, s.z) / voxel, s.w / voxel)
 		_tool.channel = VoxelBuffer.CHANNEL_SDF
 		for v: Vector3i in keep:
 			_tool.set_voxel_f(v, keep[v])
@@ -362,7 +371,7 @@ func dig(info: HitInfo) -> bool:
 	if last_slide:
 		for sp in spheres:
 			_drop_clusters(Vector3(sp.x, sp.y, sp.z), sp.w + 0.3)
-	_grow_clusters(Vector3(spheres[0].x, spheres[0].y, spheres[0].z), spheres[0].w + 1.0)
+	_grow_clusters(Vector3(spheres[0].x, spheres[0].y, spheres[0].z), spheres[0].w + 2.0 * voxel)  # (new ore faces: just round the bite)
 	digs += 1
 	dug_at(info.position)
 	last_dig_usec = Time.get_ticks_usec() - t0
@@ -387,7 +396,7 @@ func careful_box(at: Vector3, from: Vector3) -> AABB:
 	var size := Vector3.ONE * CAREFUL_SIZE
 	size[axis] = CAREFUL_DEEP
 	# the grid's lines run halfway between voxels, so the voxels inside the box are exactly its shape
-	var h := VOXEL * 0.5
+	var h := voxel * 0.5
 	var start := ((p - Vector3.ONE * h) / CAREFUL_SIZE).floor() * CAREFUL_SIZE + Vector3.ONE * h  # across: the cell struck
 	# along: from the grid line at the face you struck, CAREFUL_DEEP in
 	var g := CAREFUL_GRID
@@ -419,8 +428,8 @@ func _carve_box(box: AABB) -> void:
 
 
 ## The voxels whose middles are inside `box` (local m): its first and last, inclusive.
-static func _box_voxels(box: AABB) -> Array[Vector3i]:
-	return [Vector3i((box.position / VOXEL).ceil()), Vector3i((box.end / VOXEL).floor())]
+func _box_voxels(box: AABB) -> Array[Vector3i]:
+	return [Vector3i((box.position / voxel).ceil()), Vector3i((box.end / voxel).floor())]
 
 
 ## The solid voxels inside a box (local m), by layer: {layer: count}.
@@ -445,6 +454,9 @@ func _sample_box(box: AABB) -> Dictionary:
 
 ## A ragged bite: a sphere sunk a little into the face, and two or three smaller ones round it.
 func _bite_spheres(at: Vector3, nrm: Vector3, r: float, seed_: int) -> Array[Vector4]:
+	if bite_shape == &"round":
+		var o := at - nrm * r * 0.35
+		return [Vector4(o.x, o.y, o.z, r)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var t := nrm.cross(Vector3.UP if absf(nrm.y) < 0.9 else Vector3.RIGHT).normalized()
@@ -463,8 +475,8 @@ func _sample(spheres: Array[Vector4]) -> Dictionary:
 	var dug: Dictionary[int, int] = {}
 	var seen: Dictionary[Vector3i, bool] = {}
 	for s in spheres:
-		var c := Vector3(s.x, s.y, s.z) / VOXEL
-		var rv := s.w / VOXEL
+		var c := Vector3(s.x, s.y, s.z) / voxel
+		var rv := s.w / voxel
 		var lo := Vector3i((c - Vector3.ONE * rv).floor())
 		var hi := Vector3i((c + Vector3.ONE * rv).ceil())
 		for z in range(lo.z, hi.z + 1):
@@ -489,8 +501,8 @@ func _sample(spheres: Array[Vector4]) -> Dictionary:
 func _ore_in(spheres: Array[Vector4]) -> Dictionary:
 	var keep: Dictionary[Vector3i, float] = {}
 	for s in spheres:
-		var c := Vector3(s.x, s.y, s.z) / VOXEL
-		var rv := s.w / VOXEL + 1.5
+		var c := Vector3(s.x, s.y, s.z) / voxel
+		var rv := s.w / voxel + 1.5
 		var lo := Vector3i((c - Vector3.ONE * rv).floor())
 		var hi := Vector3i((c + Vector3.ONE * rv).ceil())
 		for z in range(lo.z, hi.z + 1):
@@ -512,10 +524,10 @@ func _ore_in(spheres: Array[Vector4]) -> Dictionary:
 ## The ground round the bite turns fresh (bare earth, paler stone), so what you've dug shows.
 func _paint_fresh(spheres: Array[Vector4]) -> void:
 	var s := spheres[0]
-	var c := Vector3(s.x, s.y, s.z) / VOXEL
-	var rv := (s.w + 0.6) / VOXEL
+	var c := Vector3(s.x, s.y, s.z) / voxel
+	var rv := (s.w + 0.6) / voxel
 	for sp in spheres.slice(1):
-		rv = maxf(rv, (Vector3(sp.x, sp.y, sp.z) / VOXEL).distance_to(c) + (sp.w + 0.4) / VOXEL)
+		rv = maxf(rv, (Vector3(sp.x, sp.y, sp.z) / voxel).distance_to(c) + (sp.w + 0.4) / voxel)
 	var lo := Vector3i((c - Vector3.ONE * rv).floor())
 	var hi := Vector3i((c + Vector3.ONE * rv).ceil())
 	_tool.channel = VoxelBuffer.CHANNEL_INDICES
@@ -535,11 +547,14 @@ func _paint_fresh(spheres: Array[Vector4]) -> void:
 func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 	var chip: Color = LAYERS[layer]["chip"]
 	var at := info.position
-	_hit_fx(at, info.normal, -info.away(), chip)
 	var total := 0
 	for k: int in dug:
 		total += dug[k]
-	for i in clampi(total / 2, 2, 6):
+	if bite_shape == &"round":
+		_big_bite_effects(info, r, layer, total * voxel * voxel * voxel)
+	else:
+		_hit_fx(at, info.normal, -info.away(), chip)
+	for i in (0 if bite_shape == &"round" else clampi(total / 2, 2, 6)):
 		var off := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * r * 0.5
 		var m := MeshInstance3D.new()
 		m.mesh = _bit_meshes.pick_random()
@@ -550,6 +565,8 @@ func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 	_gravel.add(at + info.normal * 0.3, 3, chip.darkened(0.2))
 	Sfx.play_at(HIT, at, randf_range(0.95, 1.05) * (1.12 if layer == 0 else 1.0 - mini(layer, 3) * 0.04))
 	last_impact = 0.8 if layer == 0 else 1.0 + mini(layer, 3) * 0.1
+	if bite_shape == &"round":
+		last_impact += 0.35  # (a big bite lands harder)
 	if info.power:
 		last_impact += 0.4
 	if last_slide:
@@ -563,7 +580,7 @@ func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 		var per: int = LAYERS[k]["per"]
 		if per <= 0:
 			continue
-		_stone_dug[k] = _stone_dug.get(k, 0) + dug[k]
+		_stone_dug[k] = _stone_dug.get(k, 0.0) + dug[k] * _drop_scale()
 		while _stone_dug[k] >= per:
 			_stone_dug[k] -= per
 			var item: StringName = LAYERS[k]["item"]
@@ -578,6 +595,52 @@ func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 	var gained := Skills.add_xp(&"mining", xp + dropped)
 	if gained > 0:
 		_xp_tally(at + info.normal * 0.3 + Vector3.UP * 0.35, gained)
+
+
+## A big bite (plans/fundamentals.md's digging, to the Deep Rock Galactic bar): the hole's worth
+## of rock bursts out as fist-sized chunks that tumble down and crumble, two clouds of chips and
+## dust across the hole, a crunch on top of the strike and the rubble trickling after.
+## `volume`: the rock that came away (m³).
+func _big_bite_effects(info: HitInfo, r: float, layer: int, volume: float) -> void:
+	var chip: Color = LAYERS[layer]["chip"]
+	var at := info.position
+	var n := info.normal
+	var t := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+	var swing := -info.away()
+	_hit_fx(at, n, swing, chip, 2.2)
+	var side := t.rotated(n, randf() * TAU) * r * 0.45
+	_hit_fx(at + side, n, swing, chip, 1.4)
+	for i in clampi(int(volume * 5.0), 3, BIG_CHUNKS):
+		var a := randf() * TAU
+		var off := (t * cos(a) + n.cross(t) * sin(a)) * r * randf_range(0.1, 0.6)
+		var m := MeshInstance3D.new()
+		m.mesh = _bit_meshes.pick_random()
+		m.material_override = _bit_material(layer)
+		var size := randf_range(1.2, 2.6) if i < 3 else randf_range(0.8, 1.6)
+		var xf := Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU).scaled(Vector3.ONE * size),
+			at + n * 0.15 + off)
+		Crumble.bit(self, m, xf, n * randf_range(1.0, 2.2) + off * 1.5 + Vector3.UP * 0.4, _rock_fx, chip,
+			Color(0, 0, 0, 0), 0.5 if i < 3 else 0.0)
+	Sfx.play_at(CRUNCH, at, randf_range(0.9, 1.05) - mini(layer, 3) * 0.04, -4.0)
+	get_tree().create_timer(0.14).timeout.connect(func() -> void:
+		if is_inside_tree():
+			Sfx.play_at(DEBRIS, at + Vector3.DOWN * 0.4, randf_range(0.9, 1.1), -8.0)
+			_gravel.add(at + n * 0.35 + Vector3.DOWN * 0.2, 5, chip.darkened(0.2)))
+
+
+const CRUNCH := preload("res://audio/mining/split.tres")
+const BIG_CHUNKS := 9
+
+
+## How much one dug voxel counts toward a drop: 1 for a 0.5 m voxel and today's bite; less for
+## finer voxels and for bigger bites, so a swing gives about as much whatever they are.
+func _drop_scale() -> float:
+	return pow(voxel / VOXEL, 3.0) / pow(bite / BITE, 3.0) * (1.0 if bite_shape == &"lumpy" else ROUND_PER_LUMPY)
+
+
+## A lumpy bite (a ball and its smaller neighbours) holds about this much more than a round one
+## of the same radius.
+const ROUND_PER_LUMPY := 1.3
 
 
 # --- ore: crystals and chunks -------------------------------------------------------------------
@@ -669,8 +732,8 @@ func _pry(info: HitInfo, inside: Vector3, layer: int) -> bool:
 
 ## Takes the solid ore within PRY_RADIUS of `c` (local) out of the ground; how many voxels.
 func _take_ore(c: Vector3) -> int:
-	var cv := c / VOXEL
-	var rv := PRY_RADIUS / VOXEL
+	var cv := c / voxel
+	var rv := PRY_RADIUS / voxel
 	var lo := Vector3i((cv - Vector3.ONE * rv).floor())
 	var hi := Vector3i((cv + Vector3.ONE * rv).ceil())
 	var taken := 0
@@ -692,15 +755,15 @@ func _take_ore(c: Vector3) -> int:
 	if taken == 0:  # (the struck voxel's neighbours were all that showed: take a small scoop)
 		_tool.mode = VoxelTool.MODE_REMOVE
 		_tool.channel = VoxelBuffer.CHANNEL_SDF
-		_tool.do_sphere(cv, 0.35 / VOXEL)
+		_tool.do_sphere(cv, 0.35 / voxel)
 		taken = 1
 	return taken
 
 
 ## Clusters on ore that's newly open to the air within `r` of `c` (local).
 func _grow_clusters(c: Vector3, r: float) -> void:
-	var cv := c / VOXEL
-	var rv := r / VOXEL
+	var cv := c / voxel
+	var rv := r / voxel
 	var lo := Vector3i((cv - Vector3.ONE * rv).floor())
 	var hi := Vector3i((cv + Vector3.ONE * rv).ceil())
 	for z in range(lo.z, hi.z + 1):
@@ -713,8 +776,8 @@ func _grow_clusters(c: Vector3, r: float) -> void:
 
 ## Clusters on every open ore face inside `box` (local m): the veins the cave cuts through.
 func _grow_box(box: AABB) -> void:
-	var lo := Vector3i((box.position / VOXEL).floor())
-	var hi := Vector3i((box.end / VOXEL).ceil())
+	var lo := Vector3i((box.position / voxel).floor())
+	var hi := Vector3i((box.end / voxel).ceil())
 	for z in range(lo.z, hi.z + 1):
 		for y in range(lo.y, hi.y + 1):
 			for x in range(lo.x, hi.x + 1):
@@ -742,10 +805,12 @@ func _try_cluster(v: Vector3i) -> void:
 			break
 	if not open:
 		return
+	var apart := maxi(1, roundi(VOXEL / voxel))  # (finer ground: still about a metre apart)
 	for d in _SIDES:  # (not right beside another: about a metre apart, or diagonal)
-		if clusters.has(v + d):
-			return
-	var p := to_global(Vector3(v) * VOXEL)
+		for i in range(1, apart + 1):
+			if clusters.has(v + d * i):
+				return
+	var p := to_global(Vector3(v) * voxel)
 	var e := 0.25
 	var n := Vector3(sdf_at(p + Vector3.RIGHT * e) - sdf_at(p + Vector3.LEFT * e),
 		sdf_at(p + Vector3.UP * e) - sdf_at(p + Vector3.DOWN * e),
@@ -1332,8 +1397,8 @@ func _floor_below(p: Vector3) -> float:
 			var below := _tool.get_voxel_f(v)
 			var above := _tool.get_voxel_f(v + Vector3i.UP)
 			var t := clampf(below / minf(below - above, -0.001), 0.0, 1.0) if above > 0.0 else 1.0
-			return to_global(Vector3(v) * VOXEL).y + t * VOXEL
-		q.y -= VOXEL * 0.5
+			return to_global(Vector3(v) * voxel).y + t * voxel
+		q.y -= voxel * 0.5
 	return NAN
 
 
@@ -1346,7 +1411,7 @@ func blocked(p: Vector3) -> bool:
 
 ## The ground's distance field at `p` (world), blended between voxels: > 0 in the air.
 func sdf_at(p: Vector3) -> float:
-	var g := to_local(p) / VOXEL
+	var g := to_local(p) / voxel
 	var lo := Vector3i(g.floor())
 	var f := g - Vector3(lo)
 	_tool.channel = VoxelBuffer.CHANNEL_SDF
@@ -1377,7 +1442,7 @@ func from_dict(d: Dictionary) -> void:
 	digs = int(d.get("digs", 0))
 	_stone_dug.clear()
 	for a: Array in d.get("stone", []):
-		_stone_dug[int(a[0])] = int(a[1])
+		_stone_dug[int(a[0])] = float(a[1])
 	for lamp in lamps:
 		lamp.queue_free()
 	lamps.clear()
@@ -1514,7 +1579,7 @@ func _gem_near(c: Vector3) -> Vector3i:
 	if not Skills.talents.has(&"gem_eye"):
 		return Vector3i.MAX
 	for v: Vector3i in clusters:
-		if is_gem_pocket(v) and (Vector3(v) * VOXEL).distance_to(c) < PRY_RADIUS + 0.35:
+		if is_gem_pocket(v) and (Vector3(v) * voxel).distance_to(c) < PRY_RADIUS + 0.35:
 			return v
 	return Vector3i.MAX
 

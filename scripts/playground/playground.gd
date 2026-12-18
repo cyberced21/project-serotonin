@@ -11,6 +11,9 @@ extends "res://scripts/voxel_hill/voxel_hill.gd"
 ##           box steps 0.5 to 2.5 m (jumping, mantling), platforms with gaps 2 to 8 m (jumps, flings),
 ##           and posts 6 to 20 m tall with a beam between two of them (grapple targets)
 ##
+## Digging (plans/fundamentals.md, step 4): DIG_STYLES to compare, F7 for the next (it starts
+## over), shown on a sign by the start. Or --dig-style=N on the command line.
+##
 ## Every tool at its best tier, and the grappling hook. F5 starts it over; fall off the map and you're put back.
 ##   godot --path . res://scenes/playground/playground.tscn
 ## (Or Playground on the main menu, in debug builds.)
@@ -40,6 +43,15 @@ const YARD_STEP := 11.0
 const YARD_TREES := ["res://scenes/tree.tscn", "res://scenes/tree.tscn"]
 const YARD_ROCKS := ["res://scenes/rock.tscn", "res://scenes/rock.tscn"]
 const YARD_REGROW := 4.0
+## Ways to dig, to compare: the voxels' size (m), a bite's radius (m) with the pick a layer needs
+## and how much more a tier above, and its shape (VoxelHill.bite_shape).
+const DIG_STYLES := [
+	{"name": "Today", "voxel": 0.5, "bite": 0.45, "tier_bite": 0.08, "shape": &"lumpy"},
+	{"name": "Big bites", "voxel": 0.5, "bite": 0.75, "tier_bite": 0.06, "shape": &"round"},
+	{"name": "Big bites, fine ground", "voxel": 0.25, "bite": 0.75, "tier_bite": 0.06, "shape": &"round"},
+]
+static var dig_style := 2
+static var _args_read := false
 
 var course: Node3D
 var _step_mat: StandardMaterial3D
@@ -47,6 +59,16 @@ var _target_mat: StandardMaterial3D
 
 
 func _enter_tree() -> void:
+	if not _args_read:
+		_args_read = true
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--dig-style="):
+				dig_style = clampi(int(a.get_slice("=", 1)), 0, DIG_STYLES.size() - 1)
+	var style: Dictionary = DIG_STYLES[dig_style]
+	voxel = style["voxel"]
+	bite = style["bite"]
+	tier_bite = style["tier_bite"]
+	bite_shape = style["shape"]
 	area = AABB(Vector3(-48, -8, -48), Vector3(96, 40, 96))
 	bedrock_y = -6.0
 	save_key = &"playground"
@@ -75,7 +97,7 @@ func _exit_tree() -> void:
 
 func _make_generator() -> Object:
 	var gen: Object = PLAYGROUND_GENERATOR.new()
-	gen.set("voxel_size", VOXEL)
+	gen.set("voxel_size", voxel)
 	gen.call("setup", SEED)
 	return gen
 
@@ -107,6 +129,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key and key.pressed and not key.echo and key.keycode == KEY_F5:
 		get_tree().reload_current_scene()
+	elif key and key.pressed and not key.echo and key.keycode == KEY_F7:
+		dig_style = (dig_style + 1) % DIG_STYLES.size()
+		get_tree().reload_current_scene()
 	elif key and key.pressed and not key.echo and key.keycode == KEY_F6 and _player:
 		GatherSkill.on = not GatherSkill.on
 		PopupText.spawn(self, _player.global_position + Vector3.UP * 2.0,
@@ -133,6 +158,7 @@ func _build_course() -> void:
 	_sign("Every kind, as today", Vector3(-44.0, 2.4, -44.0))
 	_build_yard()
 	_sign("Dig anywhere", Vector3(10.0, 3.0, -16.0))
+	_sign("Digging: %s  (F7: next)" % DIG_STYLES[dig_style]["name"], START + Vector3(4.0, 2.4, -2.0))
 	var below := 0.0
 	for step: Vector2 in PLAYGROUND_GENERATOR.terrace_steps():
 		_sign("+%.1f m" % (step.y - below), Vector3(step.x + 2.0, step.y + 0.8, PLAYGROUND_GENERATOR.TERRACE.end.y + 0.5))
