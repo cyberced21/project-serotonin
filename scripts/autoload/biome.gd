@@ -28,7 +28,6 @@ const SAMPLE_EVERY := 0.2
 ## Fog in the quarry thickens toward the floor: up to this many times its mood's at the bottom.
 ## (The canyon, plans/voxel-world.md: its floor's height, and how far out past its rim it begins.)
 const QUARRY_DEPTH_FOG := 2.0
-const CANYON_FLOOR := -15.0  # (BasinGenerator.FLOOR_Y)
 const CANYON_APRON := 8.0
 
 ## The quarry pit the depth fog measures from: its rim's height and how deep it goes.
@@ -142,7 +141,7 @@ func _blend(delta: float, at: Vector3) -> void:
 	var k := 1.0 - exp(-delta * 3.0 / BLEND)  # most of the way there in BLEND seconds
 	var density := target.fog_density if target else 1.0
 	if current == &"quarry":  # thicker toward the floor
-		var drop := quarry_rim_height - CANYON_FLOOR if QuarryBasin.live else quarry_depth
+		var drop := quarry_rim_height - QuarryBasin.BASIN_GENERATOR.FLOOR_Y if QuarryBasin.live else quarry_depth
 		var depth := clampf((quarry_rim_height - at.y) / drop, 0.0, 1.0)
 		density *= lerpf(1.0, QUARRY_DEPTH_FOG, depth)
 	fog_density = lerpf(fog_density, density, k)

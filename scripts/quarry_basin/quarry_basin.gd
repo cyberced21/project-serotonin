@@ -57,11 +57,20 @@ static func in_canyon(x: float, z: float, apron := 0.0) -> bool:
 
 static func enabled(tree: SceneTree) -> bool:
 	return ClassDB.class_exists("VoxelLodTerrain") and not "--no-basin" in OS.get_cmdline_user_args() \
-		and Maps.current() == Maps.DEFAULT and tree.get_first_node_in_group("terrain") != null
+		and _has_mining() and tree.get_first_node_in_group("terrain") != null
+
+
+## The map has a `mining` shape (Hearthvale's mining half, the valley's side canyon).
+static func _has_mining() -> bool:
+	for s: Dictionary in Maps.read_layout(LayoutAnchors.layout_path).get("terrain", []):
+		if s.get("type", "") == "mining":
+			return true
+	return false
 
 
 func _enter_tree() -> void:
 	QuarryBasinShape.load_from(LayoutAnchors.layout_path)
+	BASIN_GENERATOR.configure(QuarryBasinShape.CANYON)
 	var lo := QuarryBasinShape.MIN - Vector2.ONE * MARGIN
 	var hi := QuarryBasinShape.MAX + Vector2.ONE * MARGIN
 	_heights_origin = Vector2i(lo.floor())

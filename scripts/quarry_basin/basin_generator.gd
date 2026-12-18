@@ -11,14 +11,16 @@ extends "res://scripts/voxel_hill/hill_generator.gd"
 const Shape := preload("res://scripts/quarry_basin/quarry_basin_shape.gd")
 ## The canyon: its floor (m, with FLOOR_VARY of noise), the level rim's width in from the outline
 ## (m), the wall's width (m, plus up to WALL_WANDER of noise in or out).
-const FLOOR_Y := -15.0
+## The floor, the mesas, the ramp and the cave are Hearthvale's unless the map's `mining` shape
+## says otherwise (its `canyon`: configure(), plans/valley.md): static, set before any thread reads.
+static var FLOOR_Y := -15.0
 const FLOOR_VARY := 1.2
 const LIP := 3.0
 const WALL_W := 6.0
 const WALL_WANDER := 4.0
 ## The mesas: (x, z, radius, top y) m. N behind Frostpeak, Q where the quarry pit was, M mid-canyon
 ## (the first you see from the ramp, the cave's in it), W by the west edge, S at the south end.
-const MESAS: Array[Vector4] = [
+const HEARTH_MESAS: Array[Vector4] = [
 	Vector4(-150.0, -190.0, 34.0, 23.0),
 	Vector4(-195.0, 55.0, 26.0, 21.0),
 	Vector4(-150.0, 175.0, 36.0, 22.0),
@@ -28,7 +30,7 @@ const MESAS: Array[Vector4] = [
 const MESA_SIDE := 5.0
 ## The ramp down the east wall: its line (x, z m) from the quarry road's end on the rim down to the
 ## floor, its half-width (m) and how far (m) its edges blend into the wall and the drop.
-const RAMP: Array[Vector2] = [Vector2(-66.0, 61.0), Vector2(-74.5, 76.0), Vector2(-74.5, 330.0), Vector2(-92.0, 344.0)]
+const HEARTH_RAMP: Array[Vector2] = [Vector2(-66.0, 61.0), Vector2(-74.5, 76.0), Vector2(-74.5, 330.0), Vector2(-92.0, 344.0)]
 const RAMP_HALF := 2.6
 const RAMP_EDGE := 1.2
 ## How deep the voxels sink under the heightmap outside the outline (m), from how far out, and
@@ -48,16 +50,49 @@ const UP_MIN := 0.2
 ## How far from the outline (m) the distance grid is exact; past that it's only in or out.
 const NEAR := 24.0
 ## The cave: in from the floor on mesa M's east side, down to a chamber under its top
-## (x, floor y, z, radius).
-const BASIN_CAVE_FLOOR: Array[Vector4] = [
-	Vector4(-106.0, FLOOR_Y + 0.4, 176.5, 1.7),  # (on the floor, past the slope's foot: the mouth)
-	Vector4(-112.0, FLOOR_Y + 0.4, 176.0, 1.7),
-	Vector4(-119.0, FLOOR_Y - 0.4, 177.0, 1.8),
-	Vector4(-126.0, FLOOR_Y - 1.6, 175.0, 1.9),
-	Vector4(-133.0, FLOOR_Y - 2.6, 176.0, 2.0),
-	Vector4(-140.0, FLOOR_Y - 3.2, 177.0, 3.8),
-	Vector4(-146.0, FLOOR_Y - 3.2, 175.0, 4.4),
+## (x, floor y over the canyon's floor, z, radius).
+const HEARTH_CAVE: Array[Vector4] = [
+	Vector4(-106.0, 0.4, 176.5, 1.7),  # (on the floor, past the slope's foot: the mouth)
+	Vector4(-112.0, 0.4, 176.0, 1.7),
+	Vector4(-119.0, -0.4, 177.0, 1.8),
+	Vector4(-126.0, -1.6, 175.0, 1.9),
+	Vector4(-133.0, -2.6, 176.0, 2.0),
+	Vector4(-140.0, -3.2, 177.0, 3.8),
+	Vector4(-146.0, -3.2, 175.0, 4.4),
 ]
+## The ones in use: (x, z, radius, top y) a mesa; the ramp's line; the cave (x, floor y, z, radius).
+static var MESAS: Array[Vector4] = HEARTH_MESAS.duplicate()
+static var RAMP: Array[Vector2] = HEARTH_RAMP.duplicate()
+static var BASIN_CAVE_FLOOR: Array[Vector4] = _cave_at(HEARTH_CAVE, -15.0)
+
+
+## The canyon's shape from the map's `mining` shape's `canyon` ({} for Hearthvale's):
+## floor_y, mesas [[x, z, r, top]], ramp [[x, z]], cave [[x, y over the floor, z, r]].
+static func configure(spec: Dictionary) -> void:
+	FLOOR_Y = float(spec.get("floor_y", -15.0))
+	MESAS = HEARTH_MESAS.duplicate()
+	if spec.has("mesas"):
+		MESAS.clear()
+		for m: Array in spec["mesas"]:
+			MESAS.append(Vector4(float(m[0]), float(m[1]), float(m[2]), float(m[3])))
+	RAMP = HEARTH_RAMP.duplicate()
+	if spec.has("ramp"):
+		RAMP.clear()
+		for p: Array in spec["ramp"]:
+			RAMP.append(Vector2(float(p[0]), float(p[1])))
+	var cave := HEARTH_CAVE
+	if spec.has("cave"):
+		cave = []
+		for c: Array in spec["cave"]:
+			cave.append(Vector4(float(c[0]), float(c[1]), float(c[2]), float(c[3])))
+	BASIN_CAVE_FLOOR = _cave_at(cave, FLOOR_Y)
+
+
+static func _cave_at(cave: Array[Vector4], floor_y: float) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	for c in cave:
+		out.append(Vector4(c.x, floor_y + c.y, c.z, c.w))
+	return out
 
 ## The heightmap over the sampled box (m, a vertex a metre): heights[(z - origin.y) * size.x + x - origin.x].
 var heights := PackedFloat32Array()

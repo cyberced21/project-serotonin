@@ -14,21 +14,32 @@ const DEFAULT: Array[Vector2] = [
 static var OUTLINE: Array[Vector2] = DEFAULT
 static var MIN := Vector2(-256.0, -256.0)
 static var MAX := Vector2(-30.0, 512.0)
-## The world's edges (m): where the outline runs along one there's no Terrain3D past it.
-const WORLD_MIN := Vector2(-256.0, -256.0)
-const WORLD_MAX := Vector2(512.0, 512.0)
+## The world's edges (m): where the outline runs along one there's no Terrain3D past it (the map's,
+## from its layout's `world`; Hearthvale's 768 m square from before maps had one).
+static var WORLD_MIN := Vector2(-256.0, -256.0)
+static var WORLD_MAX := Vector2(512.0, 512.0)
+## The mining shape's `canyon` (BasinGenerator.configure()): {} for Hearthvale's.
+static var CANYON: Dictionary = {}
 
 
 ## Reads the outline from the layout at `path` (the map's `mining` shape).
 static func load_from(path: String) -> void:
 	var layout: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 	var pts: Array[Vector2] = []
+	CANYON = {}
+	WORLD_MIN = Vector2(-256.0, -256.0)
+	WORLD_MAX = Vector2(512.0, 512.0)
 	if layout is Dictionary:
 		for s: Dictionary in layout.get("terrain", []):
 			if s.get("type", "") == "mining" and s.get("points", []).size() >= 3:
 				for p: Array in s["points"]:
 					pts.append(Vector2(float(p[0]), float(p[1])))
+				CANYON = s.get("canyon", {})
 				break
+		var world: Dictionary = layout.get("world", {})
+		if world.has("size"):
+			WORLD_MIN = Vector2(float(world["origin"][0]), float(world["origin"][1]))
+			WORLD_MAX = WORLD_MIN + Vector2(float(world["size"][0]), float(world["size"][1]))
 	OUTLINE = pts if not pts.is_empty() else DEFAULT
 	MIN = Vector2(INF, INF)
 	MAX = -MIN
