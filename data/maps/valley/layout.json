@@ -104,7 +104,7 @@
 			46
 		],
 		"pass": [
-			90.0,
+			96.0,
 			236.0,
 			9.5,
 			14
@@ -143,10 +143,10 @@
 			"id": "goldmeadow",
 			"type": "goldmeadow",
 			"at": [
-				78.0,
-				140.0
+				38.0,
+				152.0
 			],
-			"radius": 48
+			"radius": 46
 		},
 		{
 			"id": "pinewood",
@@ -352,15 +352,15 @@
 					128.0
 				],
 				[
-					82.0,
+					80.0,
 					168.0
 				],
 				[
-					74.0,
+					66.0,
 					210.0
 				],
 				[
-					70.0,
+					56.0,
 					260.0
 				]
 			],
@@ -626,19 +626,19 @@
 			"type": "road",
 			"points": [
 				[
-					90.0,
+					98.0,
 					266.0
 				],
 				[
-					88.0,
+					94.0,
 					236.0
 				],
 				[
-					76.0,
+					80.0,
 					190.0
 				],
 				[
-					62.0,
+					64.0,
 					120.0
 				],
 				[
@@ -733,12 +733,12 @@
 					2.0
 				],
 				[
-					158.0,
-					-6.0
+					148.0,
+					-4.0
 				],
 				[
-					176.0,
-					-18.0
+					154.0,
+					-10.0
 				]
 			]
 		},
@@ -1075,23 +1075,23 @@
 			"shape": "polygon",
 			"points": [
 				[
-					12.0,
-					102.0
+					10.0,
+					118.0
 				],
 				[
 					52.0,
-					102.0
+					118.0
 				],
 				[
-					56.0,
-					182.0
+					54.0,
+					152.0
 				],
 				[
-					14.0,
-					182.0
+					10.0,
+					152.0
 				]
 			],
-			"count": 56,
+			"count": 30,
 			"spacing": 3.5,
 			"ground": [
 				"crop"
@@ -1109,20 +1109,20 @@
 			"shape": "polygon",
 			"points": [
 				[
-					84.0,
-					104.0
+					10.0,
+					158.0
 				],
 				[
-					132.0,
-					106.0
+					56.0,
+					158.0
 				],
 				[
-					128.0,
-					170.0
+					58.0,
+					186.0
 				],
 				[
-					82.0,
-					170.0
+					12.0,
+					186.0
 				]
 			],
 			"count": 34,
@@ -1143,23 +1143,23 @@
 			"shape": "polygon",
 			"points": [
 				[
-					6.0,
-					94.0
+					8.0,
+					90.0
 				],
 				[
-					140.0,
-					94.0
+					64.0,
+					90.0
 				],
 				[
-					140.0,
-					188.0
+					68.0,
+					204.0
 				],
 				[
-					6.0,
-					188.0
+					12.0,
+					204.0
 				]
 			],
-			"count": 8,
+			"count": 5,
 			"spacing": 20,
 			"ground": [
 				"meadow"
@@ -1454,8 +1454,8 @@
 		{
 			"area": "village",
 			"at": [
-				75.21,
-				-20.88
+				70.38,
+				-21.8
 			],
 			"id": "town_hall",
 			"node": "Village/TownHall",
@@ -1492,7 +1492,7 @@
 					]
 				]
 			},
-			"yaw": -40.4
+			"yaw": -32.4
 		},
 		{
 			"area": "village",
@@ -1568,8 +1568,8 @@
 		{
 			"area": "village",
 			"at": [
-				79.31,
-				30.23
+				79.13,
+				30.15
 			],
 			"id": "tavern",
 			"node": "Village/Tavern",
@@ -1607,18 +1607,18 @@
 					]
 				]
 			},
-			"yaw": -136.0
+			"yaw": -136.1
 		},
 		{
 			"area": "village",
 			"at": [
-				32.52,
-				31.49
+				35.0,
+				29.41
 			],
 			"id": "home",
 			"node": "Village/Home",
 			"pad": 11.8,
-			"yaw": 142.0
+			"yaw": 143.2
 		},
 		{
 			"area": "village",
@@ -1721,8 +1721,8 @@
 		{
 			"area": "village",
 			"at": [
-				11.64,
-				21.37
+				9.62,
+				21.81
 			],
 			"id": "prospector",
 			"node": "Village/ProspectorCottage",
@@ -1792,19 +1792,19 @@
 		{
 			"area": "village",
 			"at": [
-				-4.51,
-				19.2
+				19.38,
+				38.76
 			],
 			"id": "ore_store",
 			"node": "Village/Fixtures/OreStore",
 			"pad": 4.9,
-			"yaw": 170.6
+			"yaw": 180.0
 		},
 		{
 			"area": "village",
 			"at": [
-				93.42,
-				-8.18
+				89.93,
+				-11.29
 			],
 			"id": "woodcutter",
 			"node": "Village/Woodcutter",
@@ -1883,8 +1883,8 @@
 		{
 			"area": "village",
 			"at": [
-				107.42,
-				-17.45
+				105.94,
+				-6.21
 			],
 			"id": "timber_yard",
 			"node": "Village/Fixtures/TimberYard",
@@ -1905,8 +1905,8 @@
 		{
 			"area": "village",
 			"at": [
-				100.98,
-				21.21
+				101.56,
+				22.55
 			],
 			"id": "fisher",
 			"node": "Village/Fisher",
@@ -1977,8 +1977,8 @@
 		{
 			"area": "village",
 			"at": [
-				106.13,
-				42.91
+				100.77,
+				44.84
 			],
 			"id": "washhouse",
 			"node": "Village/Fixtures/Washhouse",
@@ -1988,8 +1988,8 @@
 		{
 			"area": "village",
 			"at": [
-				35.35,
-				55.93
+				35.0,
+				54.01
 			],
 			"id": "barn",
 			"node": "Village/Fixtures/Barn",
@@ -2021,8 +2021,8 @@
 		{
 			"area": "village",
 			"at": [
-				71.81,
-				48.45
+				71.82,
+				48.44
 			],
 			"id": "granary",
 			"node": "Village/Fixtures/Granary",
@@ -2043,8 +2043,8 @@
 		{
 			"area": "village",
 			"at": [
-				73.57,
-				-43.62
+				73.82,
+				-44.34
 			],
 			"id": "chapel",
 			"node": "Village/Fixtures/Chapel",
@@ -2076,13 +2076,13 @@
 		{
 			"area": "village",
 			"at": [
-				72.95,
-				-61.21
+				72.92,
+				-61.92
 			],
 			"id": "empty_cottage_3",
 			"node": "Village/Fixtures/EmptyCottage3",
 			"pad": 7,
-			"yaw": -86.4
+			"yaw": -84.2
 		},
 		{
 			"area": "village",
@@ -2123,7 +2123,7 @@
 			"id": "watermill",
 			"node": "Places/Watermill",
 			"pad": 7.6,
-			"yaw": 90
+			"yaw": 180
 		},
 		{
 			"at": [
@@ -2136,8 +2136,8 @@
 		},
 		{
 			"at": [
-				180.0,
-				-24.0
+				158.0,
+				-14.0
 			],
 			"id": "haven",
 			"node": "Places/Haven",

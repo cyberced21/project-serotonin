@@ -26,7 +26,7 @@ WEST_CREST = [(80, 100, 16.0), (84, 200, 14.0), (84, 300, 13.0), (78, 396, 12.0)
 EAST_CREST = [(272, 10, 30.0), (274, 150, 28.0), (266, 250, 26.0), (262, 330, 22.0), (266, 410, 22.0)]
 GAP = (83, 214, 10)            # the canyon gap through the west ridge: x, z, half its width
 PEAK = (64, 46, 62, 46)        # Frostpeak: x, z, radius, height over the floor
-PASS = (176, 446, 9.5, 14)     # the saddle: x, z, height, half its width
+PASS = (182, 446, 9.5, 14)     # the saddle: x, z, height, half its width
 
 GREEN = (140, 214)
 LANES = {  # the village's four lanes off the green, each to its exit
@@ -37,7 +37,7 @@ LANES = {  # the village's four lanes off the green, each to its exit
 }
 LANE_HALF = 3.0
 RIVER = [(178, 128), (192, 158), (204, 190), (212, 214), (210, 240), (206, 266), (196, 300),
-         (182, 338), (168, 378), (160, 420), (156, 470)]
+         (182, 338), (166, 378), (152, 420), (142, 470)]
 # the river steps down the valley in short cascades: a drop at each of these points (into RIVER)
 RIVER_STEPS = [2, 4, 6, 8]
 LAKE = (168, 96, 34, 4.0)      # x, z, radius, depth
@@ -47,7 +47,7 @@ LAKE = (168, 96, 34, 4.0)      # x, z, radius, depth
 VILLAGE = {
     "town_hall": (167, 189, "green"), "baker": (113, 190, "green"),
     "tavern": (168, 240, "green"), "home": (112, 240, "green"),
-    "smithy": (98, 194, "lane_west"), "prospector": (100, 234, "lane_west"), "ore_store": (86, 230, "lane_west"),
+    "smithy": (98, 194, "lane_west"), "prospector": (100, 234, "lane_west"), "ore_store": (110, 246, "lane_west"),
     "woodcutter": (186, 194, "lane_east"), "timber_yard": (201, 190, "lane_east"), "woodshed": (184, 178, "lane_east"),
     "fisher": (186, 236, "lane_east"), "washhouse": (198, 250, "lane_east"),
     "barn": (121, 264, "lane_south"), "stable": (122, 292, "lane_south"), "storehouse": (160, 296, "lane_south"),
@@ -56,13 +56,13 @@ VILLAGE = {
     "empty_cottage_2": (121, 156, "lane_north"), "empty_cottage_3": (159, 150, "lane_north"),
     "pump": (140, 214, None), "green": (140, 214, None), "allotments": (110, 152, None),
 }
-PLACES = {"watermill": (196, 278, 90), "orchard": (122, 128, 0), "haven": (266, 186, 0)}
+PLACES = {"watermill": (196, 278, 180), "orchard": (122, 128, 0), "haven": (244, 196, 0)}
 
 # --- the rest ------------------------------------------------------------------------------------
-FIELD = (164, 350, 48)         # Goldmeadow: centre, radius
-WHEAT = [(98, 312), (138, 312), (142, 392), (100, 392)]
-BARLEY = [(170, 314), (218, 316), (214, 380), (168, 380)]
-FIELD_OAKS = [(92, 304), (226, 304), (226, 398), (92, 398)]
+FIELD = (124, 362, 46)         # Goldmeadow: centre, radius (between the canyon ridge and the pass road)
+WHEAT = [(96, 328), (138, 328), (140, 362), (96, 362)]
+BARLEY = [(96, 368), (142, 368), (144, 396), (98, 396)]
+FIELD_OAKS = [(94, 300), (150, 300), (154, 414), (98, 414)]
 FOREST = [(236, 6), (330, 6), (330, 466), (246, 466), (236, 330), (226, 230), (224, 150), (212, 80)]
 CANYON = [(4, 96), (66, 100), (72, 200), (68, 330), (52, 392), (6, 396)]
 # the canyon inside it (BasinGenerator.configure): its floor's height, the mesas (x, z, radius,
@@ -151,7 +151,7 @@ def settle(pads):
                         moved += need - d
             for a, b in zip(RIVER, RIVER[1:]):
                 d, c = seg_dist(pos[k], a, b)
-                need = pads[k] + 4.0
+                need = pads[k] + 9.0  # (its half width, the vale its banks are eased over, and a margin)
                 if d < need:
                     ux, uz = (pos[k][0] - c[0]) / max(d, 1e-6), (pos[k][1] - c[1]) / max(d, 1e-6)
                     pos[k][0] += ux * (need - d); pos[k][1] += uz * (need - d)
@@ -279,12 +279,12 @@ def main():
     terrain += falls
     terrain.append(falls_path)
     roads = [
-        ("pass_road", "The road over the pass", "road", [(176, 476), (174, 446), (162, 400), (148, 330), (140, 300), (140, 230)]),
+        ("pass_road", "The road over the pass", "road", [(184, 476), (180, 446), (166, 400), (150, 330), (140, 300), (140, 230)]),
         ("lane_west", "The lane to the canyon", "road", LANES["lane_west"] + [(70, 214)]),
         ("lane_east", "The lane to the Pinewood", "road", LANES["lane_east"] + [(226, 212)]),
         ("lane_north", "The lane to the lake", "road", LANES["lane_north"]),
         ("lake_path", "The path to Stillwater", "path", [(140, 150), (144, 134), (150, 124)]),
-        ("haven_path", "The path to the haven", "path", [(226, 212), (244, 204), (262, 192)]),
+        ("haven_path", "The path to the haven", "path", [(226, 212), (234, 206), (240, 200)]),
         ("mill_path", "The path to the mill", "path", [(170, 214), (184, 248), (190, 272)]),
     ]
     for rid, name, kind, pts in roads:
@@ -303,11 +303,11 @@ def main():
          "points": [w(p) for p in FOREST], "count": 650, "spacing": 3.5, "fringe": 16, "ground": ["forest"],
          "items": {"birch": 0.6, "pine": 2.4}, "seed": 4},
         {"area": "goldmeadow", "biome": "goldmeadow", "id": "field_wheat", "name": "Goldmeadow Wheat", "shape": "polygon",
-         "points": [w(p) for p in WHEAT], "count": 56, "spacing": 3.5, "ground": ["crop"], "items": {"wheat": 1}, "seed": 21},
+         "points": [w(p) for p in WHEAT], "count": 30, "spacing": 3.5, "ground": ["crop"], "items": {"wheat": 1}, "seed": 21},
         {"area": "goldmeadow", "biome": "goldmeadow", "id": "field_barley", "name": "Goldmeadow Barley", "shape": "polygon",
          "points": [w(p) for p in BARLEY], "count": 34, "spacing": 3.5, "ground": ["crop"], "items": {"barley": 1}, "seed": 22},
         {"area": "goldmeadow", "biome": "goldmeadow", "id": "field_oak", "name": "Goldmeadow Oaks", "shape": "polygon",
-         "points": [w(p) for p in FIELD_OAKS], "count": 8, "spacing": 20, "ground": ["meadow"], "items": {"oak": 1}, "seed": 23},
+         "points": [w(p) for p in FIELD_OAKS], "count": 5, "spacing": 20, "ground": ["meadow"], "items": {"oak": 1}, "seed": 23},
     ]
     for i, (gid, c, r, n, items) in enumerate(GROVES):
         patches.append({"biome": "country", "id": gid, "name": gid.replace("_", " ").capitalize(), "shape": "circle", "center": w(c),

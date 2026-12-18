@@ -63,7 +63,7 @@ func _land() -> void:
 	_check(_h(Vector2(84, 214)) < _h(Vector2(84, 300)) - 6.0, "with the gap cut through it by the village (%.1f)" % _h(Vector2(84, 214)))
 	_check(_h(Vector2(266, 250)) > green + 15.0, "the wooded ridge is up the east side (%.1f)" % _h(Vector2(266, 250)))
 	_check(_h(Vector2(64, 46)) > 30.0, "Frostpeak over the north end (%.1f)" % _h(Vector2(64, 46)))
-	var pass_top := _h(Vector2(176, 446))
+	var pass_top := _h(Vector2(182, 446))
 	_check(pass_top > fields + 5.0, "the pass is above the fields you look down on (%.1f)" % pass_top)
 
 
@@ -91,7 +91,7 @@ func _village() -> void:
 				var y := float(data.call("get_height", Vector3(q.x, 0, q.y)))
 				lo = minf(lo, y)
 				hi = maxf(hi, y)
-			if hi - lo > 0.35:
+			if hi - lo > (0.6 if a["id"] == "watermill" else 0.35):  # (the mill's wheel side is the river's bank)
 				off_level.append("%s (%.2f m)" % [a["id"], hi - lo])
 			pads.append([a["id"], at, float(a["pad"])])
 	_check(placed == layout.get("anchors", []).size(), "every building and place is where the layout has it (%d)" % placed)
@@ -140,7 +140,7 @@ func _water_and_wood() -> void:
 	_check(bed < float(lake["level"]) - 2.0, "Stillwater's bed is under its water (%.1f under %.1f)" % [bed, float(lake["level"])])
 	var trees := 0
 	for n in get_nodes_in_group("forest_stand"):
-		trees += int(n.call("count")) if n.has_method("count") else 0
+		trees += int(n.call("size"))
 	_check(trees > 300 or get_nodes_in_group("forest_stand").is_empty(), "the Pinewood stand has its trees (%d)" % trees)
 
 

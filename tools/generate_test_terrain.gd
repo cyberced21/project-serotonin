@@ -439,6 +439,8 @@ func _setup() -> void:
 				if _ponds[k]["id"] == p.get("id"):
 					_ponds[k] = {"id": p["id"], "center": p["centre"], "radius": p.get("radius", p["reach"]),
 							"depth": float(p.get("depth", 1.0)), "outline": p["outline"], "shelf": p.get("shelf", LayoutWater.SHELF)}
+					if p.has("level"):  # (a lake up the valley: its water isn't at WATER_LEVEL)
+						_ponds[k]["level"] = p["level"]
 		_ponds = _ponds.filter(func(p: Dictionary) -> bool:  # (a built-in pond goes with its area)
 			return p.has("outline") or WorldMap.has_area(POND_AREA[p["id"]]))
 		for s in _layout_terrain:
@@ -1830,6 +1832,10 @@ func _check_mill() -> void:
 		return
 	var at := Vector2(_report["mill_wheel"][0], _report["mill_wheel"][1])
 	var d := _polyline_distance(at, Array(WorldMap.creek()))
+	for s in _layout_terrain:  # (or one of the layout's rivers: the valley's mill is on its river)
+		if s.get("type", "") == "river" and s.get("points", []).size() >= 2:
+			var half := float(s.get("width", 4.0)) * 0.5
+			d = minf(d, _polyline_distance(at, _v2s(s["points"])) - half + WorldMap.CREEK_HALF_WIDTH)
 	_report["mill_wheel_from_creek"] = snappedf(d, 0.1)
 	if d > WorldMap.CREEK_HALF_WIDTH + WHEEL_REACH:
 		var msg := "the mill's wheel is %.0f m from the creek: it won't turn in water there" % (d - WorldMap.CREEK_HALF_WIDTH)

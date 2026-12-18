@@ -23,6 +23,14 @@ extends Node3D
 
 ## The baked shell, per cave: <id>_shell.res (its mesh) and <id>_shell_shape.res (its collision).
 const SHELL := "res://models/frostveil/%s_shell%s.res"
+
+
+## Cave `id`'s baked shell file (`part` "" its mesh, "_shape" its collision): beside the rock kit in
+## Hearthvale (SHELL), in the map's own folder on another map (its cave stands somewhere else).
+static func shell_file(id: String, part: String) -> String:
+	if Maps.current() == Maps.DEFAULT:
+		return SHELL % [id, part]
+	return Maps.path("baked").get_base_dir().path_join("%s_shell%s.res" % [id, part])
 const PANEL_SCENE := preload("res://scenes/ore_wall.tscn")
 const ROCKS := {&"copper": "res://scenes/rock.tscn", &"coal": "res://scenes/coal_rock.tscn",
 	&"iron": "res://scenes/iron_rock.tscn", &"gold": "res://scenes/gold_rock.tscn", &"crystal": "res://scenes/crystal_rock.tscn"}
@@ -214,9 +222,9 @@ func _build_rock() -> void:
 	var id := String(spec.get("id", "cave"))
 	var mesh: Mesh = null
 	var shape: Shape3D = null
-	if ResourceLoader.exists(SHELL % [id, ""]) and ResourceLoader.exists(SHELL % [id, "_shape"]):
-		mesh = load(SHELL % [id, ""])
-		shape = load(SHELL % [id, "_shape"])
+	if ResourceLoader.exists(shell_file(id, "")) and ResourceLoader.exists(shell_file(id, "_shape")):
+		mesh = load(shell_file(id, ""))
+		shape = load(shell_file(id, "_shape"))
 	else:  # (not baked yet: built here, a second or two)
 		var built := HollowShell.new(spec).build()
 		mesh = built[0]

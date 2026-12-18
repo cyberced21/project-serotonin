@@ -86,13 +86,13 @@ func height(w: Vector2) -> float:
 	var fl := floor_at(z)
 	var wc := _lerp_z3(_west, z)  # (crest x, height)
 	var ec := _lerp_z3(_east, z)
-	var wh := wc.y
-	for g in _gaps:  # the canyon gap: the ridge cut down to the floor
-		var cut := (1.0 - smoothstep(g.z, g.z + 14.0, absf(z - g.y))) * (1.0 - smoothstep(18.0, 34.0, absf(x - g.x)))
-		wh = lerpf(wh, fl, cut)
+	var cut := 0.0
+	for g in _gaps:  # the canyon gap: the ridge cut down to the floor, out to the canyon's rim
+		cut = maxf(cut, (1.0 - smoothstep(g.z, g.z + 14.0, absf(z - g.y))) * (1.0 - smoothstep(18.0, 34.0, absf(x - g.x))))
+	var wh := lerpf(wc.y, fl + 0.5, cut)
 	var h: float
 	if x < wc.x:  # past the west ridge: the ground over the canyon, then the edge hills
-		h = wh + (wc.y - wh) * smoothstep(0.0, 22.0, wc.x - x) + (wc.x - x) * 0.04
+		h = wh + (wc.x - x) * 0.04
 	elif x > ec.x:  # past the east ridge
 		h = ec.y + (x - ec.x) * 0.12
 	else:
@@ -119,9 +119,10 @@ func height(w: Vector2) -> float:
 	if _peak.z > 0.0:
 		var d := w.distance_to(Vector2(_peak.x, _peak.y))
 		if d < _peak.z * 1.4:
-			var t := 1.0 - smoothstep(0.0, _peak.z * 1.4, d)
-			var m := _peak.w * t * t * (3.0 - 2.0 * t)
-			m += (_crag.get_noise_2dv(w) * 0.5 + 0.5) * 9.0 * t
+			# a cone with hollow flanks (a peak, not a mesa), eased in at its foot, crags on its upper half
+			var u := clampf(d / (_peak.z * 1.4), 0.0, 1.0)
+			var m := _peak.w * pow(1.0 - u, 1.7) * (1.0 - smoothstep(0.75, 1.0, u))
+			m += (_crag.get_noise_2dv(w) * 0.5 + 0.5) * 8.0 * (1.0 - smoothstep(0.2, 0.65, u))
 			h = maxf(h, fl + m)
 	return h
 
