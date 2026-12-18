@@ -29,7 +29,7 @@ extends CharacterBody3D
 
 @export_group("Air")
 @export var air_accel := 6.0
-@export var jump_velocity := 5.0
+@export var jump_velocity := 5.6
 ## Gravity is multiplied by this while falling (a little: a soft, unhurried arc).
 @export var fall_gravity_mult := 1.3
 ## Releasing jump early multiplies upward speed by this (short hop vs. full jump).
@@ -87,6 +87,8 @@ extends CharacterBody3D
 ## Ledges lower than this (above the feet) are just stepped/jumped onto.
 @export var mantle_min_height := 0.45
 @export var mantle_max_height := 2.2
+## Walking into a ledge up to this high (m) climbs it without a jump (plans/fundamentals.md).
+@export var mantle_walk_height := 1.3
 ## Pull-up time per metre of height.
 @export var mantle_time_per_m := 0.18
 ## Ledges up to this high (a porch step, a dock's edge, a kerb) you just walk up onto.
@@ -245,6 +247,7 @@ var _base_fov := 75.0
 var _coyote := 0.0
 var _jump_buffer := 0.0
 var _state := State.NORMAL
+var grapple: Grapple
 var _crouch := 0.0  # 0 = standing, 1 = fully crouched
 var _stand_probe := CapsuleShape3D.new()
 
@@ -353,6 +356,10 @@ func _ready() -> void:
 		if tools.has(t) and t != &"rod":  # (RodFishing rebuilds its own rod: it bends)
 			_use_tool_model(tools[t], tool_model(t)))
 	tools[&"rod"] = rodfishing.rod  # (built by RodFishing, on its own grip like the spear)
+	grapple = Grapple.new()
+	grapple.name = "Grapple"
+	grapple.player = self
+	add_child(grapple)
 	lantern = Lantern.new()
 	lantern.player = self
 	$Viewmodel/SubViewport/Camera3D.add_child(lantern)
@@ -522,6 +529,8 @@ func _physics_process(delta: float) -> void:
 		_sit_tick(delta)
 		return
 	if _state != State.MANTLE:
+		if not swimming:
+			grapple.tick(delta, camera.global_position, -camera.global_basis.z)
 		_move(delta)
 	_update_crouch(delta)
 
@@ -587,16 +596,22 @@ func _move(delta: float) -> void:
 		_coyote = coyote_time
 	else:
 		_coyote -= delta
-		velocity.y -= _gravity * (fall_gravity_mult if velocity.y < 0.0 else 1.0) * delta
+		var on_rope := grapple.hooked() or grapple.flung
+		velocity.y -= _gravity * (fall_gravity_mult if velocity.y < 0.0 and not on_rope else 1.0) * delta
 
-	# mantle: jump at a ledge while pushing forward (on the ground or in the air)
+	# mantle: push forward at a ledge. Walking into one up to mantle_walk_height climbs it; higher,
+	# jump at it (or reach it in the air: off a jump, a fall or the grapple)
 	_jump_buffer -= delta
 	if Input.is_action_just_pressed("jump"):
 		_jump_buffer = jump_buffer
-	var wants_mantle := input.y < -0.3 and not _swinging \
-		and (_jump_buffer > 0.0 or (not on_floor and Input.is_action_pressed("jump")))
-	if wants_mantle and _try_mantle():
-		return
+	if input.y < -0.3 and not _swinging:
+		var reach_up := -1.0
+		if _jump_buffer > 0.0 or not on_floor:
+			reach_up = mantle_max_height
+		elif is_on_wall():
+			reach_up = mantle_walk_height
+		if reach_up > 0.0 and _try_mantle(reach_up):
+			return
 
 	var horizontal := Vector2(velocity.x, velocity.z)
 	var jumped := false
@@ -622,9 +637,16 @@ func _move(delta: float) -> void:
 	speed *= _road_bonus
 
 	var target := wish * speed
-	if on_floor and not jumped:
+	if on_floor and not jumped and not grapple.hooked():
 		var rate := ground_friction if target.length() < horizontal.length() else ground_accel
 		horizontal = horizontal.move_toward(target, rate * delta)
+	elif grapple.hooked() or grapple.flung:
+		# on the rope or flung off it: steering adds speed where you push but never brakes you
+		# (only a little air drag), so a fling carries
+		if wish != Vector2.ZERO:
+			var w := wish.normalized()
+			horizontal += w * clampf(speed - horizontal.dot(w), 0.0, air_accel * delta)
+		horizontal *= 1.0 - minf(0.15 * delta, 1.0)
 	elif wish != Vector2.ZERO:
 		horizontal = horizontal.move_toward(target, air_accel * delta)
 	velocity.x = horizontal.x
@@ -780,11 +802,12 @@ func _step_up(motion: Vector3) -> void:
 
 ## Looks for a ledge in front: a steep face within reach, a walkable top no higher than
 ## mantle_max_height above the feet, and room to stand up there. Starts the climb if found.
-func _try_mantle() -> bool:
+func _try_mantle(max_height := mantle_max_height) -> bool:
 	var space := get_world_3d().direct_space_state
 	var fwd := -global_basis.z
 	var feet := global_position
-	# 1. a wall in front, probing knee → chest → head height
+	# 1. something in front you can't walk up, probing knee → chest → head height. (Anything too
+	# steep to walk counts: dug voxel ledges have rounded lips, neither wall nor floor.)
 	var wall := {}
 	for h in [0.4, 1.0, 1.6]:
 		var from: Vector3 = feet + Vector3.UP * h
@@ -792,28 +815,38 @@ func _try_mantle() -> bool:
 		wall = space.intersect_ray(q)
 		if not wall.is_empty():
 			break
-	if wall.is_empty() or wall["normal"].y > 0.3:
+	if wall.is_empty() or wall["normal"].y > 0.7:
 		return false
-	# 2. its top: cast down from above the max height, a little way past the face
-	var probe: Vector3 = wall["position"] - wall["normal"] * 0.3
-	var q2 := PhysicsRayQueryParameters3D.create(
-		Vector3(probe.x, feet.y + mantle_max_height + 0.1, probe.z),
-		Vector3(probe.x, feet.y + mantle_min_height, probe.z), WORLD_MASK, [get_rid()])
-	var top := space.intersect_ray(q2)
-	if top.is_empty() or top["normal"].y < 0.7:
-		return false
-	# 3. room to stand on it
-	var land: Vector3 = top["position"] + fwd * 0.15
-	if not _fits(land + Vector3.UP * 0.02):
-		return false
-	_mantle(land)
-	return true
+	var into := Vector3(fwd.x, 0.0, fwd.z).normalized()
+	# 2. a flat top past it, low enough: cast down a little way past the face, then further in
+	# (past a rounded lip), and want flat ground a hand further still (a shelf, not a rail)
+	var base: Vector3 = wall["position"]
+	for past in [0.3, 0.6, 0.9]:
+		var probe: Vector3 = base + into * past
+		var top := _down(space, probe, feet.y + max_height + 0.1, feet.y + mantle_min_height)
+		if top.is_empty() or top["normal"].y < 0.7:
+			continue
+		var shelf := _down(space, probe + into * 0.4, top["position"].y + 0.4, top["position"].y - 0.4)
+		if shelf.is_empty():
+			return false
+		var land: Vector3 = top["position"] + into * 0.15
+		if not _fits(land + Vector3.UP * 0.02):
+			return false
+		_mantle(land)
+		return true
+	return false
+
+
+func _down(space: PhysicsDirectSpaceState3D, at: Vector3, from_y: float, to_y: float) -> Dictionary:
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(
+		Vector3(at.x, from_y, at.z), Vector3(at.x, to_y, at.z), WORLD_MASK, [get_rid()]))
 
 
 ## Pull up (fast, then slower as you crest), then step forward onto the ledge.
 func _mantle(land: Vector3) -> void:
 	_state = State.MANTLE
 	_jump_buffer = 0.0
+	grapple.cancel()
 	mantle_audio.play()  # hands slap onto the ledge, clothes rustle on the way up
 	velocity = Vector3.ZERO
 	var start := global_position

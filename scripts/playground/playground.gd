@@ -5,10 +5,11 @@ extends "res://scripts/voxel_hill/voxel_hill.gd"
 ##   west:   where you start, facing east
 ##   north:  a row of each tree, and a row of each rock and ore
 ##   middle: a block of voxel rock 16 m tall to dig (the test hill's layers and veins), a tunnel in
-##   south:  steps 0.5 to 2.5 m (jumping, mantling), platforms with gaps 2 to 8 m (jumps, flings),
+##   south:  voxel steps rising 0.6 to 1.8 m at a time (mantling on rounded, dug-looking lips),
+##           box steps 0.5 to 2.5 m (jumping, mantling), platforms with gaps 2 to 8 m (jumps, flings),
 ##           and posts 6 to 20 m tall with a beam between two of them (grapple targets)
 ##
-## Every tool at its best tier. F9 starts it over; fall off the map and you're put back.
+## Every tool at its best tier, and the grappling hook. F5 starts it over; fall off the map and you're put back.
 ##   godot --path . res://scenes/playground/playground.tscn
 ## (Or Playground on the main menu, in debug builds.)
 
@@ -53,6 +54,7 @@ func _ready() -> void:
 	for tool: StringName in Tools.LADDER:
 		Tools.set_tier(tool, Tools.max_tier(tool))
 	DayNight.time = 0.4
+	Grapple.enabled = true
 	_build_course()
 
 
@@ -88,7 +90,7 @@ func _physics_process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key and key.pressed and not key.echo and key.keycode == KEY_F9:
+	if key and key.pressed and not key.echo and key.keycode == KEY_F5:
 		get_tree().reload_current_scene()
 
 
@@ -113,6 +115,11 @@ func _build_course() -> void:
 	_sign("Trees", Vector3(-34.0, 1.6, -38.0))
 	_sign("Rocks and ore", Vector3(-34.0, 1.6, -28.0))
 	_sign("Dig anywhere", Vector3(10.0, 3.0, -16.0))
+	var below := 0.0
+	for step: Vector2 in PLAYGROUND_GENERATOR.terrace_steps():
+		_sign("+%.1f m" % (step.y - below), Vector3(step.x + 2.0, step.y + 0.8, PLAYGROUND_GENERATOR.TERRACE.end.y + 0.5))
+		below = step.y
+	_sign("Voxel steps", Vector3(10.0, 1.6, 11.0))
 	var x := STEPS_AT.x
 	for h: float in STEPS:
 		_block(Vector3(x + 1.0, h / 2.0, STEPS_AT.z), Vector3(2.0, h, 3.0), _step_mat)

@@ -25,6 +25,8 @@ const BINDINGS := {
 	# the voxel test hill (scripts/voxel_hill): hold to dig a tidy square block; put down / take up a lamp
 	"careful_dig": [KEY_R],
 	"place_lamp": [KEY_T],
+	# the grappling hook (scripts/grapple.gd): hold to reel in, let go to fly on; also right mouse
+	"grapple": [KEY_G],
 	# debug builds only
 	"debug_menu": [KEY_F1],
 	"debug_skip_time": [KEY_F6],
@@ -45,3 +47,6 @@ func _enter_tree() -> void:
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	InputMap.action_add_event("gather", click)
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	InputMap.action_add_event("grapple", right)

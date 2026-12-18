@@ -9,6 +9,12 @@ extends "res://scripts/voxel_hill/hill_generator.gd"
 const BLOCK := Rect2(12.0, -22.0, 26.0, 26.0)
 const BLOCK_H := 16.0
 const FACE := 1.2
+## Voxel steps (mantling on dug-looking ground, rounded lips and all): a strip RISES[i] m higher
+## every TERRACE_STEP m going east, with faces TERRACE_FACE wide.
+const TERRACE := Rect2(14.0, 8.0, 24.0, 6.0)
+const TERRACE_STEP := 4.0
+const TERRACE_FACE := 0.35
+const RISES := [0.6, 0.9, 1.2, 1.5, 1.8]
 ## The tunnel: points (m) and its radius at each, ending in a small chamber. (Six of them, as the
 ## test hill's cave: the generator lays a few veins along points 1 to 5 to show in its walls.)
 const TUNNEL: Array[Vector4] = [
@@ -41,4 +47,28 @@ func height(x: float, z: float) -> float:
 	var half := BLOCK.size / 2.0
 	var q := (Vector2(x, z) - c).abs() - half
 	var d := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
-	return BLOCK_H * (1.0 - smoothstep(-FACE, 0.0, d))
+	return maxf(BLOCK_H * (1.0 - smoothstep(-FACE, 0.0, d)), terrace(x, z))
+
+
+## The voxel steps' height at (x, z) (m), 0 off them.
+func terrace(x: float, z: float) -> float:
+	var t := TERRACE
+	var across := maxf(t.position.y - z, z - t.end.y)  # (m outside it, north or south)
+	if across > TERRACE_FACE or x < t.position.x - TERRACE_FACE or x > t.end.x + TERRACE_FACE:
+		return 0.0
+	var h := 0.0
+	for i in RISES.size():
+		var x0 := t.position.x + i * TERRACE_STEP
+		h += float(RISES[i]) * smoothstep(x0 - TERRACE_FACE, x0, x)
+	h *= 1.0 - smoothstep(t.end.x, t.end.x + TERRACE_FACE, x)
+	return h * (1.0 - smoothstep(0.0, TERRACE_FACE, across))
+
+
+## Where each voxel step starts (x, m) and its top (m): for signs and tests.
+static func terrace_steps() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var top := 0.0
+	for i in RISES.size():
+		top += float(RISES[i])
+		out.append(Vector2(TERRACE.position.x + i * TERRACE_STEP, top))
+	return out

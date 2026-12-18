@@ -108,11 +108,24 @@ work digging builds on).
 
 1. **The playground** — built 2026-12-18. `scenes/playground/playground.tscn` (Playground on the
    main menu in debug builds, or `godot --path . res://scenes/playground/playground.tscn`). Loads in
-   about a second, always fresh, every tool at its best tier, F9 starts over, falling off puts you
+   about a second, always fresh, every tool at its best tier, F5 starts over, falling off puts you
    back. A 96 m square: each tree and each rock in rows, a 16 m block of voxel rock to dig with a
-   tunnel in, steps 0.5–2.5 m, platforms with 2–8 m gaps, posts 6–20 m with a beam between two.
-   Checked by `tools/test_playground.gd`.
-2. **Movement:** mantling, the higher jump, the momentum grapple.
+   tunnel in, voxel steps rising 0.6–1.8 m, box steps 0.5–2.5 m, platforms with 2–8 m gaps, posts
+   6–20 m with a beam between two. Checked by `tools/test_playground.gd`.
+2. **Movement** — built 2026-12-18, playground only for the grapple:
+   - Why you got stuck: a climb only started at a near-vertical face, and dug voxel lips are too
+     steep to walk but not steep enough to count, so they were neither. Now anything too steep to
+     walk counts, the top is looked for past a rounded lip, and there must be a shelf to stand on
+     (so rails and fence tops aren't ledges).
+   - Walking into a ledge up to 1.3 m climbs it; higher (to about 2.5 m) jump at it, or reach it in
+     the air. Jump 1.65 m (jump_velocity 5.6, was 5.0).
+   - Grappling hook (`scripts/grapple.gd`, G or right mouse): 25 m, hold to reel (20 m/s), let go
+     to fly on, jump to kick off, arriving pops you up over the ledge. On the rope or flung off it
+     you steer without braking. `Grapple.enabled` is on in the playground only for now; how you
+     earn it in the valley comes later. Sounds are fishing stand-ins until picked on a page.
+   - Checked by `tools/test_movement.gd` (real key presses in the playground).
+   - To tune by playing: reel speed, how far a fling carries (it overshoots a post's top), the
+     walk-climb height.
 3. **Gathering skill:** rhythm, and several weak-spot styles side by side on trees and rocks.
 4. **Digging rebuilt** to the Deep Rock Galactic bar on the playground's block.
 5. **The smaller valley,** laid out again at 350–400 m with the finer terrain shape.

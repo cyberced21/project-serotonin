@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks the playground (plans/fundamentals.md): it loads quickly and lets you go on the ground at
 ## the start; every tool is at its best tier; the trees, rocks, steps, platforms and posts are there;
-## the block digs; falling off the map puts you back; and starting over (F9) brings the block back
+## the block digs; falling off the map puts you back; and starting over (F5) brings the block back
 ## whole, since nothing is kept.
 ##   godot --headless --path . -s res://tools/test_playground.gd -- --save-root=user://tmp
 ## (No game class names: an -s script compiles before the autoloads exist.)
@@ -45,10 +45,14 @@ func _run() -> void:
 	_check(boxes == 6 + 6 + 5 + 1, "6 steps, 6 platforms, 5 posts and a beam (%d boxes)" % boxes)
 
 	# dig the block's west face (x 12 m), from in front of it
-	player.global_position = Vector3(9.0, 0.2, -16.0)
+	await _hold_till_ground(Vector3(9.0, 0.2, -16.0))
 	await _settle(30)
 	var from := Vector3(9.0, 1.6, -16.0)
 	var hit := _ray(from, Vector3(1, 0, 0), 5.0)
+	var tw := Time.get_ticks_msec()
+	while hit.is_empty() and Time.get_ticks_msec() - tw < 10000:  # (its collision is meshed last)
+		await physics_frame
+		hit = _ray(from, Vector3(1, 0, 0), 5.0)
 	_check(not hit.is_empty() and hit["collider"].has_meta("voxel_rock"), "the block's face is in front")
 	var spot := Vector3.INF
 	if not hit.is_empty():
@@ -69,7 +73,7 @@ func _run() -> void:
 	await _wait_ready()
 	await _settle(30)
 	if spot != Vector3.INF:
-		player.global_position = Vector3(9.0, 0.2, -16.0)
+		await _hold_till_ground(Vector3(9.0, 0.2, -16.0))
 		await _settle(30)
 		_check(pg.call("material_at", spot) >= 0, "starting over brings the block back whole")
 	_finish()
@@ -89,6 +93,16 @@ func _wait_ready() -> void:
 	while player.process_mode == Node.PROCESS_MODE_DISABLED and Time.get_ticks_msec() - t0 < 30000:
 		await physics_frame
 	print("ground ready after %d ms" % (Time.get_ticks_msec() - t0))
+
+
+## Keeps the player at `at` till the voxel ground round it has loaded (the runner's fixed-fps
+## pacing runs frames faster than the voxel threads mesh).
+func _hold_till_ground(at: Vector3) -> void:
+	var t0 := Time.get_ticks_msec()
+	while not pg.call("ground_ready", at) and Time.get_ticks_msec() - t0 < 15000:
+		player.global_position = at
+		player.velocity = Vector3.ZERO
+		await physics_frame
 
 
 func _info(hit: Dictionary, from: Vector3) -> RefCounted:
