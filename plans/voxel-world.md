@@ -384,7 +384,7 @@ timbered tunnel from the quarry road (≈ −65, 61); the tunnel's far mouth ope
 | # | Slice | Playable result | Size | Depends |
 |---|---|---|---|---|
 | H1 | **The basin in Hearthvale** | The test hill's ground (layers, veins, cave, prying, crystals, lamps, dog, saving) moved into the main game as the basin: generator seeded from the heightmap there, Terrain3D hole, rim match, the tunnel in. Only player, dog, lamps and drops learn voxel ground (a `Ground` helper that asks the voxel collider inside the basin and Terrain3D outside). Map and minimap show the basin. | L (2) | 2 |
-| H2 | **Retire the old mining** | The old mine (3 levels, lift, pump, timber), ore walls and quarry rock nodes removed; their jobs (Prospector's orders, projects, trophies, talents, the mine map) pointed at the basin. Lift/pump/timber become basin projects (winch down a shaft, pump a flooded pocket, prop a tunnel). Mining pace re-tuned. | M | H1 |
+| H2 | **Retire the old mining** (built 2026-12-18) | The old mine (3 levels, lift, pump, timber), ore walls and quarry rock nodes removed; their jobs (Prospector's orders, projects, trophies, talents, the mine map) pointed at the basin. Lift/pump/timber become basin projects (winch down a shaft, pump a flooded pocket, prop a tunnel). Mining pace re-tuned. | M | H1 |
 | H3 | **Going deep** | Deeper layers to a deepslate floor, gems, rail + ore cart out of the tunnel, the landslide as real voxels. | M | H2 |
 | H4 | **Goldmeadow wood to farm** | Goldmeadow's wheat and barley become a small mixed wood (the Pinewood stand code); clear it, stumps dig out, then hoe the cleared ground into plots (a furrowed soil mesh and Terrain3D paint, not voxels), plant, water, harvest. | M | — (can run beside H1–H3) |
 | H5 | **Polish and release** | Map editor basin/ore brushes, tests and benches, perf pass at the basin's edge, playtest build. | M | H3, H4 |
@@ -483,6 +483,71 @@ clearing, Pinewood, the lake, Goldmeadow) and one enormous diggable pit.
     to find a cost.
 - Next: H2 (retire the old quarry jobs: Prospector orders, the mine, tests that use the quarry),
   the minimap's old quarry, the quarry road's dressing still at the ramp top.
+
+### H2 as built (2026-12-18, same branch, unpushed, unplayed)
+
+The user's calls (2026-12-18): remove the old mine; new canyon projects, picked on a page (all
+nine); the eight mining talents reworked for digging and the eight mining upgrades repointed
+(all approved on the page); ore walls kept, but only in the Veiled Hollow.
+
+- **The old mine is gone**: its scripts, scenes, tests, biome and the quarry's rock spawners. Kept:
+  `audio/mine` and `models/mine` (the Hollow and the canyon's frames use them), OreWall and
+  OreWallRun (the Hollow). The quarry's biome, depth fog and haul road follow the canyon
+  (`QuarryBasin.live`, `in_canyon`).
+- **Nine canyon projects** (Projects "The canyon", `canyon_*`), built by
+  `scripts/quarry_basin/canyon_works.gd` from the canyon's own shape, each in a ProjectShown:
+  - a winch on the rim by the ramp's top (E rides a cage about 30 m down to the floor and back);
+  - lamps down the ramp, lit at dusk, and a rail along its open side;
+  - a miners' hut at the ramp's foot (the shepherd's-hut fixture, a fire, a bench; E sleeps till
+    morning: `Home.sleep(wake_at, true)`);
+  - a ladder up each mesa in four flights (E climbs);
+  - a rope bridge from mesa M to Q (about 66 m, needs the ladders);
+  - frames and hanging lamps through the cave (once you've stood in it: `canyon:cave`);
+  - a bench on the rim;
+  - cairns from each mesa's foot back to the ramp.
+  All are first passes made from plain boxes and existing models, unseen by the user.
+- **Talents** (in `voxel_hill.gd`, "the mining talents and the village's help"):
+  - Shatter: bites a quarter bigger.
+  - Split shot: ore loose a strike sooner; 1 in 4 pries give a second chunk.
+  - Heavy blow: hold the pick to charge (the player's Power swing charge); a full charge bites
+    twice as wide.
+  - Rockslide: a charged blow into a wall brings the face above it down, at your feet.
+  - Feel the grain: ore rings from 5 m.
+  - Fault sight: the ground's shader draws rock layer lines; a bite on one takes twice as much.
+  - Vein sense: ore within 10 m hums, veins within 6 m show through the rock as faint lines.
+  - Gem eye: one ore cluster in 7 glints; a pry there gives a crystal, or in granite a geode.
+- **Upgrades**:
+  - Tool rack: bites 15% bigger (and the Hollow's walls as before).
+  - Ore sorter: 1 in 5 pries give an extra chunk.
+  - Pasty: the day's first 40 bites half again as big.
+  - Lamp room: the hover label names what's a metre behind the rock.
+  - Assay table: geodes and fossils twice as often in the canyon.
+  - Survey board: the maps mark veins within about 14 m of where you've dug.
+  - Timber slide: the canyon's timber a quarter cheaper.
+  - Ore cart: unchanged (the Hollow's seams).
+- **Finds**: a geode now and then from iron, gold and crystal pries (1 in 120); a fossil now and
+  then in limestone (1 in 250).
+- **Pace** (`tools/bench_dig_pace.gd`): stone came too slowly for the projects, so each rock
+  layer gives a stone sooner (sandstone every 8 voxels, limestone 8, granite 7). That makes about
+  5–8 swings a stone with the pick a layer needs, about one with the best. Ore takes 1–2.5 swings
+  a chunk, left as it was.
+- **Tests**: `test_canyon_works` (the board, every piece, riding the winch, climbing a ladder,
+  crossing the bridge, the hut's bunk) and `test_dig_talents` (every talent and upgrade).
+  `test_projects` and `test_forks` are moved onto the canyon.
+- **Left failing, not from H2**:
+  - `test_voxel_hill`'s east-face tunnel: the ground there never loads in time, and it fails
+    the same with the pre-H2 scripts.
+  - `test_dog`'s water checks: the user's lake edits.
+  - One of `test_dog`'s village-path checks: it changes from run to run.
+- **The world audit** (`tools/audit_world.gd`, 262 findings, 94 of them in the canyon):
+  - The canyon's FLOAT findings are false alarms. The audit measures height with Terrain3D,
+    which has a hole there, so everything reads "inf m over ground". It needs to learn the
+    voxel ground.
+  - Two SEAT findings ("nothing to sit on") for the rim bench and the hut's bench are not yet
+    explained. They are set up like the village's benches, which pass. Worth a look when the
+    benches are seen in the game.
+- **Next**: a playtest of the canyon and its projects, with screenshots of the nine projects for
+  the user, then H3.
 
 ---
 
