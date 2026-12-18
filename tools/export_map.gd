@@ -39,7 +39,7 @@ func _run() -> void:
 	for i in 10:
 		await process_frame
 	var terrain := get_first_node_in_group("terrain")
-	var sx: int = MapsC.size().x  # (the map's width and depth, m: a pixel a metre)
+	var sx: int = MapsC.size().x  # (the map's width and depth, m: a pixel a metre, the land sampled there whatever its vertex spacing)
 	var sz: int = MapsC.size().y
 	var origin: Vector2 = MapsC.origin()
 	var h := PackedFloat32Array()
@@ -115,7 +115,7 @@ func _run() -> void:
 	for l in WorldMapC.labels():  # (names written on the map: the editor's labels)
 		labels.append([l["at"].x, l["at"].y, l["name"]])
 	var world := {
-		"origin": [origin.x, origin.y], "size": maxi(sx, sz), "width": sx, "depth": sz, "water_level": WATER_LEVEL,
+		"origin": [origin.x, origin.y], "size": maxi(sx, sz), "width": sx, "depth": sz, "spacing": MapsC.spacing(), "water_level": WATER_LEVEL,
 		"height_step": HEIGHT_STEP, "heights": heights, "roads": roads, "creek": creek,
 		"things": things, "labels": labels, "anchors": anchors,
 	}

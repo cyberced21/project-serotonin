@@ -160,14 +160,20 @@ func _road_cells(r: Dictionary) -> Array:
 	return out
 
 
-## Paints cell `c` `id` if it's road ground and isn't already. Whether it changed it.
+## Paints cell `c` `id` if it's road ground and isn't already. Whether it changed it. (A cell is a
+## metre; on a finer map, plans/valley.md, every vertex in it.)
 func _set_cell(c: Vector2i, id: int) -> bool:
-	var at := Vector3(c.x + 0.5, 0, c.y + 0.5)
-	var now := _terrain.data.get_control_base_id(at)
-	if now in PAINTABLE and now != id:
-		_terrain.data.set_control_base_id(at, id)
-		return true
-	return false
+	var sp := _terrain.vertex_spacing
+	var n := maxi(roundi(1.0 / sp), 1)
+	var changed := false
+	for kz in n:
+		for kx in n:
+			var at := Vector3(c.x + (kx + 0.5) * sp, 0, c.y + (kz + 0.5) * sp)
+			var now := _terrain.data.get_control_base_id(at)
+			if now in PAINTABLE and now != id:
+				_terrain.data.set_control_base_id(at, id)
+				changed = true
+	return changed
 
 
 ## Lays road `r`'s edging for level `lvl` along both its sides (being built along: each piece

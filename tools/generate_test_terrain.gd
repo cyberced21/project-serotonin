@@ -44,11 +44,18 @@ extends SceneTree
 
 const WorldMap := preload("res://scripts/world_map.gd")
 
-## The map's width (SX, along x) and depth (SZ, along z) in heightmap pixels = metres (vertex
-## spacing 1), and the world position of pixel (0, 0), on the region grid (Maps.size(), origin():
-## Hearthvale's 768 x 768 from (-256, -256), 3 x 3 regions).
-var SX := Maps.size().x
-var SZ := Maps.size().y
+## The map's vertex spacing (SP, m a heightmap pixel: Maps.spacing(), plans/valley.md "Finer land"),
+## its width (MX) and depth (MZ) in metres, the same in heightmap pixels (SX along x, SZ along z),
+## and the world position of pixel (0, 0), on the region grid (Maps.size(), origin(): Hearthvale's
+## 768 x 768 m from (-256, -256) at 1 m, 3 x 3 regions; the `--layout=` file's world if it has one,
+## set in _run). Everything here is measured in metres (radii,
+## slopes, the road router's cells); only the buffers are in pixels, through _world, _pixel,
+## _for_pixels_near and _sample.
+var SP := Maps.spacing()
+var MX := Maps.size().x
+var MZ := Maps.size().y
+var SX := roundi(MX / SP)
+var SZ := roundi(MZ / SP)
 var ORIGIN := Vector3(Maps.origin().x, 0, Maps.origin().y)
 ## Where the map's areas are and how big (WorldMap's: _read_areas(), after the command line's read:
 ## NOWHERE, far off the map, for one it hasn't), cached for the run.
@@ -269,10 +276,18 @@ func _run() -> void:
 			LayoutWater.use_file(_layout_path)
 		elif arg == "--dry-run":
 			_dry = true
+	SP = Maps.spacing(_layout_path)  # (the layout's own world: another file's may differ from the map's)
+	MX = Maps.size(_layout_path).x
+	MZ = Maps.size(_layout_path).y
+	SX = roundi(MX / SP)
+	SZ = roundi(MZ / SP)
+	ORIGIN = Vector3(Maps.origin(_layout_path).x, 0, Maps.origin(_layout_path).y)
 	_read_areas()
 	_green_angle = LayoutAnchors.yaw(&"green")
 	var terrain := Terrain3D.new()
+	terrain.vertex_spacing = SP  # (the map's: the images, the paint and the holes go in at world positions)
 	root.add_child(terrain)
+	print("Map %s: %d x %d m at %.2f m a vertex (%d x %d)" % [Maps.current(), MX, MZ, SP, SX, SZ])
 	await process_frame
 	_setup()
 	_read_scene()
@@ -288,8 +303,8 @@ func _run() -> void:
 			var w := _world(x, y)
 			var i := y * SX + x
 			base[i] = _height(w)
-			ids[i] = _biome_id(w + Vector2(0.5, 0.5))  # the cell's centre
-			if _on_path(w + Vector2(0.5, 0.5)):
+			ids[i] = _biome_id(w + Vector2(0.5, 0.5) * SP)  # the cell's centre
+			if _on_path(w + Vector2(0.5, 0.5) * SP):
 				ids[i] = PATH_TEXTURE
 	for y in SZ:
 		for x in SX:
@@ -316,6 +331,11 @@ func _run() -> void:
 	images.resize(Terrain3DRegion.TYPE_MAX)
 	images[Terrain3DRegion.TYPE_HEIGHT] = img
 	terrain.data.import_images(images, ORIGIN, 0.0, 1.0)
+	var mid := Vector2i(SX / 2 + 1, SZ / 2 + 1)  # (the land went in where it was made, at the map's spacing)
+	var mw := _world(mid.x, mid.y)
+	var got: float = terrain.data.get_height(Vector3(mw.x, 0, mw.y))
+	if not absf(got - h[mid.y * SX + mid.x]) < 0.01:
+		push_error("the terrain's height at %s is %.3f, not the %.3f made there: its vertex spacing (%.2f) or origin is off" % [mw, got, h[mid.y * SX + mid.x], SP])
 
 	var painted := 0
 	for y in SZ:
@@ -325,7 +345,7 @@ func _run() -> void:
 				var w := _world(x, y)
 				terrain.data.set_control_base_id(Vector3(w.x, 0, w.y), id)
 				painted += 1
-	for cave in _layout_caves:  # (a cave's mouth: the wall cut away where its tunnel runs in; VeiledHollow frames it)
+	for cave in _layout_caves:  # (a cave's mouth: the wall cut away where its tunnel runs in; VeiledHollow frames it. Its `hole` lists vertices: on a finer map, every SP m)
 		for v in cave.get("mouth", {}).get("hole", []):
 			terrain.data.set_control_hole(Vector3(float(v[0]), 0, float(v[1])), true)
 	_report_moved(baked, h)
@@ -362,6 +382,7 @@ func _run() -> void:
 			f.store_32(SZ)
 			f.store_buffer(h.to_byte_array())
 			f.store_buffer(ids)
+			f.store_float(SP)  # (last: m a pixel, so older dumps read the same)
 			f.close()
 		elif arg == "--hash":  # (a fingerprint of the land: the same map should always come out the same)
 			print("terrain hash: heights %s ids %s roads %s" % [h.to_byte_array().hex_encode().md5_text(),
@@ -452,8 +473,9 @@ func _setup() -> void:
 		top = top - span - RAMP_GAP / r
 
 
+## Pixel (x, y)'s world position (its vertex).
 func _world(x: int, y: int) -> Vector2:
-	return Vector2(x + ORIGIN.x, y + ORIGIN.z)
+	return Vector2(x * SP + ORIGIN.x, y * SP + ORIGIN.z)
 
 
 ## The land before the biomes (Frostpeak and the rim go on after them): rolling hills that ease
@@ -534,7 +556,7 @@ func _peak(w: Vector2) -> float:
 
 ## The edge of the world rising into high hills (wandering, so it isn't a straight wall).
 func _rim(w: Vector2) -> float:
-	var half := Vector2(SX, SZ) * 0.5
+	var half := Vector2(MX, MZ) * 0.5
 	var inner := half - Vector2(RIM_WIDTH, RIM_WIDTH)
 	var c := (w - Vector2(ORIGIN.x, ORIGIN.z) - half).abs()
 	var past := Vector2(maxf(c.x - inner.x, 0.0), maxf(c.y - inner.y, 0.0)).length()  # rounded corners
@@ -550,8 +572,10 @@ func _rim(w: Vector2) -> float:
 
 ## Eases every slope steeper than MAX_SLOPE back toward it, a little at a time from both sides, so
 ## the hills keep their shape but lose their ledges. The flats stay put: nothing there is steep.
+## (The limits are rises per metre: between neighbouring pixels SP m apart, SP times that. On a
+## finer grid it takes more passes to ease a slope over the same distance.)
 func _relax(h: PackedFloat32Array) -> void:
-	var limit := PackedFloat32Array()  # per cell; 0 = leave it alone
+	var limit := PackedFloat32Array()  # per cell, the most it may differ from its neighbours (m); 0 = leave it alone
 	limit.resize(SX * SZ)
 	for y in SZ:
 		for x in SX:
@@ -560,8 +584,8 @@ func _relax(h: PackedFloat32Array) -> void:
 			var i := y * SX + x
 			var keep := _in_pit(w) or (not _creek_mask.is_empty() and _creek_mask[i] == 1) or (not _pond_mask.is_empty() and _pond_mask[i] == 1) \
 					or (not _cliff_mask.is_empty() and _cliff_mask[i] != 0)
-			limit[y * SX + x] = 0.0 if keep else MAX_SLOPE + crags * PEAK_SLOPE
-	for pass_i in RELAX_PASSES:
+			limit[y * SX + x] = 0.0 if keep else (MAX_SLOPE + crags * PEAK_SLOPE) * SP
+	for pass_i in roundi(RELAX_PASSES / SP):
 		var changed := 0
 		for y in SZ - 1:
 			for x in SX - 1:
@@ -1219,8 +1243,8 @@ func _lay_roads(h: PackedFloat32Array, ids: PackedByteArray, baked: Array[Vector
 
 ## The router's grid: one cell per ROUTE_CELL m, weighted by how hard the ground is to build on.
 func _road_grid(h: PackedFloat32Array, baked: Array[Vector2]) -> AStarGrid2D:
-	var nx := SX / ROUTE_CELL
-	var nz := SZ / ROUTE_CELL
+	var nx := MX / ROUTE_CELL  # (metres: the router's grid is the same whatever the map's spacing)
+	var nz := MZ / ROUTE_CELL
 	var grid := AStarGrid2D.new()
 	grid.region = Rect2i(0, 0, nx, nz)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -1285,8 +1309,9 @@ func _world_cell(w: Vector2) -> Vector2i:
 	return Vector2i(floori((w.x - ORIGIN.x) / ROUTE_CELL), floori((w.y - ORIGIN.z) / ROUTE_CELL))
 
 
+## The index of the pixel `w` is in (the one whose vertex is at or just before it).
 func _pixel(w: Vector2) -> int:
-	return clampi(int(w.y - ORIGIN.z), 0, SZ - 1) * SX + clampi(int(w.x - ORIGIN.x), 0, SX - 1)
+	return clampi(int((w.y - ORIGIN.z) / SP), 0, SZ - 1) * SX + clampi(int((w.x - ORIGIN.x) / SP), 0, SX - 1)
 
 
 func _nearest_on(r: Dictionary, to: Vector2) -> Vector2:
@@ -1362,10 +1387,11 @@ func _rebake_nodes(h: PackedFloat32Array) -> void:
 
 ## Calls fn(pixel index, pixel world position) for every pixel within `radius` of `at`.
 func _for_pixels_near(at: Vector2, radius: float, fn: Callable) -> void:
-	var cx := at.x - ORIGIN.x
-	var cy := at.y - ORIGIN.z
-	for y in range(maxi(0, floori(cy - radius)), mini(SZ, ceili(cy + radius) + 1)):
-		for x in range(maxi(0, floori(cx - radius)), mini(SX, ceili(cx + radius) + 1)):
+	var cx := (at.x - ORIGIN.x) / SP  # (in pixels)
+	var cy := (at.y - ORIGIN.z) / SP
+	var rp := radius / SP
+	for y in range(maxi(0, floori(cy - rp)), mini(SZ, ceili(cy + rp) + 1)):
+		for x in range(maxi(0, floori(cx - rp)), mini(SX, ceili(cx + rp) + 1)):
 			var w := _world(x, y)
 			if w.distance_to(at) <= radius:
 				fn.call(y * SX + x, w)
@@ -1373,8 +1399,8 @@ func _for_pixels_near(at: Vector2, radius: float, fn: Callable) -> void:
 
 ## Bilinear height from the buffer at a world position.
 func _sample(h: PackedFloat32Array, w: Vector2) -> float:
-	var fx := clampf(w.x - ORIGIN.x, 0.0, SX - 1.001)
-	var fy := clampf(w.y - ORIGIN.z, 0.0, SZ - 1.001)
+	var fx := clampf((w.x - ORIGIN.x) / SP, 0.0, SX - 1.001)  # (in pixels)
+	var fy := clampf((w.y - ORIGIN.z) / SP, 0.0, SZ - 1.001)
 	var x := int(fx)
 	var y := int(fy)
 	var tx := fx - x
@@ -1459,7 +1485,7 @@ func _report_slopes(h: PackedFloat32Array, ids: PackedByteArray) -> void:
 			if w.distance_to(PEAK_CENTER) < PEAK_RADIUS or _rim(w) > 2.0:
 				continue
 			var i := y * SX + x
-			var g := Vector2(h[i + 1] - h[i], h[i + SX] - h[i]).length()
+			var g := Vector2(h[i + 1] - h[i], h[i + SX] - h[i]).length() / SP  # (rise per metre)
 			counts[0 if g < 0.268 else 1 if g < 0.577 else 2 if g < 1.0 else 3] += 1
 			total += 1
 			if g > 2.0 and ids[i] != WorldMap.TEX_ROAD and not _in_pit(w):
@@ -1482,8 +1508,8 @@ func _write_preview(path: String, h: PackedFloat32Array, ids: PackedByteArray) -
 		for x in SX:
 			var i := y * SX + x
 			var c: Color = colors.get(ids[i], Color.MAGENTA)
-			var hx := h[mini(i + 1, h.size() - 1)] - h[i]
-			var hy := h[mini(i + SX, h.size() - 1)] - h[i]
+			var hx := (h[mini(i + 1, h.size() - 1)] - h[i]) / SP  # (rises per metre)
+			var hy := (h[mini(i + SX, h.size() - 1)] - h[i]) / SP
 			var light := clampf(1.0 - (hx + hy) * 0.35, 0.35, 1.4)
 			if h[i] < WATER_LEVEL:
 				c = Color(0.25, 0.45, 0.65)
@@ -1530,8 +1556,8 @@ func _shape_cells(s: Dictionary, soft: float) -> Rect2i:
 		for q in pts:
 			box = box.expand(q)
 	box = box.grow(soft + 1.0)
-	var a := Vector2i((box.position - Vector2(ORIGIN.x, ORIGIN.z)).floor())
-	var b := Vector2i((box.end - Vector2(ORIGIN.x, ORIGIN.z)).ceil())
+	var a := Vector2i(((box.position - Vector2(ORIGIN.x, ORIGIN.z)) / SP).floor())  # (in pixels)
+	var b := Vector2i(((box.end - Vector2(ORIGIN.x, ORIGIN.z)) / SP).ceil())
 	return Rect2i(a.clamp(Vector2i.ZERO, Vector2i(SX, SZ)), Vector2i.ZERO).expand(b.clamp(Vector2i.ZERO, Vector2i(SX, SZ)))
 
 
@@ -1565,7 +1591,7 @@ func _layout_shapes(h: PackedFloat32Array) -> void:
 		var rough := 0.0
 		var tallest := 0.0  # (a cliff's highest wall)
 		if type == "smooth":
-			blurred = _blurred(h, cells, maxi(int(round(float(s.get("strength", 4.0)))), 1))
+			blurred = _blurred(h, cells, maxi(int(round(float(s.get("strength", 4.0)) / SP)), 1))  # (its strength in m, the blur in pixels)
 			rough = _roughness(h, s)
 		for y in range(cells.position.y, cells.end.y):
 			for x in range(cells.position.x, cells.end.x):
@@ -1612,8 +1638,8 @@ func _layout_shapes(h: PackedFloat32Array) -> void:
 		print("terrain shape %s (%s) applied" % [s.get("id", "?"), type])
 
 
-## The heights over `cells` blurred over about `r` m (a box blur, twice each way: near a Gaussian),
-## from the land round them too. One value a cell, row by row.
+## The heights over `cells` blurred over about `r` pixels (a box blur, twice each way: near a
+## Gaussian), from the land round them too. One value a cell, row by row.
 func _blurred(h: PackedFloat32Array, cells: Rect2i, r: int) -> PackedFloat32Array:
 	var big := cells.grow(r * 2).intersection(Rect2i(0, 0, SX, SZ))
 	var w := big.size.x

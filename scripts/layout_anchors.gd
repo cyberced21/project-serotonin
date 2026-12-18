@@ -36,6 +36,7 @@ static func use_map(main: Node) -> void:
 		return
 	var terrain := main.get_node_or_null("Terrain3D")
 	if terrain != null:
+		terrain.set("vertex_spacing", Maps.spacing())  # (the map's own: a finer map's land is 0.5 m a vertex)
 		terrain.set("data_directory", Maps.path("terrain"))
 	var holder := main.get_node_or_null("Layout")
 	if holder == null:
