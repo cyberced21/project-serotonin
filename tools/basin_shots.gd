@@ -376,8 +376,10 @@ func _pprof_step() -> void:
 	_psteps += 1
 	var dt := 1.0 / Engine.physics_ticks_per_second
 	for e: Array in _pprof:
+		if not is_instance_valid(e[0]):
+			continue
 		var n: Node = e[0]
-		if not is_instance_valid(n) or not n.is_inside_tree() or not n.can_process():
+		if not n.is_inside_tree() or not n.can_process():
 			continue
 		if n.is_physics_processing():
 			n.set_physics_process(false)
@@ -393,8 +395,10 @@ func _pprof_step() -> void:
 func _prof_run(delta: float) -> String:
 	var frame: Array = []
 	for e: Array in _prof:
+		if not is_instance_valid(e[0]):
+			continue
 		var n: Node = e[0]
-		if not is_instance_valid(n) or not n.is_inside_tree() or not n.can_process():
+		if not n.is_inside_tree() or not n.can_process():
 			continue
 		if n.is_processing():  # (it switched itself back on: take it again)
 			n.set_process(false)

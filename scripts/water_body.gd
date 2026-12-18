@@ -196,3 +196,37 @@ static func surface_at(tree: SceneTree, pos: Vector3) -> WaterBody:
 static func depth_at(tree: SceneTree, pos: Vector3) -> float:
 	var body := surface_at(tree, pos)
 	return body.depth_here(pos) if body else 0.0
+
+
+## The waters whose box could reach over `rect` (XZ): asked once for a patch of ground, then
+## depth_among() for each spot in it, instead of depth_at() asking every water every time.
+static func reaching(tree: SceneTree, rect: Rect2) -> Array[WaterBody]:
+	var out: Array[WaterBody] = []
+	for w in tree.get_nodes_in_group("water"):
+		var body := w as WaterBody
+		if body and body._reach().intersects(rect, true):
+			out.append(body)
+	return out
+
+
+## depth_at(), among `bodies` only (from reaching()).
+static func depth_among(bodies: Array[WaterBody], pos: Vector3) -> float:
+	var best := 0.0
+	var best_surface := INF
+	for body in bodies:
+		if body.surface_height < best_surface:
+			var d := body.depth_here(pos)
+			if d > 0.0:
+				best = d
+				best_surface = body.surface_height
+	return best
+
+
+## The box's footprint on the ground (XZ), as a world-aligned rectangle round its corners.
+func _reach() -> Rect2:
+	var half := (_box.shape as BoxShape3D).size / 2.0
+	var r := Rect2()
+	for i in 4:
+		var c := _box.global_transform * Vector3(half.x * (1 if i & 1 else -1), 0.0, half.z * (1 if i & 2 else -1))
+		r = Rect2(c.x, c.z, 0, 0) if i == 0 else r.expand(Vector2(c.x, c.z))
+	return r

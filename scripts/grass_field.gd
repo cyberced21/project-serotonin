@@ -124,6 +124,7 @@ func _build(key: Vector2i) -> MultiMeshInstance3D:
 	var colors: PackedColorArray = PackedColorArray()
 	var keep: Array = _keep_out.get(key, [])
 	var origin := Vector3(key.x * CHUNK, 0.0, key.y * CHUNK)
+	var waters := WaterBody.reaching(get_tree(), Rect2(origin.x, origin.z, CHUNK, CHUNK))
 	for i in int(CHUNK * CHUNK * _density):
 		var p := Vector3(origin.x + rng.randf() * CHUNK, 0.0, origin.z + rng.randf() * CHUNK)
 		var yaw := rng.randf() * TAU
@@ -144,7 +145,7 @@ func _build(key: Vector2i) -> MultiMeshInstance3D:
 			if (p.x - k.x) * (p.x - k.x) + (p.z - k.y) * (p.z - k.y) < k.z * k.z:
 				blocked = true
 				break
-		if blocked or WaterBody.depth_at(get_tree(), p) > 0.0:
+		if blocked or (not waters.is_empty() and WaterBody.depth_among(waters, p) > 0.0):
 			continue
 		var basis := Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, yaw)
 		xforms.append(Transform3D(basis.scaled(Vector3(s, s * rng.randf_range(0.8, 1.2), s)), p - origin))

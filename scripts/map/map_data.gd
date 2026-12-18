@@ -34,6 +34,7 @@ var _terrain: Terrain3D
 var _waters: Array = []  # [WaterBody, its XZ bounds]
 var _size := Vector2i.ZERO
 var _row := 0
+var _col := 0  # (where in the row: a row can cost more than the frame's budget)
 
 
 func _ready() -> void:
@@ -51,8 +52,12 @@ func _process(_delta: float) -> void:
 		_begin()
 	var until := Time.get_ticks_usec() + int(BUDGET_MS * 1000.0)
 	while _row < _size.y and Time.get_ticks_usec() < until:
-		_sample_row(_row)
-		_row += 1
+		var to := mini(_col + 16, _size.x)
+		_sample_row(_row, _col, to)
+		_col = to
+		if _col >= _size.x:
+			_col = 0
+			_row += 1
 	if _row >= _size.y:
 		_finish()
 
@@ -90,11 +95,12 @@ func _begin() -> void:
 		var bounds := Rect2(Vector2(a.x, a.z), Vector2.ZERO).expand(Vector2(b.x, b.z)).expand(Vector2(c.x, c.z)).expand(Vector2(d.x, d.z))
 		_waters.append([w, bounds])
 	_row = 0
+	_col = 0
 
 
-func _sample_row(y: int) -> void:
+func _sample_row(y: int, from := 0, to := -1) -> void:
 	var data := _terrain.data
-	for x in _size.x:
+	for x in range(from, _size.x if to < 0 else to):
 		var p := rect.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * step
 		var at := Vector3(p.x, 0.0, p.y)
 		var h: float = Ground.untouched_height(at, _terrain)  # (the Quarry Basin's voxels: a hole in the heightmap)
