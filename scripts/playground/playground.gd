@@ -3,7 +3,9 @@ extends "res://scripts/voxel_hill/voxel_hill.gd"
 ## without loading the valley. Loads in seconds and is always fresh: nothing you dig is kept.
 ##
 ##   west:   where you start, facing east
-##   north:  a row of each tree, and a row of each rock and ore
+##   north:  a row of every tree and rock as they are today; then the gathering skill yard
+##           (plans/fundamentals.md): a column per weak-spot style (WeakSpot.STYLES), each with
+##           two trees and two rocks. They grow back in seconds. F6 turns the rhythm off and on.
 ##   middle: a block of voxel rock 16 m tall to dig (the test hill's layers and veins), a tunnel in
 ##   south:  voxel steps rising 0.6 to 1.8 m at a time (mantling on rounded, dug-looking lips),
 ##           box steps 0.5 to 2.5 m (jumping, mantling), platforms with gaps 2 to 8 m (jumps, flings),
@@ -30,6 +32,14 @@ const GAPS_AT := Vector3(-30.0, 0.0, 30.0)
 ## Posts: their heights (m), going east from POSTS_AT; a beam joins the last two.
 const POSTS := [6.0, 10.0, 14.0, 20.0, 20.0]
 const POSTS_AT := Vector3(14.0, 0.0, 24.0)
+## The gathering skill yard: a column per weak-spot style going east from YARD_AT, YARD_STEP
+## apart; in each, two trees and (further south) two rocks, 4 m apart. Plain ones, as tough as
+## your best tool, so every hit bites the same one cut and the skill's the difference. Quick regrowth.
+const YARD_AT := Vector3(-40.0, 0.0, -34.0)
+const YARD_STEP := 11.0
+const YARD_TREES := ["res://scenes/tree.tscn", "res://scenes/tree.tscn"]
+const YARD_ROCKS := ["res://scenes/rock.tscn", "res://scenes/rock.tscn"]
+const YARD_REGROW := 4.0
 
 var course: Node3D
 var _step_mat: StandardMaterial3D
@@ -55,7 +65,12 @@ func _ready() -> void:
 		Tools.set_tier(tool, Tools.max_tier(tool))
 	DayNight.time = 0.4
 	Grapple.enabled = true
+	GatherSkill.on = true
 	_build_course()
+
+
+func _exit_tree() -> void:
+	GatherSkill.on = false  # (a prototype: the valley plays as before)
 
 
 func _make_generator() -> Object:
@@ -92,6 +107,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key and key.pressed and not key.echo and key.keycode == KEY_F5:
 		get_tree().reload_current_scene()
+	elif key and key.pressed and not key.echo and key.keycode == KEY_F6 and _player:
+		GatherSkill.on = not GatherSkill.on
+		PopupText.spawn(self, _player.global_position + Vector3.UP * 2.0,
+			"Rhythm %s" % ("on" if GatherSkill.on else "off"), GatherSkill.BEAT_COLOR, 10)
 
 
 func _put_back() -> void:
@@ -108,12 +127,11 @@ func _build_course() -> void:
 	add_child(course)
 	_step_mat = _mat(Color(0.86, 0.8, 0.7))
 	_target_mat = _mat(Color(0.3, 0.62, 0.66))
-	for i in TREES.size():
-		_put(TREES[i], Vector3(-30.0 + i * 8.0, 0.0, -38.0))
-	for i in ROCKS.size():
-		_put(ROCKS[i], Vector3(-30.0 + i * 6.0, 0.0, -28.0))
-	_sign("Trees", Vector3(-34.0, 1.6, -38.0))
-	_sign("Rocks and ore", Vector3(-34.0, 1.6, -28.0))
+	var kinds: Array = TREES + ROCKS
+	for i in kinds.size():
+		_put(kinds[i], Vector3(-40.0 + i * 5.0, 0.0, -44.0))
+	_sign("Every kind, as today", Vector3(-44.0, 2.4, -44.0))
+	_build_yard()
 	_sign("Dig anywhere", Vector3(10.0, 3.0, -16.0))
 	var below := 0.0
 	for step: Vector2 in PLAYGROUND_GENERATOR.terrace_steps():
@@ -163,11 +181,28 @@ func _fence() -> void:
 		course.add_child(body)
 
 
-func _put(path: String, at: Vector3) -> void:
+## The gathering skill yard: each weak-spot style on two trees and two rocks, side by side.
+func _build_yard() -> void:
+	for c in WeakSpot.STYLES.size():
+		var style: StringName = WeakSpot.STYLES[c]
+		var at := YARD_AT + Vector3(c * YARD_STEP, 0.0, 0.0)
+		_sign(WeakSpot.NAMES[style], at + Vector3(2.0, 3.6, -3.0))
+		for i in YARD_TREES.size():
+			_put(YARD_TREES[i], at + Vector3(i * 4.0, 0.0, 0.0), style)
+		for i in YARD_ROCKS.size():
+			_put(YARD_ROCKS[i], at + Vector3(i * 4.0, 0.0, 7.0), style)
+
+
+func _put(path: String, at: Vector3, style := &"") -> Node3D:
 	var n := (load(path) as PackedScene).instantiate() as Node3D
 	n.position = at
 	n.rotation.y = randf() * TAU
+	if style != &"":
+		n.set("spot_style", style)
+		n.set("respawn_time", YARD_REGROW)
+		n.set("tool_tier", Tools.max_tier(n.get("tool_type")))
 	course.add_child(n)
+	return n
 
 
 func _block(at: Vector3, size: Vector3, m: Material) -> void:

@@ -126,7 +126,28 @@ work digging builds on).
    - Checked by `tools/test_movement.gd` (real key presses in the playground).
    - To tune by playing: reel speed, how far a fling carries (it overshoots a post's top), the
      walk-climb height.
-3. **Gathering skill:** rhythm, and several weak-spot styles side by side on trees and rocks.
+3. **Gathering skill** — built 2026-12-18 as a prototype, on in the playground only
+   (`GatherSkill.on`; the valley plays as before until a style is picked):
+   - Rhythm (`scripts/gather_skill/gather_skill.gd`, the player's `_beat_for`): tap gather just
+     as the tool settles back to the ready stance, within 0.18 s either side, and the swing is on
+     the beat. Each on-beat swing in a row on the same tree or rock cuts deeper (×1.5, ×2, ×2.5)
+     and pitches up; a run ending on the felling or breaking hit lands a big "Finish!". Holding
+     the button swings plain. Tapping during the swing (mashing) spoils that swing's beat. On the
+     canyon voxels a beat bites a wider hole.
+   - Weak spots (`scripts/gather_skill/weak_spot.gd`), four styles to compare: **X marks the spot**
+     (a chalk X: hit its middle), **Cracks** (hit the glowing tip and the crack runs on a step,
+     four steps, then a new one), **Fault lines** (a pale seam: anywhere along it counts) and
+     **Glints** (a spark that twinkles now and then). A hit on the spot counts 2 more cuts, throws
+     big chips or a chunk, sounds heavier and shakes a little; then the spot moves. On a tree the
+     spot keeps to the notch once it's started (the notch goes where you strike). Set, a style
+     stands in for the old weak point, the cracks and the knot.
+   - The playground's yard: a column per style (north-west, past the start), each with two trees
+     and two rocks, as tough as your best tool (one cut a hit) and growing back in 4 s. F6 turns
+     the rhythm off and on, to feel the difference. The row behind is every kind as it is today.
+   - Checked by `tools/test_gather_skill.gd` (spots on every style, spot vs plain hits, then real
+     taps: held 0 0 0, in time 0 1 2 3, mashed 0).
+   - Next, by playing: which style (or styles: one for trees, one for rocks), the beat window,
+     how much a spot and a run are worth; then sounds for the beat and the spot, picked on a page.
 4. **Digging rebuilt** to the Deep Rock Galactic bar on the playground's block.
 5. **The smaller valley,** laid out again at 350–400 m with the finer terrain shape.
 6. **Motion and atmosphere.**

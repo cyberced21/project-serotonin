@@ -11,6 +11,8 @@ var collider: Object
 var from: Vector3
 ## A fully charged swing (the Power swing talent).
 var power := false
+## On-beat swings in a row (GatherSkill's rhythm; 0 = not on the beat).
+var beat := 0
 
 
 func _init(p_position: Vector3, p_normal: Vector3, p_collider: Object, p_from: Vector3) -> void:

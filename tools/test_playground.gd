@@ -41,7 +41,7 @@ func _run() -> void:
 			nodes += 1
 		elif c is StaticBody3D and c.get_child_count() == 2:
 			boxes += 1
-	_check(nodes == 9, "4 trees and 5 rocks (%d)" % nodes)
+	_check(nodes == 9 + 16, "4 trees and 5 rocks, and 16 in the gathering skill yard (%d)" % nodes)
 	_check(boxes == 6 + 6 + 5 + 1, "6 steps, 6 platforms, 5 posts and a beam (%d boxes)" % boxes)
 
 	# dig the block's west face (x 12 m), from in front of it

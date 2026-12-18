@@ -342,7 +342,7 @@ func dig(info: HitInfo) -> bool:
 		var grow := bite_boost(inside)
 		if pasty_left() > 0:
 			pasty_used += 1
-		r *= pow(grow, 1.0 / 3.0) * (HEAVY_WIDE if info.power else 1.0)
+		r *= pow(grow * GatherSkill.beat_scale(info.beat), 1.0 / 3.0) * (HEAVY_WIDE if info.power else 1.0)
 		spheres = _bite_spheres(at, nrm, r, hash(_voxel(at)) ^ digs)
 		last_slide = info.power and Skills.talents.has(&"rockslide") and absf(nrm.y) < 0.6
 		if last_slide:

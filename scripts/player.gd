@@ -268,6 +268,14 @@ var _swap_shown := 0.0
 var _swinging := false
 var _cooldown := 0.0
 var _charge := -1.0  # Power swing: seconds held on a tree, -1 when not charging
+var _clock := 0.0  # game seconds (GatherSkill's rhythm is timed in these)
+var _ready_at := -100.0  # ... when the tool is back in the ready stance after the last swing
+var _beat := 0  # on-beat swings in a row on _beat_target (GatherSkill)
+var _beat_queued := false  # tapped just before the ready moment: swing on it
+var _beat_spoiled := false  # tapped too early (mashing): this swing can't be on the beat
+var _beat_target: Object
+var _gather_down := false  # gather held last physics frame
+var _gather_tap := false  # ... and pressed this one (each press counted once, on one frame)
 var _momentum := 0  # Momentum: trees felled in a quick run (each makes the axe faster)
 var _sat_for := 0.0  # seconds since you sat down
 var _road_bonus := 1.0  # the better road's speed-up, eased toward what's underfoot (Roads)
@@ -535,6 +543,10 @@ func _physics_process(delta: float) -> void:
 	_update_crouch(delta)
 
 	_cooldown -= delta
+	_clock += delta
+	var down := Input.is_action_pressed("gather")
+	_gather_tap = down and not _gather_down
+	_gather_down = down
 	_swap_shown -= delta
 	_since_felled += delta
 	if _since_felled > momentum_window:
@@ -551,17 +563,20 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("interact") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
 				and not _swinging and not _panel_just_closed():
 			_talk_target.interact()
-	elif Input.is_action_pressed("gather") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+	elif GatherSkill.on and _gather_tap and _gather_mouse_ok() \
+			and (_swinging or _cooldown > 0.0) and not _beat_early():
+		pass  # (tapped before the ready moment: queued, or too early and the run's broken)
+	elif (Input.is_action_pressed("gather") or (_beat_queued and (_target or _dig_rock))) and _gather_mouse_ok() \
 			and (is_on_floor() or head_under) and (not swimming or head_under) and _state == State.NORMAL \
 			and not _swinging and _cooldown <= 0.0:
 		if _target and _target.skill == &"woodcutting" and Skills.talents.has(&"power_swing"):
 			_charge = 0.0 if _charge < 0.0 else _charge + delta  # Power swing: hold, then let go
 		elif _target:
-			_swing(_target.tool_type)
+			_swing(_target.tool_type, false, _beat_for(_target))
 		elif _dig_rock and Skills.talents.has(&"heavy_blow"):
 			_charge = 0.0 if _charge < 0.0 else _charge + delta  # Heavy blow: hold, then let go
 		elif _dig_rock:
-			_swing(&"pickaxe")
+			_swing(&"pickaxe", false, _beat_for(_dig_rock))
 		elif spearfishing.can_thrust():
 			spearfishing.thrust()
 		elif rodfishing.can_cast() and Input.is_action_just_pressed("gather"):
@@ -919,6 +934,40 @@ func note_felled() -> void:
 			PopupText.spawn(get_parent(), global_position + Vector3.UP * 2.2, "Momentum ×%d" % _momentum,
 				ResourceNode.TALENT_COLOR, 9)
 	_since_felled = 0.0
+
+
+## Gather's mouse check: captured, or a headless test (which can't capture it).
+func _gather_mouse_ok() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless"
+
+
+## GatherSkill's rhythm: a tap while the tool's still coming back. Just before the ready moment
+## (within the beat window) it's queued, to swing on the beat; earlier than that, the run breaks.
+## Returns false either way (the gather branch doesn't swing now).
+func _beat_early() -> bool:
+	if _ready_at - _clock <= GatherSkill.BEAT_WINDOW and not _beat_spoiled:
+		_beat_queued = true
+	else:
+		_beat = 0
+		_beat_queued = false
+		_beat_spoiled = true
+	return false
+
+
+## Starting a swing on `target`: on the beat if it was queued, or tapped no later than the beat
+## window after the ready moment; a held button or a slow tap swings plain. Returns the run so far
+## (0 = plain), counted per target.
+func _beat_for(target: Object) -> int:
+	if not GatherSkill.on:
+		return 0
+	var on_beat := not _beat_spoiled and (_beat_queued or (_gather_tap
+		and _clock - _ready_at <= GatherSkill.BEAT_WINDOW))
+	_beat_queued = false
+	_beat_spoiled = false
+	_ready_at = INF  # (till this swing's on its way back: a tap before then is too early)
+	_beat = _beat + 1 if on_beat and target == _beat_target else 0
+	_beat_target = target
+	return _beat
 
 
 ## Power swing: while gather is held on a tree the axe draws back; let go to swing, full power
@@ -1305,7 +1354,7 @@ func _equip(tool: StringName) -> void:
 		create_tween().tween_property(self, "_equip_dip", 0.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _swing(tool: StringName, power := false) -> void:
+func _swing(tool: StringName, power := false, beat := 0) -> void:
 	_swinging = true
 	_equip(tool)
 	var pose := _swing_pose(tool)
@@ -1352,6 +1401,7 @@ func _swing(tool: StringName, power := false) -> void:
 	if node:
 		var info := HitInfo.new(hit["position"], hit["normal"], node, camera.global_position)
 		info.power = power
+		info.beat = beat
 		if node.hit(info):
 			_impact_feel(info, node.last_impact if "last_impact" in node else 1.0)
 			await _bite(tool, info)
@@ -1364,6 +1414,7 @@ func _swing(tool: StringName, power := false) -> void:
 		var rock: Node = (hit["collider"] as Object).get_meta("voxel_rock")  # VoxelRock (the voxel spike)
 		var info := HitInfo.new(hit["position"], hit["normal"], hit["collider"], camera.global_position)
 		info.power = power
+		info.beat = beat
 		if rock.dig(info):
 			_impact_feel(info, rock.get("last_impact") if "last_impact" in rock else 1.0)
 			await _bite(tool, info)
@@ -1375,6 +1426,7 @@ func _swing(tool: StringName, power := false) -> void:
 	# the level's recovery perk)
 	var quick := 1.0 + Perks.bonus(Perks.TOOL_SKILL.get(tool, &""), &"recovery")
 	var recover: float = recover_time / pace * pose.get("recover_scale", 1.0) / quick
+	_ready_at = _clock + recover + swing_cooldown / quick  # (the rhythm's beat: GatherSkill)
 	var ready := _ready_stance()
 	var trans := Tween.TRANS_SINE if smooth else Tween.TRANS_BACK
 	t = create_tween().set_parallel()
