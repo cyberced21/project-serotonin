@@ -438,8 +438,13 @@ clearing, Pinewood, the lake, Goldmeadow) and one enormous diggable pit.
   flat floor (y ≈ −15), with big flat-topped rock islands (mesas) left standing inside, ore-rich,
   to tunnel into. It replaces today's hills and the quarry's pit. The old mine and the quarry nodes
   retire, as in H1.
-- **Still open:** the way in and down (the tunnel from the quarry road onto a ledge, or a ramp road
-  cut down the wall from the rim), and where the mesas stand. Next: rebuild H1's basin
+- **The way in: a ramp down the wall** (decided). Proposed on docs/canyon-plan
+  (https://claude.ai/artifact/T8esGku5rHeigqoRUhaK7x): a road about 5 m wide cut into the east wall,
+  starting on the rim where the quarry road ends (−66, 61) and running south 270 m (about 1 in 6) to
+  the floor near (−74, 330). H1's tunnel goes.
+- **Mesas, proposed, waiting for the user's OK:** five flat-topped rock islands 50–70 m across, ore-rich:
+  N (−150, −190), Q (−195, 55), M (−150, 175), W (−205, 300), S (−145, 430). Along the map's
+  edges the canyon is closed by the same sheer wall. Next: rebuild H1's basin
   (QuarryBasinShape, basin_generator) to the `mining_half` outline and the canyon. Expect H1's
   per-frame cost to grow with an area about 2.5× bigger (the H5 perf pass).
 
