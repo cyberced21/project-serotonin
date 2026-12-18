@@ -40,6 +40,14 @@ var boulders := 0
 var put_away := 0  # things that stood in the pit (tests)
 var _heights_origin := Vector2i.ZERO
 var _heights_size := Vector2i.ZERO
+## The basin in the world now, if there is one (Biome, Roads and the rest ask it where the canyon is).
+static var live: QuarryBasin
+
+
+## (x, z) is in the canyon (on the voxel ground, `apron` m out past its rim counted in), with a
+## basin in the world.
+static func in_canyon(x: float, z: float, apron := 0.0) -> bool:
+	return live != null and QuarryBasinShape.edge_distance(x, z) > -apron
 
 
 static func enabled(tree: SceneTree) -> bool:
@@ -66,6 +74,7 @@ func _ready() -> void:
 		set_physics_process(false)
 		queue_free()
 		return
+	live = self
 	var t0 := Time.get_ticks_msec()
 	_terrain3d = get_tree().get_first_node_in_group("terrain") as Terrain3D
 	_sample_heights()
@@ -78,6 +87,11 @@ func _ready() -> void:
 	_clear_pit()
 	print("QuarryBasin: built in %d ms (heights %d, generator %d, hole %d, rest %d; %d terrain vertices cut, %d boulders, %d things put away)" % [
 		Time.get_ticks_msec() - t0, t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_msec() - t3, holes, boulders, put_away])
+
+
+func _exit_tree() -> void:
+	if live == self:
+		live = null
 
 
 ## The heightmap over the basin, read before the hole is cut (get_height is NAN in a hole).

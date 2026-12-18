@@ -240,7 +240,8 @@ func _area(id: StringName) -> Array:
 		&"haul_road":
 			if WorldMap.quarry_center() == WorldMap.NOWHERE:
 				return []
-			return [WorldMap.quarry_center(), WorldMap.QUARRY_WALLS[0] + 1.0, none]
+			var on_rim := func(w: Vector2) -> bool: return not QuarryBasin.in_canyon(w.x, w.y)  # (the canyon's a hole)
+			return [WorldMap.quarry_center(), WorldMap.QUARRY_WALLS[0] + 1.0, on_rim]
 		&"field_tracks":
 			if WorldMap.field_center() == WorldMap.NOWHERE:
 				return []

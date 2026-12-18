@@ -26,7 +26,10 @@ const BLEND := 3.0
 const REPEAT_COOLDOWN := 60.0
 const SAMPLE_EVERY := 0.2
 ## Fog in the quarry thickens toward the floor: up to this many times its mood's at the bottom.
+## (The canyon, plans/voxel-world.md: its floor's height, and how far out past its rim it begins.)
 const QUARRY_DEPTH_FOG := 2.0
+const CANYON_FLOOR := -15.0  # (BasinGenerator.FLOOR_Y)
+const CANYON_APRON := 8.0
 
 ## The quarry pit the depth fog measures from: its rim's height and how deep it goes.
 var quarry_rim_height := WorldMap.QUARRY_RIM_HEIGHT
@@ -84,7 +87,10 @@ func biome_at(p: Vector3) -> StringName:
 	if VeiledHollow.contains(p):  # (the cave behind Frostveil Falls: plans/frostveil.md)
 		return &"hollow"
 	var w := Vector2(p.x, p.z)
-	if w.distance_to(WorldMap.quarry_center()) < WorldMap.QUARRY_WALLS[0] + WorldMap.QUARRY_APRON + 8.0:
+	if QuarryBasin.live:  # the canyon, the whole mining half (QuarryBasin)
+		if QuarryBasin.in_canyon(p.x, p.z, CANYON_APRON):
+			return &"quarry"
+	elif w.distance_to(WorldMap.quarry_center()) < WorldMap.QUARRY_WALLS[0] + WorldMap.QUARRY_APRON + 8.0:
 		return &"quarry"
 	# (not by height: the rim hills climb as high)
 	if w.distance_to(WorldMap.peak_center()) < 55.0 * WorldMap.area_size(&"frostpeak", "radius") / 76.0:
@@ -136,7 +142,8 @@ func _blend(delta: float, at: Vector3) -> void:
 	var k := 1.0 - exp(-delta * 3.0 / BLEND)  # most of the way there in BLEND seconds
 	var density := target.fog_density if target else 1.0
 	if current == &"quarry":  # thicker toward the floor
-		var depth := clampf((quarry_rim_height - at.y) / quarry_depth, 0.0, 1.0)
+		var drop := quarry_rim_height - CANYON_FLOOR if QuarryBasin.live else quarry_depth
+		var depth := clampf((quarry_rim_height - at.y) / drop, 0.0, 1.0)
 		density *= lerpf(1.0, QUARRY_DEPTH_FOG, depth)
 	fog_density = lerpf(fog_density, density, k)
 	fog_tint = fog_tint.lerp(target.fog_tint if target else Color.WHITE, k)
