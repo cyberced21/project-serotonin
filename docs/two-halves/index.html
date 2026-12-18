@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearthvale in two halves</title>
+<meta name="claude:search" content="A top-down map of the game world Hearthvale split into two halves: the hand-built side with the village, forest, lake and fields, and a diggable mining half covering the quarry, Frostpeak and everything behind it to the map's edges. Shaded heightmap with labelled places, the proposed dividing line and today's smaller mining area for comparison.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efe6d2,#1d1a14);--ink:light-dark(#2b2418,#efe6d2);--soft:light-dark(#6b5d45,#b9ab90);--mine:#c8642a;--home:#4f8a3c;--card:light-dark(#f8f2e4,#27231b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 48px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:start}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;font-weight:800}
+h2{font-size:22px;margin:24px 0 6px}
+p{margin:0 0 10px;max-width:62ch}
+.map{position:relative;border-radius:6px;overflow:hidden;box-shadow:0 2px 14px #0003}
+.map img{display:block;width:100%;height:auto;filter:saturate(.9)}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.lbl{font:700 15px "Alegreya Sans",sans-serif;paint-order:stroke;stroke:#fff8;stroke-width:4px;fill:#2b2418}
+.big{font-size:30px;font-weight:800;stroke-width:6px}
+.figs{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+.fig{flex:1 1 140px;background:var(--card);border-radius:6px;padding:12px 14px}
+.fig b{display:block;font-size:30px;line-height:1.1}
+.fig.m b{color:var(--mine)}.fig.h b{color:var(--home)}
+.key{display:flex;gap:16px;flex-wrap:wrap;color:var(--soft);font-size:15px;margin-top:10px}
+.key i{display:inline-block;width:22px;height:12px;vertical-align:middle;margin-right:6px;border-radius:2px}
+ul{margin:0 0 10px;padding-left:20px}li{margin:4px 0}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<section>
+<div class="map">
+<img src="world.png" alt="Shaded heightmap of Hearthvale, 768 by 768 metres" width="768" height="768">
+<svg viewBox="-256 -256 768 768" aria-hidden="true">
+<polygon points="-256,-256 -30,-256 -30,-87.9 -33.4,-94 -37.2,-99.7 -41.6,-105 -46.5,-109.9 -51.8,-114.3 -57.4,-118.3 -63.4,-121.7 -69.7,-124.5 -76.2,-126.8 -82.9,-128.5 -89.7,-129.5 -96.5,-130 -103.4,-129.8 -110.3,-129 -117,-127.6 -123.6,-125.6 -130,-122.9 -136.1,-119.8 -141.9,-116 -147.3,-111.8 -152.4,-107.1 -157,-101.9 -161.1,-96.4 -164.7,-90.5 -167.7,-84.3 -170.1,-77.9 -172,-71.3 -173.3,-64.5 -173.9,-57.6 -173.9,-50.7 -173.3,-43.9 -172.1,-37.1 -170.3,-30.4 -167.8,-24 -164.8,-17.8 -161.3,-11.9 -157.2,-6.3 -152.6,-1.1 -147.6,3.6 -142.2,7.8 -136.4,11.6 -130.3,14.8 -123.9,17.4 -117.4,19.5 -110.6,20.9 -103.8,21.8 -96.9,22 -90,21.6 -90,58 -66,58 -66,512 -256,512" fill="#c8642a" fill-opacity=".34" stroke="#c8642a" stroke-width="4"/>
+<polygon points="-256,-120 -60,-120 -60,-45 -90,-45 -90,58 -66,58 -66,170 -256,170" fill="none" stroke="#2b2418" stroke-width="2" stroke-dasharray="7 6" opacity=".75"/>
+<circle cx="-65" cy="61" r="6" fill="#d22"/>
+<text class="lbl big" x="-238" y="-200">Mining half</text>
+<text class="lbl big" x="150" y="-200" fill="#2f5f22">Village side</text>
+<g class="lbl">
+<text x="-128" y="-54" fill="#2f5f22">Frostpeak</text>
+<text x="-200" y="-160">behind Frostpeak</text>
+<text x="-150" y="92">Quarry</text>
+<text x="-200" y="330">open ground to the edge</text>
+<text x="-60" y="18">Frostveil</text>
+<text x="-58" y="76">way in</text>
+<text x="112" y="125">Village</text>
+<text x="30" y="66">Clearing</text>
+<text x="96" y="-112">Pinewood</text>
+<text x="22" y="338">Lake</text>
+<text x="300" y="318">Goldmeadow</text>
+</g>
+</svg>
+</div>
+<div class="key"><span><i style="background:#c8642a99;border:2px solid #c8642a"></i>proposed mining half</span><span><i style="border:2px dashed #2b2418"></i>today's basin (built in H1)</span><span><i style="background:#d22;border-radius:50%;width:12px"></i>tunnel from the quarry road</span><span>grid: 10 m, bold every 50 m</span></div>
+</section>
+<section>
+<h1>Hearthvale in two halves</h1>
+<p>The west of the map becomes one big diggable mining area: the quarry, everything behind Frostpeak up to the north edge, and the open land down the west side to the south edge. Frostpeak itself stays as it is; the line runs along its foot. The village, the clearing, Pinewood, the lake and Goldmeadow stay hand-built on the east.</p>
+<div class="figs">
+<div class="fig m"><b>23%</b>of the map is mining (136,000 m²)</div>
+<div class="fig h"><b>77%</b>stays the village side</div>
+<div class="fig"><b>2.6×</b>the size of today's basin (9%)</div>
+</div>
+<h2>How the line runs</h2>
+<ul>
+<li>North: down x = −30 from the top edge, west of Pinewood, until it reaches Frostpeak.</li>
+<li>Frostpeak: the line follows Frostpeak's own outline (76 m out from the summit, as the map editor draws it) round its north, west and south sides. The mountain, its path and its gold rocks are left out; the mining ground comes right up to it on three sides.</li>
+<li>Middle: from Frostpeak's south foot it bends round Frostveil (gorge, falls, Snowcup Tarn, the Veiled Hollow, the camp), which stays as it is, as you decided earlier.</li>
+<li>South: from the quarry road's end straight down x = −66 to the bottom edge, well clear of the lake.</li>
+<li>The way in stays the timbered tunnel from the quarry road (red dot).</li>
+</ul>
+<h2>Still to decide once the shape looks right</h2>
+<ul>
+<li>Inside: one enormous terraced pit, or today's hills kept and all diggable.</li>
+<li>A bigger mining half: the line can move east in the north (towards Pinewood) if you want closer to half and half.</li>
+<li>The way in: the tunnel, or an open edge you walk down into.</li>
+</ul>
+</section>
+</main>
+</body>
+</html>

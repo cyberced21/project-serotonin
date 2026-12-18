@@ -8,6 +8,8 @@
 //          the lake (ids pond, lake) are ponds here too: deepen, move or reshape them.
 //   river  a line: a channel `width` m wide and `depth` m deep under the water, through a vale
 //          eased down over `vale` m each side; the bake adds its water (plans/terrain-editing.md)
+//   mining the mining half: the diggable (voxel) ground inside its outline, the hand-built world
+//          outside it (plans/voxel-world.md). One at most; it doesn't change the land on a bake.
 //   road / path   a gravel road or a dirt path (plans/map-maker.md, WorldMap.road_spec): along its
 //          line as drawn, or, `route`d, the generator finds a gentle way between its points (its
 //          stops); it can start or end on another road (`join`, `join_end`), cut a valley through
@@ -28,6 +30,7 @@
 		road: { label: "Road", color: "#e2ded2" },
 		path: { label: "Path", color: "#b0875e" },
 		cliff: { label: "Cliff", color: "#8d939c" },  // (cut down to its floor, a sheer wall: plans/frostveil.md)
+		mining: { label: "Mining half", color: "#e07a3a" },  // (one at most: the diggable voxel ground, plans/voxel-world.md)
 	};
 	const HALF = { road: 2.5, path: 1.6 };  // (WorldMap.ROAD_HALF_WIDTH, PATH_HALF_WIDTH)
 	const half = (o) => (o.type === "river" ? (o.width ?? 4) / 2 : o.type === "creek" ? 2.4 : HALF[o.type]);
@@ -59,6 +62,10 @@
 		if (o.type === "smooth") return `smoothed over ${o.strength ?? 4} m`;
 		if (o.type === "pond") return `pond ${o.depth} m deep`;
 		if (o.type === "cliff") return `cliff down to ${o.height} m`;
+		if (o.type === "mining") {
+			const [, , bw, bd] = E.bounds();
+			return `mining half, ${Math.round(100 * E.polyArea(o.points) / (bw * bd))}% of the map`;
+		}
 		if (o.type === "river") return `river ${o.width ?? 4} m wide, ${o.depth ?? 1.6} m deep`;
 		if (o.type === "creek") return `the creek, ${(o.pools || []).length} pools`;
 		const was = laid(o);
@@ -133,6 +140,23 @@
 				ctx.beginPath();
 				ctx.arc(sx, sy, o.radius * E.view.s, 0, Math.PI * 2);
 			} else E.path(o.points, true);
+			if (o.type === "mining") {  // (a bold edge: the line between the two halves)
+				ctx.fillStyle = "rgba(224, 122, 58, 0.16)";
+				ctx.fill();
+				ctx.lineWidth = selected ? 4 : 3;
+				ctx.strokeStyle = selected ? "#fff" : col;
+				ctx.stroke();
+				const [x, z] = o.points.reduce((m, q) => (q[0] + q[1] < m[0] + m[1] ? q : m));  // (its top-left corner)
+				const [sx, sy] = E.toScreen(x, z);
+				ctx.font = "600 13px system-ui, sans-serif";
+				ctx.textAlign = "left";
+				ctx.lineWidth = 3;
+				ctx.strokeStyle = "rgba(15, 15, 10, 0.75)";
+				ctx.strokeText(describe(o), sx + 8, sy + 18);
+				ctx.fillStyle = "#ffd2b0";
+				ctx.fillText(describe(o), sx + 8, sy + 18);
+				return;
+			}
 			ctx.fillStyle = o.type === "pond" ? "rgba(70, 130, 190, 0.55)" : o.type === "smooth" ? "rgba(160, 185, 120, 0.22)" : o.type === "raise"
 				? (o.height >= 0 ? "rgba(200, 140, 90, 0.22)" : "rgba(60, 70, 120, 0.25)") : "rgba(230, 215, 150, 0.22)";
 			ctx.fill();
@@ -176,6 +200,15 @@
 				return best < tol + half(o) ? best : false;
 			}
 			if (isCircle(o)) return E.dist(x, z, o.center[0], o.center[1]) <= o.radius + tol ? Math.PI * o.radius * o.radius : false;
+			if (o.type === "mining") {  // (by its edge only: the quarry and the rest inside stay clickable)
+				let best = Infinity;
+				const n = o.points.length;
+				for (let i = 0; i < n; i++) {
+					const a = o.points[i], b = o.points[(i + 1) % n];
+					best = Math.min(best, E.segDist(x, z, a[0], a[1], b[0], b[1]));
+				}
+				return best < tol ? best : false;
+			}
 			return E.inPoly(x, z, o.points) ? E.polyArea(o.points) : false;
 		},
 		handles(o) {
@@ -268,6 +301,7 @@
 				box.append(E.field("Fish", E.input(o, "fish", "check", { default: true })));
 				box.append(E.el("p", { class: "muted" }, "Its water sits at the ponds' level (-0.15 m): where it runs through higher ground the land is eased down to it over the vale, each side. Up to about 1.4 m deep: you wade it. Roads that cross it get a bridge."));
 			} else if (isRoad(o)) roadPanel(o, box);
+			else if (o.type === "mining") box.append(E.el("p", { class: "muted" }, "Inside the line: the mining half, all diggable (voxel) ground. Outside: the hand-built world. Drag its corners to move the line, double-click its edge for a new corner. It doesn't change the land on a bake; the game's voxel ground is rebuilt to it in a later step (plans/voxel-world.md)."));
 			else if (o.type === "creek") box.append(E.el("p", { class: "muted" }, "Its water is one level surface the whole way (the ponds' level); the land is eased down to it over a wide vale, deep pools scoured out at its bends, fords where paths cross it. Drag its points to move it."));
 			box.append(E.el("p", { class: "muted" }, "Terrain changes regenerate the land on the next bake (about a minute)."));
 		},
@@ -340,7 +374,7 @@
 			const el = E.el;
 			const types = el("span", { class: "row" });
 			const rebuild = () => { E.setTool(E.tool); };
-			for (const t in TYPES) if (!isRoad({ type: t }) && t !== "creek" && t !== "cliff") types.append(el("button", { class: t === brush.type ? "on" : "", onclick: () => { brush.type = t; corners = []; rebuild(); } }, TYPES[t].label));
+			for (const t in TYPES) if (!isRoad({ type: t }) && t !== "creek" && t !== "cliff" && t !== "mining") types.append(el("button", { class: t === brush.type ? "on" : "", onclick: () => { brush.type = t; corners = []; rebuild(); } }, TYPES[t].label));
 			box.append(types);
 			if (brush.type === "flat" || brush.type === "raise") {
 				const shapes = el("span", { class: "row" });
