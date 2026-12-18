@@ -12,6 +12,8 @@ const SHADER := preload("res://shaders/grass.gdshader")
 const CHUNK := 8.0
 ## Chunks built per frame at most (keeps walking smooth).
 const BUILD_PER_FRAME := 3
+## ...and no more once this much of the frame has gone on them (one is always built).
+const BUILD_BUDGET_MS := 3.0
 const FOREST_IDS: Array[int] = [WorldMap.TEX_FOREST]
 const FIELD_IDS: Array[int] = [WorldMap.TEX_FIELD]
 ## Terrain shader colours used when its material doesn't override them.
@@ -100,7 +102,11 @@ func _process(_delta: float) -> void:
 			if not _chunks.has(key) and _chunk_dist(key, at) < _radius:
 				missing.append(key)
 	missing.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _chunk_dist(a, at) < _chunk_dist(b, at))
+	# (the nearest first, then more while there's time: a run across new ground mustn't stall a frame)
+	var until := Time.get_ticks_usec() + int(BUILD_BUDGET_MS * 1000.0)
 	for i in mini(BUILD_PER_FRAME, missing.size()):
+		if i > 0 and Time.get_ticks_usec() > until:
+			break
 		_chunks[missing[i]] = _build(missing[i])
 
 

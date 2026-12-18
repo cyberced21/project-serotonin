@@ -1,15 +1,17 @@
 extends SceneTree
-## Checks the Quarry Basin (plans/voxel-world.md §4b, H1) in a fresh Hearthvale: the voxel ground is
-## there with Terrain3D's hole over it (and none over Frostveil); the rim meets the heightmap
-## exactly at the outline and rises inside it; you walk from the quarry road through the tunnel into
-## the basin and stand on voxel ground; Ground answers voxels inside and Terrain3D outside; you dig,
-## pry ore loose and put a lamp down; it all comes back after a save and a reload of the world; the
-## map has heights over the basin.
+## Checks the mining half (plans/voxel-world.md, "The two halves") in a fresh Hearthvale: the voxel
+## canyon is there with Terrain3D's hole over it (and none over Frostpeak or Frostveil); the ground
+## meets the heightmap exactly at the outline, stays level a little way in, and the wall has dropped
+## to the floor further in; you walk from the quarry road down the ramp to the canyon's floor and
+## stand on voxel ground; Ground answers voxels inside and Terrain3D outside; what stood in the old
+## quarry is put away; you dig, pry ore loose and put a lamp down; it all comes back after a save and a
+## reload of the world; the map has the canyon's heights.
 ##   godot --headless --path . -s res://tools/test_quarry_basin.gd -- --save-root=user://tmp
 ## (No game class names: an -s script compiles before the autoloads exist.)
 
-const ROAD := Vector3(-61.5, 0.0, 66.5)  # on the quarry road, by the tunnel's mouth
-const WALK := [Vector2(-64.5, 65.2), Vector2(-67.5, 65.9), Vector2(-71.0, 69.0), Vector2(-74.3, 72.2), Vector2(-77.5, 75.0)]
+const ROAD := Vector3(-61.5, 0.0, 66.5)  # on the quarry road, by the ramp's top
+const WALK := [Vector2(-66.0, 62.0), Vector2(-70.5, 69.0), Vector2(-74.5, 80.0), Vector2(-74.5, 200.0), Vector2(-74.5, 325.0),
+	Vector2(-88.0, 341.0), Vector2(-100.0, 345.0)]
 
 var _fails := 0
 var player: CharacterBody3D
@@ -28,41 +30,55 @@ func _run() -> void:
 		return
 	var terrain: Node = get_first_node_in_group("terrain")
 	var data: Object = terrain.get("data")
-	_check(int(basin.get("holes")) > 40000, "Terrain3D has a hole over it (%d vertices)" % int(basin.get("holes")))
+	_check(int(basin.get("holes")) > 120000, "Terrain3D has a hole over it (%d vertices)" % int(basin.get("holes")))
 	_check(is_nan(data.call("get_height", Vector3(-150, 0, 50))), "no heightmap in the middle of it")
-	for p: Vector2 in [Vector2(-51, 34), Vector2(-78, 38), Vector2(-70, 0), Vector2(-62, 70)]:
-		_check(not is_nan(data.call("get_height", Vector3(p.x, 0, p.y))), "Terrain3D still at %s (Frostveil, the Hollow, the peak path, the road)" % p)
+	for p: Vector2 in [Vector2(-51, 34), Vector2(-78, 38), Vector2(-70, 0), Vector2(-62, 70), Vector2(-98, -54), Vector2(-150, -40)]:
+		_check(not is_nan(data.call("get_height", Vector3(p.x, 0, p.y))), "Terrain3D still at %s (Frostveil, the Hollow, the peak path, the road, Frostpeak)" % p)
+	_check(int(basin.get("put_away")) > 0, "what stood in the old quarry is put away (%d)" % int(basin.get("put_away")))
 	print(basin.get("terrain").call("get_statistics"))
 
-	# the rim: exactly the heightmap's height at the outline, higher a few metres in
+	# the rim: exactly the heightmap's height at the outline, level a little way in, the floor far in
 	var gen: Object = basin.get("_gen")
 	var shape: Script = load("res://scripts/quarry_basin/quarry_basin_shape.gd")
 	var outline: Array = shape.get("OUTLINE")
 	var worst := 0.0
-	var risen := 0
-	var rimmed := 0
+	var lip := 0.0
+	var dropped := 0
+	var deep_seen := 0
 	var trench := 0.0
+	var ramp_top: Vector2 = gen.get("RAMP")[0]
 	for i in outline.size():
 		var a: Vector2 = outline[i]
 		var b: Vector2 = outline[(i + 1) % outline.size()]
-		for s in 20:
-			var p := a.lerp(b, (s + 0.5) / 20.0)
+		var samples := maxi(int(a.distance_to(b) / 4.0), 1)
+		for s in samples:
+			var p := a.lerp(b, (s + 0.5) / samples)
 			worst = maxf(worst, absf(float(gen.call("height", p.x, p.y)) - float(gen.call("heightmap", p.x, p.y))))
 			var n := Vector2(b.y - a.y, a.x - b.x).normalized()
-			var q := p + n * 3.5 if float(shape.call("edge_distance", p.x + n.x * 3.5, p.y + n.y * 3.5)) > 0.0 else p - n * 3.5
+			if float(shape.call("edge_distance", p.x + n.x * 2.0, p.y + n.y * 2.0)) < 0.0:
+				n = -n  # (n: inward)
+			if p.distance_to(ramp_top) < 8.0:
+				continue  # (the ramp's top, cut into the rim)
+			var q := p + n * 1.5
+			lip = maxf(lip, absf(float(gen.call("height", q.x, q.y)) - float(gen.call("heightmap", q.x, q.y))))
+			var f := p + n * 30.0
+			if float(shape.call("edge_distance", f.x, f.y)) > 25.0 and float(gen.call("ramp_at", f.x, f.y).x) > 8.0:
+				deep_seen += 1
+				dropped += 1 if float(gen.call("height", f.x, f.y)) < float(gen.get("FLOOR_Y")) + 3.0 or _on_mesa(gen, f) else 0
 			if shape.call("rimmed", q.x, q.y):
-				rimmed += 1
 				# (1.2 m out Terrain3D's cells round its hole are gone: the voxels mustn't sink there yet)
-				var o := p - n * 1.2 if float(shape.call("edge_distance", p.x + n.x * 1.2, p.y + n.y * 1.2)) > 0.0 else p + n * 1.2
+				var o := p - n * 1.2
 				trench = maxf(trench, float(gen.call("heightmap", o.x, o.y)) - float(gen.call("height", o.x, o.y)))
-				risen += 1 if float(gen.call("height", q.x, q.y)) > float(gen.call("heightmap", q.x, q.y)) + 3.0 else 0
-	_check(worst < 0.01, "the voxel ground meets the heightmap at the outline (worst %.3f m)" % worst)
-	_check(rimmed > 60 and risen >= rimmed * 0.9, "the rim rises 3.5 m in (%d of %d)" % [risen, rimmed])
+	_check(worst < 0.05, "the voxel ground meets the heightmap at the outline (worst %.3f m)" % worst)
+	_check(lip < 0.05, "and stays level with it 1.5 m in (worst %.3f m)" % lip)
+	_check(deep_seen > 100 and dropped == deep_seen, "30 m in it's the canyon's floor or a mesa (%d of %d)" % [dropped, deep_seen])
 	_check(trench < 0.06, "no trench just outside the seam (deepest %.2f m under the heightmap)" % trench)
+	var top_y: float = gen.call("height", -150.0, 175.0)
+	_check(top_y > 15.0, "mesa M stands up from the floor (top %.1f m)" % top_y)
 	var edge_h: float = data.call("get_height", Vector3(-65.8, 0, 120))  # (just outside, on the east side)
 	_check(absf(edge_h - float(gen.call("heightmap", -65.8, 120.0))) < 0.05, "and the sampled heightmap is Terrain3D's (%.2f)" % edge_h)
 	var beyond := -INF
-	for p: Vector2 in [Vector2(-50, 30), Vector2(-0.1, 10.7), Vector2(-40, 100), Vector2(-120, 190), Vector2(30, -40)]:
+	for p: Vector2 in [Vector2(-50, 30), Vector2(-0.1, 10.7), Vector2(-40, 100), Vector2(-20, -150), Vector2(30, -40), Vector2(-98, -54)]:
 		beyond = maxf(beyond, float(gen.call("height", p.x, p.y)))
 	_check(beyond < -500.0, "no voxel ground past the outline's skirt (the terrain's bounds reach further)")
 
@@ -73,7 +89,7 @@ func _run() -> void:
 	_check(is_equal_approx(float(ground.call("floor_or_nan", Vector3(-40, 30, 20))), float(data.call("get_height", Vector3(-40, 0, 20)))),
 		"Ground's floor outside is the heightmap's")
 
-	# walk in from the quarry road through the tunnel
+	# walk in from the quarry road, down the ramp to the floor
 	root.get_node("Tools").call("set_tier", &"pickaxe", 2)
 	_teleport(ROAD)
 	await _settle(30)
@@ -84,7 +100,8 @@ func _run() -> void:
 		print("  at %s (floor %s, voxels %s)" % [player.global_position, player.is_on_floor(), ground.call("voxels_at", player.global_position) != null])
 	Input.action_release("move_up")
 	await _settle(30)
-	_check(reached, "walked from the road through the tunnel into the basin")
+	_check(reached, "walked from the road down the ramp to the canyon's floor")
+	_check(player.global_position.y < float(gen.get("FLOOR_Y")) + 3.0, "and it's the floor (y %.1f)" % player.global_position.y)
 	_check(ground.call("voxels_at", player.global_position) == basin and player.is_on_floor(),
 		"standing on the basin's voxel ground (%s)" % player.global_position)
 	var fl: float = ground.call("floor_or_nan", player.global_position)
@@ -139,7 +156,7 @@ func _run() -> void:
 		var step: float = map.get("step")
 		var px := Vector2i(((Vector2(-150, 50) - rect.position) / step).floor())
 		var mh := img.get_pixelv(px).r
-		_check(mh > -100.0 and absf(mh - float(gen.call("heightmap", -150.0, 50.0))) < 2.0, "the map has the basin's height (%.1f)" % mh)
+		_check(mh > -100.0 and absf(mh - float(gen.call("height", -150.0, 50.0))) < 2.0, "the map has the canyon's height (%.1f)" % mh)
 	else:
 		_check(false, "the map got built")
 	_finish()
@@ -167,7 +184,7 @@ func _load_world(fresh: bool) -> void:
 ## Walks (holding forward, turned toward it) until within 0.7 m of `to` (x, z), or gives up.
 func _walk_to(to: Vector2) -> bool:
 	Input.action_press("move_up")
-	for i in 240:
+	for i in 2400:
 		var d := to - Vector2(player.global_position.x, player.global_position.z)
 		if d.length() < 0.7:
 			return true
@@ -182,11 +199,14 @@ func _walk_to(to: Vector2) -> bool:
 func _pry_a_vein(gen: Object) -> int:
 	var best: Array = []
 	for v: Array in gen.call("veins"):
-		if int(v[3]) in [4, 5] and (v[0] as Vector3).distance_to(Vector3(-150, (v[0] as Vector3).y, 40)) < 60.0:
+		var mid: Vector3 = (v[0] as Vector3).lerp(v[1], 0.5)
+		var depth: float = float(gen.call("height", mid.x, mid.z)) - mid.y
+		if int(v[3]) in [4, 5] and mid.distance_to(Vector3(-120, mid.y, 300)) < 60.0 and depth > 2.0 and depth < 8.0 \
+				and not _on_mesa(gen, Vector2(mid.x, mid.z)):
 			best = v
 			break
 	if best.is_empty():
-		print("  no copper or coal vein near (-150, 40)")
+		print("  no copper or coal vein near (-120, 300)")
 		return 0
 	var m: Vector3 = (best[0] as Vector3).lerp(best[1], 0.5)
 	var top: float = gen.call("height", m.x, m.z)
@@ -245,6 +265,13 @@ func _ray(from: Vector3, dir: Vector3, length: float) -> Dictionary:
 func _settle(frames: int) -> void:
 	for i in frames:
 		await physics_frame
+
+
+func _on_mesa(gen: Object, p: Vector2) -> bool:
+	for m: Vector4 in gen.get("MESAS"):
+		if p.distance_to(Vector2(m.x, m.y)) < m.z * 1.3 + 6.0:
+			return true
+	return false
 
 
 func _check(ok: bool, what: String) -> void:

@@ -442,11 +442,45 @@ clearing, Pinewood, the lake, Goldmeadow) and one enormous diggable pit.
   (https://claude.ai/artifact/T8esGku5rHeigqoRUhaK7x): a road about 5 m wide cut into the east wall,
   starting on the rim where the quarry road ends (−66, 61) and running south 270 m (about 1 in 6) to
   the floor near (−74, 330). H1's tunnel goes.
-- **Mesas, proposed, waiting for the user's OK:** five flat-topped rock islands 50–70 m across, ore-rich:
+- **Mesas** (the user: "Build it"): five flat-topped rock islands 50–70 m across, ore-rich:
   N (−150, −190), Q (−195, 55), M (−150, 175), W (−205, 300), S (−145, 430). Along the map's
-  edges the canyon is closed by the same sheer wall. Next: rebuild H1's basin
-  (QuarryBasinShape, basin_generator) to the `mining_half` outline and the canyon. Expect H1's
-  per-frame cost to grow with an area about 2.5× bigger (the H5 perf pass).
+  edges the canyon is closed by the same sheer wall.
+
+**As built (2026-12-17, on claude/pensive-mendel-66fdb4):**
+- `QuarryBasinShape.load_from()` reads the `mining` shape from the layout, so moving the line in
+  the map editor moves the canyon. The generator (`basin_generator.gd`) works from five grids over
+  the shape's box at 1 m: the signed distance to the outline, the ground's height, its normal's
+  lean, the layer depths and the heightmap. The floor sits at −15 (±1.2 of noise), the wall drops
+  from 3 m inside the line over about 6 m (±4 m of wander), and the mesas and ramp are blended in.
+  Veins are laid relative to the floor (`vein_floor` −32 in hill_generator), kept off the wall's
+  top and the ramp. A small cave runs into mesa M from its east foot (−106, 176).
+- The village's things inside the line (quarry, ruins, places, scenery, lamps, the cart line…)
+  are hidden and switched off, or taken out of their multimeshes (85 of them). The old quarry
+  jobs are untouched for now (H2).
+- **Block generation is fast:** each column's air and solid rock are filled in whole runs
+  (`fill_area_f`), and only the few voxels near the surface are worked out one by one. Veins and
+  the cave are skipped at levels of detail 2 and up (2 m voxels and coarser).
+- **Dark sheets along the rim, fixed:** where a cell beside the outline had no ground neighbour,
+  the slope came out near-vertical and the SDF was scaled to nothing. The coarse levels then
+  meshed flat dark sheets. The fix: neighbours without ground count as level, and the lean is
+  floored at 0.2.
+- **Perf (GTX 1080 Ti, 16 threads, 1920×1080):** the build adds about 1.2 s behind the loading
+  screen. The whole canyon streams in over about 27 s of play, which the player doesn't wait for.
+  The big win was **4 voxel threads instead of 8** (`[voxel] threads/count/ratio_over_max=0.25`
+  in project.godot). With 8, the meshing threads pushed the main thread off the CPU, and every
+  physics step during a run took about 20 ms (a Windows time slice).
+  - A 60 s soak at a run went from p99 218 ms and 16% of frames over 17.5 ms to p99 about 24 ms
+    and 2%.
+  - Digging went from 610 ms hitches to under 18 ms.
+  - The grass now builds chunks against a 3 ms budget.
+  - The clipbox streaming system loads almost nothing of the canyon: don't use it.
+  - Left over: the map data's one-off 45 ms label pass after load, and the fish schools' and
+    wakes' `_physics_process`, about 1–2 ms a step far from any water.
+  - `tools/basin_shots.gd --soak=N --prof` times every script's `_process` and
+    `_physics_process` and stamps each stage of a frame. `--x-off=Class,Name` switches nodes off
+    to find a cost.
+- Next: H2 (retire the old quarry jobs: Prospector orders, the mine, tests that use the quarry),
+  the minimap's old quarry, the quarry road's dressing still at the ramp top.
 
 ---
 

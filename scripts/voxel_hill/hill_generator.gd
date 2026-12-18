@@ -62,6 +62,8 @@ var passage_wobble := PackedFloat32Array([0.35])
 ## Where veins start (x, z in m), and how many of each ore's there are against ORES (setup()).
 var vein_area := Rect2(-24.0, -30.0, 64.0, 60.0)
 var vein_scale := 1.0
+## The deepest a vein can go (m): the hill's ground stands on a plane at 0 (the basin sets its bedrock).
+var vein_floor := 0.0
 
 var voxel_size := 0.5
 ## The hill's middle (m) and its height and radius.
@@ -112,9 +114,9 @@ func _lay_veins(seed_: int) -> void:
 			var x := rng.randf_range(vein_area.position.x, vein_area.end.x)
 			var z := rng.randf_range(vein_area.position.y, vein_area.end.y)
 			var h := height(x, z)
-			if h < band.x + 2.0 or not vein_ok(x, z):
+			if h - vein_floor < band.x + 2.0 or not vein_ok(x, z):
 				continue  # the ground isn't that deep here
-			var depth := rng.randf_range(band.x, minf(band.y, h - 0.5))
+			var depth := rng.randf_range(band.x, minf(band.y, h - vein_floor - 0.5))
 			var p := Vector3(x, h - depth, z)
 			var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.3, 0.3), rng.randf_range(-1, 1)).normalized()
 			for s in int(ore["segs"]):

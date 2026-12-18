@@ -140,3 +140,8 @@ sun_direction={
 "type": "vec3",
 "value": Vector3(0, 1, 0)
 }
+
+[voxel]
+
+threads/count/ratio_over_max=0.25
+threads/count/margin_below_max=2
