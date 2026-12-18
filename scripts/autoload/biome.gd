@@ -18,12 +18,8 @@ const MOODS := {
 	&"quarry": preload("res://data/biomes/quarry.tres"),
 	&"goldmeadow": preload("res://data/biomes/goldmeadow.tres"),
 	&"frostpeak": preload("res://data/biomes/frostpeak.tres"),
-	&"mine": preload("res://data/biomes/mine.tres"),
 	&"hollow": preload("res://data/biomes/hollow.tres"),
 }
-## Anywhere below this height is the mine (plans/mine.md): its levels are built far under the
-## quarry (Mine.LEVEL_Y).
-const MINE_BELOW := -25.0
 const HOLD := 1.5
 ## Seconds for the light to settle into a new biome.
 const BLEND := 3.0
@@ -85,8 +81,6 @@ func _process(delta: float) -> void:
 ## Which biome a world position is in, by the map's areas (WorldMap's shapes; first match wins:
 ## none there for an area the map hasn't).
 func biome_at(p: Vector3) -> StringName:
-	if p.y < MINE_BELOW:
-		return &"mine"
 	if VeiledHollow.contains(p):  # (the cave behind Frostveil Falls: plans/frostveil.md)
 		return &"hollow"
 	var w := Vector2(p.x, p.z)

@@ -31,7 +31,7 @@ const RARE := preload("res://data/themes/rare/frosted.tres")
 const GRANITE := preload("res://models/frostveil/cliff_a_namaqualand_cliff_01_diff_2k.jpg")
 const GRANITE_NORMAL := preload("res://models/frostveil/cliff_a_namaqualand_cliff_01_nor_gl_2k.jpg")
 const ROCKFALL: Array[AudioStream] = [preload("res://audio/mine/rockfall_1.wav"), preload("res://audio/mine/rockfall_2.wav")]
-## Layers a plug gives way after (the mine's dig faces': MineLevel.GIVE_WAY), how far into a seam
+## Layers a plug gives way after (as the old mine's dig faces did), how far into a seam
 ## you can dig, and how long a spent seam takes to grow back (s).
 const GIVE_WAY := 2
 const SEAM_LAYERS := 4

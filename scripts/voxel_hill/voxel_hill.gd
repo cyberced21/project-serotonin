@@ -2,8 +2,8 @@ extends Node3D
 ## The test hill (plans/voxel-world.md, phase 1): a meadow and a hill of smooth voxels (Voxel Tools,
 ## Transvoxel) that you can dig anywhere with the pickaxe. The ground is in layers by depth
 ## (HillGenerator): soil, sandstone, limestone, granite, each needing a better pick (LAYERS), so
-## tool tiers become how deep you can go. Built on the voxel spike's mine level
-## (scripts/voxel_spike/voxel_mine_level.gd): the same ragged bites, bits, gravel, dust, sounds and
+## tool tiers become how deep you can go. Built on the voxel spike's mine level (since retired):
+## the same ragged bites, bits, gravel, dust, sounds and
 ## fresh paler stone round every bite, and the player finds it the same way (the collider's
 ## "voxel_rock" meta: dig(), aim_at(), aim_text(), last_impact).
 ##

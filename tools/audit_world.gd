@@ -88,17 +88,6 @@ func _run() -> void:
 				village.call("set_addon", def.get("id"), a.get("id"), a.get("slot"))
 			await _settle(1.5)
 			await _audit_placement("%s add-ons" % def.get("id"), false, b)
-	# the mine: every level on show, every cell dug open (they're hidden until you go down)
-	var mine := get_first_node_in_group("mine")
-	if mine and _wants("place"):
-		var layout: GDScript = load("res://scripts/mine_layout.gd")
-		var levels: Array = mine.get("levels")
-		for n in levels.size():
-			for c in layout.call("cells", n):
-				mine.call("open_cell", n, c)
-			(levels[n] as Node3D).visible = true
-		await _settle(2.0)
-		await _audit_placement("mine", false, mine)
 	_report()
 
 

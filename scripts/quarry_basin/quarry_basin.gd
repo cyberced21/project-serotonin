@@ -19,7 +19,7 @@ const BASIN_SEED := 2027
 const MARGIN := 8.0
 const BASIN_BOTTOM := -36.0
 const BASIN_BEDROCK := -32.0
-const FALL_CATCH_Y := -110.0  # (below Mine.LEVEL_Y's deepest level, -80)
+const FALL_CATCH_Y := -110.0  # (well below the canyon floor and its caves)
 ## Terrain3D's vertices more than this far in from the outline (m) are cut out (the hole).
 const HOLE_IN := 0.5
 const FILE := "basin_voxels.sqlite"

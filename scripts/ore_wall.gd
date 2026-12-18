@@ -1006,14 +1006,11 @@ func dig_layers(n: int) -> void:
 	_check_depth()
 
 
-## A dig face in the mine goes faster with the smithy's tool rack (dig_speed) and twice as fast
-## with Rosa's pasties in you (the first face each day: Mine.pasty_ready).
+## A dig face (the Veiled Hollow's plugs) goes faster with the smithy's tool rack (dig_speed).
 func _dig_scale() -> float:
 	if give_way_at <= 0:
 		return 1.0
-	var mine := get_tree().get_first_node_in_group("mine")
-	var pasty: bool = mine != null and mine.call("pasty_ready")
-	return (1.0 + Village.stat(&"dig_speed")) * (2.0 if pasty else 1.0)
+	return 1.0 + Village.stat(&"dig_speed")
 
 
 ## Dug back far enough: a dig face gives way, a seam is spent (and starts growing back).
