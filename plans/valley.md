@@ -39,11 +39,30 @@ built round that view (and the morning reveal, step 7, reuses it).
 Walking from the green (page numbers): Goldmeadow and the orchard are under 30 s away, the canyon
 and the watermill about as close, the lake and the Pinewood under a minute.
 
+## The village
+
+Picked 2026-12-18 so the village is easy to read, drawn on
+[The new Hearthvale](https://claude.ai/artifact/H2nQuMxDywJNzgQUpUHNLA). It is about 100 m across:
+a round **green** with four lanes off it, each pointing straight at where its work is. Each lane is
+lined by its own trade, so what you're doing tells you which way to walk.
+
+- **On the green:** the town hall with a **clock tower** (the landmark seen from the pass, the
+  canyon and the ridges), the tavern, the baker, your home, and the well in the middle.
+- **West lane, to the canyon gap:** the smithy, the prospector, the ore store.
+- **East lane, to the bridge and the Pinewood:** the woodcutter, the timber yard, the woodshed.
+  The fisher and the washhouse are on the river bank just below the bridge.
+- **South lane, to the fields and the pass:** the barn, the granary, the stable, the cart shed,
+  the storehouse.
+- **North lane, to the orchard and the lake:** the chapel, three cottages for villagers to move
+  into, and the allotments.
+- **Seen from afar:** chimney smoke by day and lit windows at dusk.
+- **Left out:** the dovecote, the ruined cottage, and three of the six empty cottages. That makes
+  21 buildings (was 28).
+
 ## Still open
 
 - How tall the ridges and the canyon walls are.
 - Where the rich digging spots and the mesas go.
-- Which buildings line the street.
 - Where the groves and outcrops go on the valley floor.
 - The paths up onto the ridges for the views.
 
