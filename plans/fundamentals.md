@@ -40,6 +40,7 @@ Rock Galactic, 7 Days to Die, Valheim.
 The longest trip on foot is about a minute (today: 768 m, 1–2 min sprinting). Same content in about
 a quarter of the area, so roughly four times as dense. The map gets laid out again in the map editor;
 the canyon shrinks with it (shallower, mesas closer).
+As designed ([valley.md](valley.md)): one long valley, 300 × 420 m.
 
 ### Digging — dig-anywhere canyon walls, plus marked rich places
 
@@ -170,6 +171,11 @@ work digging builds on).
    - Next, by playing: which way, the bite's size (the best pick makes it about 0.93 m), the crunch
      and rubble sounds (picked on a page), and then the canyon at that resolution.
 5. **The smaller valley,** laid out again at 350–400 m with the finer terrain shape.
+   - Designed from scratch 2026-12-18: [valley.md](valley.md). One long valley, 300 × 420 m,
+     entered over a pass at the low end with the whole valley in view. It has a side canyon west,
+     the Pinewood on a ridge east, and Frostpeak, the falls and the lake at the far end. A river
+     runs down the middle, the village is halfway up and the fields are at the entry. Not built yet.
+     The design may still change.
 6. **Motion and atmosphere.**
 7. **The morning reveal.**
 8. **Wildlife.**
