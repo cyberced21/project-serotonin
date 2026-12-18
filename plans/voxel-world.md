@@ -469,8 +469,10 @@ clearing, Pinewood, the lake, Goldmeadow) and one enormous diggable pit.
   The big win was **4 voxel threads instead of 8** (`[voxel] threads/count/ratio_over_max=0.25`
   in project.godot). With 8, the meshing threads pushed the main thread off the CPU, and every
   physics step during a run took about 20 ms (a Windows time slice).
-  - A 60 s soak at a run went from p99 218 ms and 16% of frames over 17.5 ms to p99 about 24 ms
-    and 2%.
+  - A 60 s soak at a run went from p99 218 ms and 16% of frames over 17.5 ms to p99 21 ms and
+    4% (max 74 ms, 3 frames over 50 ms).
+  - Standing still: 79 fps on the floor, 106–114 on the ramp and the mesas. The village spot
+    looking over the canyon has p99 42 ms, not yet looked into.
   - Digging went from 610 ms hitches to under 18 ms.
   - The grass now builds chunks against a 3 ms budget.
   - The clipbox streaming system loads almost nothing of the canyon: don't use it.
