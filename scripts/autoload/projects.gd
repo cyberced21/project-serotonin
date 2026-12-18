@@ -39,6 +39,17 @@ const SPOTS := [
 	# the carter's cart (plans/road-travel.md): once a road's packed, it runs along the better (gravel) roads
 	[&"carter", "Wake up the cart shed", "A pony, a cart and a carter in the old cart shed: ring the bell at a stop and ride the packed and cobbled roads (not the footpaths) to wherever they go.", {&"wood": 30, &"oak": 10, &"wheat": 12}, 1, &"packed_road"],
 	[&"kennel_porch", "A bowl, a blanket and a porch", "A deck out front with a rail, a water bowl and a checked blanket to flop on.", {&"oak": 12, &"iron": 4}, 2, &"kennel_paint"],
+	# the canyon (plans/voxel-world.md, H2): CanyonWorks builds each in the mining half; on the board
+	# only with a basin in the world. "canyon:" needs are QuarryBasin's (the cave found).
+	[&"canyon_winch", "A winch down the wall", "A cage on a rope from the rim beside the ramp's top straight down to the canyon floor. Ride it both ways.", {&"wood": 40, &"iron": 15, &"coal": 10}, 2],
+	[&"canyon_ramp_lamps", "Lamps down the ramp", "Lanterns on posts all the way down the ramp road, lit at dusk.", {&"wood": 15, &"iron": 6, &"coal": 6}, 1],
+	[&"canyon_ramp_rail", "A rail along the ramp", "A timber rail on the ramp's open side, so nobody steps off the drop in the dark.", {&"wood": 20, &"pine": 10}, 1],
+	[&"canyon_hut", "A miners' hut on the floor", "A little hut at the ramp's foot with a fire and a bench: somewhere warm to sit, and a bunk to sleep in till morning.", {&"wood": 35, &"oak": 10, &"iron": 6, &"stone": 30}, 2],
+	[&"canyon_ladders", "Ladders up the mesas", "A ladder with scaffold landings up the side of each of the five mesas, so you can get onto their flat tops.", {&"wood": 30, &"pine": 15, &"iron": 4}, 1],
+	[&"canyon_bridge", "A rope bridge between two mesas", "Planks and rope from the mesa in mid-canyon to its northern neighbour: a walk across the sky.", {&"wood": 25, &"pine": 15, &"iron": 8}, 2, &"canyon_ladders"],
+	[&"canyon_cave_frames", "Frames and lamps in the cave", "Timber frames and hanging lamps through the cave under the middle mesa.", {&"pine": 20, &"wood": 10, &"iron": 4}, 1, &"canyon:cave"],
+	[&"canyon_bench", "A bench on the rim", "A bench and a short rail at the ramp's top, looking out over the canyon. Mostly for sunsets.", {&"wood": 10, &"stone": 12}, 1],
+	[&"canyon_cairns", "Cairns on the floor", "Waymarker cairns of your own dug stone across the canyon floor, pointing back to the ramp, so you can find your way out in the fog.", {&"stone": 40}, 1],
 ]
 ## Road lamps: a stretch near the village (one that keeps within NEAR_VILLAGE m of the green on
 ## average: PathLamps) is cheaper and opens at once; the far roads wait for the town hall's second tier.
@@ -47,9 +58,10 @@ const ROAD_NEAR := {&"wood": 10, &"ore": 5, &"coal": 3}
 const ROAD_FAR := {&"wood": 15, &"iron": 8, &"coal": 5}
 const ROAD_PREFIX := "lamps:"
 const BETTER_PREFIX := "road:"
+const CANYON_PREFIX := "canyon_"
 ## The board's categories (plans/noticeboard.md), in order: [id, name].
-const CATEGORIES := [[&"green", "The green"], [&"mending", "Mending"], [&"roads", "Roads"], [&"mine", "The mine"], [&"dog", "Your dog"]]
-## The decorations that go on the green (the rest of SPOTS is mending, but the mine's and the dog's).
+const CATEGORIES := [[&"green", "The green"], [&"mending", "Mending"], [&"roads", "Roads"], [&"canyon", "The canyon"], [&"dog", "Your dog"]]
+## The decorations that go on the green (the rest of SPOTS is mending, but the canyon's and the dog's).
 const GREEN := [&"benches", &"flower_boxes", &"well", &"bunting", &"fountain", &"terrace", &"market"]
 ## A better road's card: [title verb, what it does].
 const BETTER := [[], ["Pack and edge", "Packed earth and kerb stones the whole way: firmer and quicker underfoot (+15%). Laid overnight."],
@@ -65,7 +77,7 @@ var footbridge_here := false
 
 
 ## all() is kept (plans/noticeboard.md: the board's prompt asks every frame) until something it
-## depends on changes, or STALE_MSEC passes (for needs the world decides: a mine shaft dug into,
+## depends on changes, or STALE_MSEC passes (for needs the world decides: the canyon's cave found,
 ## the landslide cleared). Callers mustn't change what it returns.
 const STALE_MSEC := 1000
 var _all: Array[Dictionary] = []
@@ -107,6 +119,8 @@ func _build() -> Array[Dictionary]:
 			continue
 		if s.size() > 5 and not _needs_met(s[5]):
 			continue
+		if String(s[0]).begins_with(CANYON_PREFIX) and QuarryBasin.live == null:
+			continue
 		out.append({"id": s[0], "title": s[1], "blurb": s[2], "cost": _cost(s[0], s[3]), "hall": s[4],
 				"done": _done.has(s[0]), "road": &"", "cat": _category(s[0], s.size() > 5 and s[5] in [&"dog", &"kennel", &"kennel_paint"])})
 	for s in Lamps.stretches:
@@ -131,8 +145,8 @@ func _build() -> Array[Dictionary]:
 static func _category(id: StringName, for_dog: bool) -> StringName:
 	if for_dog:
 		return &"dog"
-	if String(id).begins_with("mine_"):
-		return &"mine"
+	if String(id).begins_with(CANYON_PREFIX):
+		return &"canyon"
 	return &"green" if id in GREEN else &"mending"
 
 
@@ -146,6 +160,8 @@ func categories() -> Array[Dictionary]:
 
 
 func _needs_met(need: StringName) -> bool:
+	if String(need).begins_with("canyon:"):
+		return QuarryBasin.live != null and QuarryBasin.live.need_met(need)
 	if need == &"dog":
 		return Companion.has_dog
 	if need == &"packed_road":  # a road the cart could run on
@@ -157,10 +173,10 @@ func _needs_met(need: StringName) -> bool:
 
 
 ## What a project costs now: less with the town hall's notice-board lamp (project_discount), and
-## the mine's timber less again with the woodcutter's timber slide (mine_timber). Never below 1.
+## the canyon's timber less again with the woodcutter's timber slide (mine_timber). Never below 1.
 func _cost(id: StringName, base: Dictionary) -> Dictionary:
 	var off := Village.stat(&"project_discount")
-	var timber := Village.stat(&"mine_timber") if String(id).begins_with("mine_") else 0.0
+	var timber := Village.stat(&"mine_timber") if String(id).begins_with(CANYON_PREFIX) else 0.0
 	var out := {}
 	for item: StringName in base:
 		var k := 1.0 - off - (timber if item in [&"wood", &"pine", &"oak", &"birch"] else 0.0)

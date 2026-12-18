@@ -40,6 +40,11 @@ var boulders := 0
 var put_away := 0  # things that stood in the pit (tests)
 var _heights_origin := Vector2i.ZERO
 var _heights_size := Vector2i.ZERO
+## You've been in the cave under mesa M (its frames go up on the board: canyon:cave). Saved.
+var cave_found := false
+var works: CanyonWorks
+## How near (m) the cave's third point you must come to have found it.
+const CAVE_FOUND_NEAR := 3.0
 ## The basin in the world now, if there is one (Biome, Roads and the rest ask it where the canyon is).
 static var live: QuarryBasin
 
@@ -85,8 +90,31 @@ func _ready() -> void:
 	var t3 := Time.get_ticks_msec()
 	_dress_rim()
 	_clear_pit()
+	works = CanyonWorks.new()
+	works.name = "CanyonWorks"
+	works.basin = self
+	add_child(works)
 	print("QuarryBasin: built in %d ms (heights %d, generator %d, hole %d, rest %d; %d terrain vertices cut, %d boulders, %d things put away)" % [
 		Time.get_ticks_msec() - t0, t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_msec() - t3, holes, boulders, put_away])
+
+
+## A canyon project's need (Projects: "canyon:cave").
+func need_met(need: StringName) -> bool:
+	match need:
+		&"canyon:cave":
+			return cave_found
+	return false
+
+
+func to_dict() -> Dictionary:
+	var d := super.to_dict()
+	d["cave_found"] = cave_found
+	return d
+
+
+func from_dict(d: Dictionary) -> void:
+	super.from_dict(d)
+	cave_found = bool(d.get("cave_found", false))
 
 
 func _exit_tree() -> void:
@@ -221,6 +249,12 @@ func _physics_process(delta: float) -> void:
 	if _player == null or _held:
 		return
 	var p := _player.global_position
+	if not cave_found:
+		var c: Vector4 = BASIN_GENERATOR.BASIN_CAVE_FLOOR[2]
+		if p.distance_to(Vector3(c.x, c.y + 1.0, c.z)) < CAVE_FOUND_NEAR:
+			cave_found = true
+			SaveGame.mark_dirty()
+			Projects.changed.emit()  # (the frames go up on the board)
 	if not covers(p):
 		# fell through the ground (no collision yet): catch them below the old mine's deepest level
 		if p.y < FALL_CATCH_Y and edge(p.x, p.z) > HOLE_IN:
