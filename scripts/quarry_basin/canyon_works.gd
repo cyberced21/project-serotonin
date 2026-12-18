@@ -22,7 +22,6 @@ const BENCH := preload("res://models/village/props/bench.glb")
 const HUT := preload("res://models/village/fx_shepherd_hut.gltf")
 const FRAME := preload("res://models/mine/frame_braced.glb")
 const LAMP_HANGING := preload("res://models/mine/lamp_hanging.glb")
-const WOOD_TEX := preload("res://models/mine/beam_Rails_albedo.jpg")
 const LIFT_SOUND := preload("res://audio/mine/lift.mp3")
 const LAMP_LIGHT := Color(1.0, 0.72, 0.45)
 const FIRE_LIGHT := Color(1.0, 0.58, 0.3)
@@ -608,8 +607,8 @@ func _climb(l: Dictionary, up: bool) -> void:
 func _bridge() -> void:
 	var h := _holder(&"canyon_bridge")
 	var ends := bridge_ends()
-	var a: Vector3 = ends[0]
-	var b: Vector3 = ends[1]
+	var a: Vector3 = ends[0] + Vector3.UP * 0.08  # (the end planks sit on the grass, not in it)
+	var b: Vector3 = ends[1] + Vector3.UP * 0.08
 	var span := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
 	var along := (Vector3(b.x, 0, b.z) - Vector3(a.x, 0, a.z)).normalized()
 	var side := Vector3(-along.z, 0, along.x)
@@ -690,6 +689,7 @@ func _cave_frames() -> void:
 			var r := lerpf(pts[k].w, pts[k + 1].w, f)
 			var frame := FRAME.instantiate() as Node3D
 			h.add_child(frame)
+			_palette(frame)
 			var box := Hill._bounds(frame, Transform3D())
 			var want := Vector3(r * 1.5, r * 1.45, 0.6)
 			frame.scale = Vector3(want.x / maxf(box.size.x, 0.01), want.y / maxf(box.size.y, 0.01), 1.0)
@@ -706,6 +706,7 @@ func _cave_frames() -> void:
 func _hang_cave_lamp(parent: Node3D, hook: Vector3) -> void:
 	var lamp := LAMP_HANGING.instantiate() as Node3D
 	parent.add_child(lamp)
+	_palette(lamp)
 	Hill._fit(lamp, 0.5)
 	lamp.global_position = hook - Vector3(0, Hill._top(lamp), 0)
 	var l := OmniLight3D.new()
@@ -789,17 +790,17 @@ func _cairns() -> void:
 	h.add_child(body)
 	for at in cairn_spots():
 		var y := 0.0
-		var r := 0.42
+		var r := 0.75
 		for i in 5:
 			var w := r * rng.randf_range(0.9, 1.1)
 			var hgt := w * 0.55
 			var off := Vector3(rng.randf_range(-0.05, 0.05), 0, rng.randf_range(-0.05, 0.05))
 			stones.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled_local(Vector3(w, hgt, w * 0.85)), at + off + Vector3.UP * (y + hgt * 0.5)))
 			y += hgt * 0.92
-			r *= 0.78
+			r *= 0.8
 		var cs := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
-		cyl.radius = 0.45
+		cyl.radius = 0.7
 		cyl.height = y
 		cs.shape = cyl
 		cs.position = at + Vector3.UP * y * 0.5
@@ -816,17 +817,23 @@ func _cairns() -> void:
 
 func _materials() -> void:
 	wood = StandardMaterial3D.new()
-	wood.albedo_texture = WOOD_TEX
-	wood.albedo_color = Color(0.95, 0.85, 0.72)
-	wood.uv1_triplanar = true
-	wood.uv1_scale = Vector3.ONE * 0.8
+	wood.albedo_color = Color(0.5, 0.36, 0.23)
 	wood.roughness = 0.95
 	dark_wood = wood.duplicate() as StandardMaterial3D
-	dark_wood.albedo_color = Color(0.6, 0.48, 0.38)
+	dark_wood.albedo_color = Color(0.33, 0.23, 0.15)
 	rope = StandardMaterial3D.new()
 	rope.albedo_color = Color(0.62, 0.52, 0.36)
 	rope.roughness = 1.0
-	stone = VeiledHollow.rock_material()
+	var grey := StandardMaterial3D.new()
+	grey.albedo_color = Color(0.62, 0.59, 0.54)
+	grey.roughness = 1.0
+	stone = grey
+
+
+## The mine kit's pieces in the game's palette (QuarryDressing's PALETTE_PIECES do the same).
+static func _palette(n: Node) -> void:
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).material_override = PaletteMaterial.for_mesh((m as MeshInstance3D).mesh)
 
 
 func _holder(id: StringName) -> ProjectShown:
