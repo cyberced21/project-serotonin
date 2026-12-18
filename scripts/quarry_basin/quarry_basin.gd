@@ -69,6 +69,7 @@ func _enter_tree() -> void:
 	area = AABB(Vector3(lo.x, BASIN_BOTTOM, lo.y), Vector3(hi.x - lo.x, 100.0, hi.y - lo.y))
 	bedrock_y = BASIN_BEDROCK
 	save_key = &"quarry_basin"
+	assay_here = true
 	folder = Worlds.folder(Worlds.current) if not Worlds.current.is_empty() else Worlds.root.path_join("basin_scratch")
 	DirAccess.make_dir_recursive_absolute(folder)
 
@@ -191,6 +192,7 @@ func _build() -> void:
 	_tune(t)
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
+	ground_mat = mat
 	t.material = mat
 	t.set_meta("voxel_rock", self)
 	add_child(t)

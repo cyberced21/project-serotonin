@@ -251,6 +251,7 @@ var _stand_probe := CapsuleShape3D.new()
 var _target: ResourceNode
 var _dig_rock: Node  # the voxel spike's VoxelRock under the crosshair (when no _target is)
 var _dig_text := ""  # and why it won't bite there ("" when it will)
+var _dig_hint := ""  # and what lies behind it (the prospector's lamp room), when it will
 ## What E talks to: a villager, or anything else with prompt() / interact() / set_highlighted()
 ## (the noticeboard).
 var _talk_target: Node
@@ -548,6 +549,8 @@ func _physics_process(delta: float) -> void:
 			_charge = 0.0 if _charge < 0.0 else _charge + delta  # Power swing: hold, then let go
 		elif _target:
 			_swing(_target.tool_type)
+		elif _dig_rock and Skills.talents.has(&"heavy_blow"):
+			_charge = 0.0 if _charge < 0.0 else _charge + delta  # Heavy blow: hold, then let go
 		elif _dig_rock:
 			_swing(&"pickaxe")
 		elif spearfishing.can_thrust():
@@ -886,15 +889,17 @@ func note_felled() -> void:
 
 
 ## Power swing: while gather is held on a tree the axe draws back; let go to swing, full power
-## once it's been held power_charge_time. Looking away or losing the tree drops the charge.
+## once it's been held power_charge_time. Looking away or losing the tree drops the charge. Heavy
+## blow (mining) does the same with the pick on dug ground (a voxel rock).
 func _update_charge(delta: float) -> void:
 	if _charge < 0.0:
 		return
 	var held := Input.is_action_pressed("gather") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	if _target == null or _target.skill != &"woodcutting" or _swinging:
+	var tool := &"axe" if _target and _target.skill == &"woodcutting" else &"pickaxe" if _target == null and _dig_rock else &""
+	if tool == &"" or _swinging:
 		_charge = -1.0
 		return
-	var pose := _swing_pose(&"axe")
+	var pose := _swing_pose(tool)
 	var t := clampf(_charge / power_charge_time, 0.0, 1.0)
 	var drawn: float = lerpf(pose.get("ready", pose.get("rest", 0.0)), pose.get("windup", 0.0) * 1.25, t)
 	tool_pivot.rotation.x = lerpf(tool_pivot.rotation.x, drawn, 1.0 - exp(-10.0 * delta))
@@ -902,7 +907,7 @@ func _update_charge(delta: float) -> void:
 		return  # (_physics_process counts it up)
 	var full := _charge >= power_charge_time
 	_charge = -1.0
-	_swing(&"axe", full)
+	_swing(tool, full)
 
 
 func _node_under_crosshair(hit: Dictionary) -> ResourceNode:
@@ -999,12 +1004,15 @@ func _update_target() -> void:
 	# the voxel spike's rock (VoxelRock): dug with the pickaxe, no ResourceNode of its own
 	_dig_rock = null
 	_dig_text = ""
+	_dig_hint = ""
 	if talk == null and node == null and collider and collider.has_meta("voxel_rock") \
 			and camera.global_position.distance_to(hit["position"]) <= reach:
 		_dig_rock = collider.get_meta("voxel_rock")
 		if _dig_rock.has_method("aim_at"):  # (the voxel mine: a ring where the pick will land)
 			_dig_rock.aim_at(hit["position"], hit["normal"])
 		_dig_text = _dig_rock.aim_text(hit["position"], hit["normal"]) if _dig_rock.has_method("aim_text") else ""
+		if _dig_text == "" and _dig_rock.has_method("hint_text"):
+			_dig_hint = _dig_rock.hint_text(hit["position"], hit["normal"])
 	if talk == null and node == null and seat == null:
 		_seat_prompt.seat = _seat_under_crosshair()
 		if _seat_prompt.seat:
@@ -1063,6 +1071,9 @@ func _update_target() -> void:
 	elif _dig_rock and _dig_text != "":
 		hover_label.text = _dig_text
 		hover_label.modulate = DEFLECT_COLOR
+	elif _dig_rock and _dig_hint != "":
+		hover_label.text = _dig_hint
+		hover_label.modulate = Color.WHITE
 	elif fish and not fish.tool_can_take(&"spear"):
 		hover_label.text = fish.needs_text(&"spear")
 		hover_label.modulate = DEFLECT_COLOR

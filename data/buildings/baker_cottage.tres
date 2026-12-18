@@ -102,7 +102,7 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_piewindow")])
 script = ExtResource("4_effect")
 stat = &"pasty"
 value = 1.0
-text = "Your first dig face each day goes twice as fast"
+text = "Your first 40 bites each day take half again as much"
 
 [sub_resource type="Resource" id="Addon_pasty"]
 script = ExtResource("9_addon")

@@ -33,6 +33,8 @@ uniform int sand_style = 5;
 uniform int rock_style = 3;
 // where grass gives way to bare earth on a slope (normal y)
 uniform float grass_slope = 0.62;
+// Fault sight (the mining talent): where one layer of rock meets the next shows as a faint dark line.
+uniform float fault_sight = 0.0;
 
 varying vec3 v_world;
 varying vec3 v_world_normal;
@@ -325,6 +327,19 @@ void fragment() {
 		albedo /= total;
 		tilt /= total;
 		glow /= total;
+	}
+	if (fault_sight > 0.0 && total > 0.0) {
+		// the two rock layers (sandstone, limestone, granite) blended here, and how evenly
+		float la = -1.0; float lb = -1.0; float wa = 0.0; float wb = 0.0;
+		for (int i = 0; i < 4; i++) {
+			float w = v_weights[i];
+			float l = mod(v_indices[i], 16.0);
+			if (w <= 0.01 || l < 0.5 || l > 3.5) continue;
+			if (la < 0.0 || abs(l - la) < 0.5) { la = l; wa += w; }
+			else if (lb < 0.0 || abs(l - lb) < 0.5) { lb = l; wb += w; }
+		}
+		float band = smoothstep(0.06, 0.3, min(wa, wb) / total);
+		albedo = mix(albedo, albedo * 0.5 + vec3(0.05, 0.04, 0.03), band * fault_sight * 0.55);
 	}
 	vec3 nn = normalize(n + (tilt - n * dot(tilt, n)));
 	NORMAL = mat3(VIEW_MATRIX) * nn;

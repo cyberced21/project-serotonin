@@ -10,4 +10,4 @@ milestone = 30
 style = &"prospector"
 style_name = "Prospector"
 display_name = "Vein sense"
-text = "Ore nearby hums, louder as you get closer, and you can see hidden rich veins."
+text = "Ore within 10 m hums, louder as you get closer, and veins within 6 m show faintly through the rock."

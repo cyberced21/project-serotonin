@@ -10,4 +10,4 @@ milestone = 40
 style = &"breaker"
 style_name = "Breaker"
 display_name = "Rockslide"
-text = "Breaking a rock sends a shockwave that leaves the rocks around it pre-cracked."
+text = "A charged blow into a wall brings the face above it down, all its stone and ore at your feet."

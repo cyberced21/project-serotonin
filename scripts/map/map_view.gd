@@ -104,6 +104,14 @@ func _draw_ink() -> void:
 		var px := world_to_px(Vector2(n.global_position.x, n.global_position.z))
 		if _visible_px(px, house):
 			_draw_house(px, house)
+	# the canyon's veins near where you've dug (the prospector's survey board)
+	if QuarryBasin.live:
+		var dot := clampf(3.0 / metres_per_px, 2.0, 4.0)
+		for v: Array in QuarryBasin.live.surveyed_veins():
+			var px := world_to_px(v[0])
+			if _visible_px(px, dot):
+				_ink.draw_circle(px, dot + 1.0, INK)
+				_ink.draw_circle(px, dot, v[1])
 	var player := tree.get_first_node_in_group("player") as Node3D
 	var me := world_to_px(Vector2(player.global_position.x, player.global_position.z)) if player else Vector2.INF
 	# the biomes' names, each moved a line up or down if it would cover another or you, else left out

@@ -56,7 +56,7 @@ effects = Array[ExtResource("4_effect")]([SubResource("Effect_3_0"), SubResource
 script = ExtResource("4_effect")
 stat = &"mine_regrow"
 value = 0.2
-text = "Mine seams grow back 20% faster"
+text = "Seams in the Veiled Hollow grow back 20% faster"
 
 [sub_resource type="Resource" id="Addon_orecart"]
 script = ExtResource("90_addon")
@@ -74,7 +74,7 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_orecart")])
 script = ExtResource("4_effect")
 stat = &"mine_hint"
 value = 1.0
-text = "A dig face shows what's behind it"
+text = "Aiming at rock tells you what lies a metre behind it"
 
 [sub_resource type="Resource" id="Addon_lamproom"]
 script = ExtResource("90_addon")
@@ -93,7 +93,7 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_lamproom")])
 script = ExtResource("4_effect")
 stat = &"mine_finds"
 value = 1.0
-text = "Geodes and fossils turn up twice as often"
+text = "Geodes and fossils turn up twice as often in the canyon"
 
 [sub_resource type="Resource" id="Addon_assay"]
 script = ExtResource("90_addon")
@@ -112,7 +112,7 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_assay")])
 script = ExtResource("4_effect")
 stat = &"mine_survey"
 value = 1.0
-text = "Unopened cells show their ore on the mine map"
+text = "The map marks the canyon's veins near where you've dug"
 
 [sub_resource type="Resource" id="Addon_survey"]
 script = ExtResource("90_addon")

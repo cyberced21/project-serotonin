@@ -97,6 +97,9 @@ var last_careful := false
 var folder := ""
 var lamps: Array[Node3D] = []
 var dog: Node3D
+var ground_mat: ShaderMaterial
+## Geodes and fossils come twice as often here with the prospector's assay table (the canyon).
+var assay_here := false
 static var _wiped := false
 
 
@@ -122,6 +125,9 @@ func _ready() -> void:
 	_place_player()
 	SaveGame.register(save_key, self)
 	SaveGame.saving.connect(save_ground)
+	DayNight.day_broke.connect(func() -> void: pasty_used = 0)
+	Skills.talents.changed.connect(func(_skill: StringName) -> void: _talents_changed())
+	_talents_changed.call_deferred()
 
 
 ## A generator set up for this ground (one for the main thread, one for the terrain's threads).
@@ -170,6 +176,9 @@ func _process(_delta: float) -> void:
 		_warm_up()
 	if not _held and Input.is_action_just_pressed("place_lamp") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		lamp_at_crosshair()
+	if not _held:
+		_sense_veins(_delta)
+		_twinkle(_delta)
 
 
 func _notification(what: int) -> void:
@@ -203,6 +212,7 @@ func _build() -> void:
 	t.max_view_distance = 1024
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
+	ground_mat = mat
 	terrain.material_override = mat
 	terrain.set_meta("voxel_rock", self)
 	add_child(terrain)
@@ -327,9 +337,17 @@ func dig(info: HitInfo) -> bool:
 			return false  # (nothing left in that block: dig on into the next)
 		_carve_box(box)
 	else:
+		var grow := bite_boost(inside)
+		if pasty_left() > 0:
+			pasty_used += 1
+		r *= pow(grow, 1.0 / 3.0) * (HEAVY_WIDE if info.power else 1.0)
 		spheres = _bite_spheres(at, nrm, r, hash(_voxel(at)) ^ digs)
+		last_slide = info.power and Skills.talents.has(&"rockslide") and absf(nrm.y) < 0.6
+		if last_slide:
+			spheres.append_array(_slide_spheres(at, nrm, r))
 		dug = _sample(spheres)
-		var keep := _ore_in(spheres)  # (the bite takes the rock and leaves the ore standing)
+		# (the bite takes the rock and leaves the ore standing; a rockslide brings it all down)
+		var keep := {} if last_slide else _ore_in(spheres)
 		for s in spheres:
 			_tool.mode = VoxelTool.MODE_REMOVE
 			_tool.channel = VoxelBuffer.CHANNEL_SDF
@@ -339,11 +357,17 @@ func dig(info: HitInfo) -> bool:
 			_tool.set_voxel_f(v, keep[v])
 	_paint_fresh(spheres)
 	_settle_lamps(spheres)
+	if last_slide:
+		for sp in spheres:
+			_drop_clusters(Vector3(sp.x, sp.y, sp.z), sp.w + 0.3)
 	_grow_clusters(Vector3(spheres[0].x, spheres[0].y, spheres[0].z), spheres[0].w + 1.0)
 	digs += 1
+	dug_at(info.position)
 	last_dig_usec = Time.get_ticks_usec() - t0
 	SaveGame.mark_dirty()
 	_dig_effects(info, r, layer, dug)
+	if layer == LIMESTONE and randf() < FOSSIL_CHANCE * finds():
+		Trophies.found(&"fossil", info.position)
 	return true
 
 
@@ -524,6 +548,12 @@ func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 	_gravel.add(at + info.normal * 0.3, 3, chip.darkened(0.2))
 	Sfx.play_at(HIT, at, randf_range(0.95, 1.05) * (1.12 if layer == 0 else 1.0 - mini(layer, 3) * 0.04))
 	last_impact = 0.8 if layer == 0 else 1.0 + mini(layer, 3) * 0.1
+	if info.power:
+		last_impact += 0.4
+	if last_slide:
+		Sfx.play_at(DEBRIS, at + Vector3.UP * 1.5, randf_range(0.7, 0.8))
+		_gravel.add(at + info.normal * 0.5 + Vector3.UP, 10, chip.darkened(0.2))
+		last_impact = 1.9
 	_ring(at, layer)
 	# what comes away: a stone for every so many voxels of rock, an ore for every few of a vein
 	var dropped := 0
@@ -535,7 +565,7 @@ func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 		while _stone_dug[k] >= per:
 			_stone_dug[k] -= per
 			var item: StringName = LAYERS[k]["item"]
-			_drop(item, at + info.normal * 0.25, info, dropped)
+			_drop(item, _slide_feet(info) if last_slide else at + info.normal * 0.25, info, dropped, k if k >= FIRST_ORE else -1)
 			dropped += 1
 			drops[item] = drops.get(item, 0) + 1
 			if item == &"stone":
@@ -569,7 +599,9 @@ var _cave_grown := false
 func _pry(info: HitInfo, inside: Vector3, layer: int) -> bool:
 	var c := to_local(inside)
 	var key := Vector3i((c / PRY_RADIUS).floor())
-	var need := maxi(int(ORE_STRIKES[layer]) - Tools.tiers_above(&"pickaxe", int(LAYERS[layer]["tier"])), 2)
+	var split := Skills.talents.has(&"split_shot")
+	var need := maxi(int(ORE_STRIKES[layer]) - Tools.tiers_above(&"pickaxe", int(LAYERS[layer]["tier"])) - (1 if split else 0),
+			1 if split else 2)
 	var hits: int = _pry_hits.get(key, 0) + 1
 	var chip: Color = LAYERS[layer]["chip"]
 	var at := info.position
@@ -584,6 +616,7 @@ func _pry(info: HitInfo, inside: Vector3, layer: int) -> bool:
 		_shake_clusters(c, PRY_RADIUS + 0.4, float(hits) / need)
 		return true
 	_pry_hits.erase(key)
+	var gem := _gem_near(c)
 	var taken := _take_ore(c)
 	var sphere: Array[Vector4] = [Vector4(c.x, c.y, c.z, PRY_RADIUS)]
 	_paint_fresh(sphere)
@@ -592,13 +625,28 @@ func _pry(info: HitInfo, inside: Vector3, layer: int) -> bool:
 	_grow_clusters(c, PRY_RADIUS + 1.0)
 	digs += 1
 	ore_chunks += 1
+	dug_at(info.position)
 	SaveGame.mark_dirty()
-	# what comes away: a chunk for every so many ore voxels, one to three
+	# what comes away: a chunk for every so many ore voxels, one to three; Split shot and the smithy's
+	# ore sorter now and then one more
 	var item: StringName = LAYERS[layer]["item"]
 	var n := clampi(ceili(taken / float(LAYERS[layer]["per"])), 1, 3)
+	if split and randf() < SPLIT_SECOND:
+		n += 1
+	if randf() < Village.stat(&"mine_ore"):
+		n += 1
 	for i in n:
 		_drop(item, at + info.normal * 0.25, info, i, layer)
 		drops[item] = drops.get(item, 0) + 1
+	if gem != Vector3i.MAX:  # (Gem eye: pried on the glint)
+		gems += 1
+		if _in_granite(inside):
+			Trophies.found(&"geode", at)
+		else:
+			_drop(&"crystal", at + info.normal * 0.25, info, n, CRYSTAL)
+			drops[&"crystal"] = drops.get(&"crystal", 0) + 1
+	elif item in Trophies.GEODE_ORES and randf() < Trophies.GEODE_CHANCE * finds():
+		Trophies.found(&"geode", at)
 	_hit_fx(at, info.normal, -info.away(), chip, 1.5, 8 if metal else 0)
 	HitFx.star(self, at + info.normal * 0.1, chip.lightened(0.3), 0.6)
 	for i in 3:
@@ -722,6 +770,8 @@ func _add_cluster(v: Vector3i, ore: int, variant: int, pos: Vector3, n: Vector3,
 	mi.set_meta("home", mi.position)
 	mi.set_meta("saved", [v.x, v.y, v.z, ore, variant, pos.x, pos.y, pos.z, n.x, n.y, n.z, twist, size])
 	clusters[v] = mi
+	if is_gem_pocket(v):
+		_add_glint(mi, pos + n * 0.12)
 
 
 ## The clusters within `r` of `c` (local) whose ore is gone pop off.
@@ -834,9 +884,10 @@ func _ring(at: Vector3, layer: int) -> void:
 	if layer >= FIRST_ORE:
 		near = Vector2(0.0, layer)
 		d = 0.0
-	if d > ORE_RING or near.y < 0:
+	var reach := ring_reach()
+	if d > reach or near.y < 0:
 		return
-	last_ring = 1.0 - d / ORE_RING
+	last_ring = 1.0 - d / reach
 	last_ring_ore = int(near.y)
 	var sound := _ring_sound(String(LAYERS[last_ring_ore]["sound"]))
 	if sound:
@@ -915,6 +966,20 @@ func aim_at(point: Vector3, normal: Vector3) -> void:
 func aim_text(point: Vector3, normal: Vector3) -> String:
 	var inside := point - normal * 0.2
 	return _too_hard(inside, material_at(inside))
+
+
+## What lies a metre behind the rock under the crosshair, with the prospector's lamp room: "1 m in:
+## Iron ore", or "" (the same as here, or no lamp room).
+func hint_text(point: Vector3, normal: Vector3) -> String:
+	if Village.stat(&"mine_hint") <= 0.0:
+		return ""
+	var here := material_at(point - normal * 0.2)
+	var behind := material_at(point - normal * 1.2)
+	if behind < 0:
+		return "1 m in: open air"
+	if here >= 0 and layer_of(behind) == layer_of(here):
+		return ""
+	return "1 m in: %s" % LAYERS[layer_of(behind)]["name"]
 
 
 ## The layer under the crosshair, for the HUD hint: its name, or "".
@@ -1302,7 +1367,8 @@ func to_dict() -> Dictionary:
 		lit.append([at.x, at.y, at.z, n.x, n.y, n.z])
 	return {"digs": digs, "stone": _stone_dug.keys().map(func(k: int) -> Array: return [k, _stone_dug[k]]),
 		"lamps": lit, "clusters": clusters.values().map(func(mi: Node3D) -> Array: return mi.get_meta("saved")),
-		"cave_grown": _cave_grown}
+		"cave_grown": _cave_grown, "pasty_used": pasty_used,
+		"dug_cells": dug_cells.keys().map(func(c: Vector2i) -> Array: return [c.x, c.y])}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1322,3 +1388,309 @@ func from_dict(d: Dictionary) -> void:
 		_add_cluster(Vector3i(int(a[0]), int(a[1]), int(a[2])), int(a[3]), int(a[4]), Vector3(a[5], a[6], a[7]),
 			Vector3(a[8], a[9], a[10]), float(a[11]), float(a[12]))
 	_cave_grown = bool(d.get("cave_grown", false))
+	pasty_used = int(d.get("pasty_used", 0))
+	dug_cells.clear()
+	for a: Array in d.get("dug_cells", []):
+		dug_cells[Vector2i(int(a[0]), int(a[1]))] = true
+
+
+# --- the mining talents and the village's help (plans/voxel-world.md, H2) --------------------------
+# Breaker: Shatter (bites a quarter bigger), Heavy blow (hold to charge: a bite twice as wide),
+# Rockslide (a charged blow into a wall brings the face above down). Prospector: Feel the grain
+# (ore rings from twice as far), Fault sight (layer lines on cut walls; a bite on one takes twice as
+# much), Vein sense (ore within 10 m hums; veins within 6 m show through the rock), Gem eye (ore
+# holds glinting gem pockets: a crystal, or deep in the granite a geode). Split shot (ore loose a
+# strike sooner, 1 in 4 pries a second chunk) sits with the pry. The village: the smithy's tool rack
+# (dig_speed) and ore sorter (mine_ore), the baker's pasty (the day's first bites bigger), the
+# prospector's lamp room (mine_hint: hint_text), assay table (mine_finds: finds) and survey board
+# (mine_survey: the map's veins near where you've dug, surveyed_veins).
+
+const LIMESTONE := 2
+const CRYSTAL := 8
+const HEAVY_WIDE := 2.0
+const SPLIT_SECOND := 0.25
+const FAULT_BITE := 2.0
+const SHATTER_BITE := 1.25
+const PASTY_BITES := 40
+const PASTY_BITE := 1.5
+const FOSSIL_CHANCE := 1.0 / 250.0
+## Gem eye: one ore cluster in this many holds a gem pocket.
+const GEM_EVERY := 7
+const GLINT := Color(1.0, 0.95, 0.8)
+## Vein sense: hums within this far (m), shows veins within this far.
+const SENSE_HUM := 10.0
+const SENSE_SHOW := 6.0
+## The survey board: the map shows veins this near (m) a place you've dug; dug places kept by cell.
+const SURVEY_NEAR := 14.0
+const DUG_CELL := 8.0
+
+var pasty_used := 0
+var last_slide := false
+var gems := 0
+var dug_cells: Dictionary[Vector2i, bool] = {}
+var _veins: Array = []
+var _sense_in := 0.0
+var _hum_in := 0.0
+var _vein_lines: MeshInstance3D
+var _glints: Array[Node3D] = []
+var _glint_t := 0.0
+var _survey: Array = []
+var _survey_dirty := true
+
+
+## How much more a bite takes here (a share of its volume): Shatter, the tool rack, the pasty, a
+## layer line with Fault sight.
+func bite_boost(inside: Vector3) -> float:
+	var k := 1.0 + Village.stat(&"dig_speed")
+	if Skills.talents.has(&"shatter"):
+		k *= SHATTER_BITE
+	if pasty_left() > 0:
+		k *= PASTY_BITE
+	if Skills.talents.has(&"fault_sight") and on_layer_line(inside):
+		k *= FAULT_BITE
+	return k
+
+
+## The baker's pasty: bites left today that take half again as much (0 without it).
+func pasty_left() -> int:
+	return maxi(PASTY_BITES - pasty_used, 0) if Village.stat(&"pasty") > 0.0 else 0
+
+
+## Where one layer of rock meets the next (sandstone, limestone, granite; as the ground's shader
+## draws them), within half a metre above or below `p`.
+func on_layer_line(p: Vector3) -> bool:
+	var a := material_at(p + Vector3.UP * 0.5)
+	var b := material_at(p - Vector3.UP * 0.5)
+	if a < 0 or b < 0:
+		return false
+	var la := layer_of(a)
+	var lb := layer_of(b)
+	return la != lb and la > 0 and lb > 0 and la < FIRST_ORE and lb < FIRST_ORE  # (rock: not the soil)
+
+
+## A rockslide's spheres: the face above the blow, up to three metres, coming down.
+func _slide_spheres(at: Vector3, nrm: Vector3, r: float) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	var flat := Vector3(nrm.x, 0.0, nrm.z).normalized()
+	for k in range(1, 5):
+		var c := at - flat * r * 0.5 + Vector3.UP * (k * 0.75)
+		out.append(Vector4(c.x, c.y, c.z, r * (0.95 - k * 0.08)))
+	return out
+
+
+## Where a rockslide's stone lands: at your feet.
+func _slide_feet(info: HitInfo) -> Vector3:
+	return (_player.global_position if _player else info.from) + Vector3.UP * 0.6
+
+
+## How far (m) a strike hears ore ringing: Feel the grain doubles it.
+func ring_reach() -> float:
+	return ORE_RING * (2.0 if Skills.talents.has(&"feel_the_grain") else 1.0)
+
+
+## Geodes and fossils: more often here with the assay table.
+func finds() -> float:
+	return 1.0 + (Village.stat(&"mine_finds") if assay_here else 0.0)
+
+
+## Is granite round `p` (world): the deep rock a gem pocket gives a geode in.
+func _in_granite(p: Vector3) -> bool:
+	for d: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var k := material_at(p + d * 1.0)
+		if k >= 0 and layer_of(k) == 3:
+			return true
+	return false
+
+
+## Gem eye: whether the cluster on ore voxel `v` holds a gem pocket.
+static func is_gem_pocket(v: Vector3i) -> bool:
+	return absi(hash(v * 7919)) % GEM_EVERY == 0
+
+
+## A glinting gem pocket within reach of a pry at `c` (local), with Gem eye: its voxel, or MAX.
+func _gem_near(c: Vector3) -> Vector3i:
+	if not Skills.talents.has(&"gem_eye"):
+		return Vector3i.MAX
+	for v: Vector3i in clusters:
+		if is_gem_pocket(v) and (Vector3(v) * VOXEL).distance_to(c) < PRY_RADIUS + 0.35:
+			return v
+	return Vector3i.MAX
+
+
+func _add_glint(cluster: Node3D, at: Vector3) -> void:
+	var g := MeshInstance3D.new()
+	g.name = "Glint"
+	var q := QuadMesh.new()
+	q.size = Vector2(0.22, 0.22)
+	g.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = _glint_tex()
+	m.albedo_color = GLINT
+	g.material_override = m
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.top_level = true
+	cluster.add_child(g)
+	g.global_position = at
+	g.visible = Skills.talents.has(&"gem_eye")
+	_glints.append(g)
+
+
+static var _glint_texture: Texture2D
+
+
+static func _glint_tex() -> Texture2D:
+	if _glint_texture == null:
+		var gt := GradientTexture2D.new()
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 1))
+		gr.set_color(1, Color(1, 1, 1, 0))
+		gr.add_point(0.25, Color(1, 1, 1, 0.5))
+		gt.gradient = gr
+		gt.width = 32
+		gt.height = 32
+		_glint_texture = gt
+	return _glint_texture
+
+
+## The glints twinkle (and go with their clusters).
+func _twinkle(delta: float) -> void:
+	if _glints.is_empty():
+		return
+	_glint_t += delta
+	for i in range(_glints.size() - 1, -1, -1):
+		var g := _glints[i]
+		if not is_instance_valid(g):
+			_glints.remove_at(i)
+			continue
+		if g.visible:
+			var s := 0.6 + 0.6 * maxf(sin(_glint_t * 2.3 + i * 1.7), 0.0) ** 4.0
+			g.scale = Vector3.ONE * s
+
+
+func _talents_changed() -> void:
+	var gem_eye := Skills.talents.has(&"gem_eye")
+	for g in _glints:
+		if is_instance_valid(g):
+			g.visible = gem_eye
+	if ground_mat:
+		ground_mat.set_shader_parameter("fault_sight", 1.0 if Skills.talents.has(&"fault_sight") else 0.0)
+	if _vein_lines and not Skills.talents.has(&"vein_sense"):
+		_vein_lines.visible = false
+
+
+## Vein sense: the nearest vein within SENSE_HUM hums (the ore's ring, soft, louder nearer), and the
+## veins within SENSE_SHOW show faintly through the rock.
+func _sense_veins(delta: float) -> void:
+	if _player == null or not Skills.talents.has(&"vein_sense"):
+		return
+	_sense_in -= delta
+	_hum_in -= delta
+	if _sense_in > 0.0:
+		return
+	_sense_in = 0.4
+	if _veins.is_empty():
+		_veins = _gen.call("veins")
+	var me := _player.global_position + Vector3.UP
+	var lp := to_local(me)
+	var best := INF
+	var best_at := Vector3.ZERO
+	var best_ore := -1
+	var near: Array = []
+	for v: Array in _veins:
+		var a: Vector3 = v[0]
+		var b: Vector3 = v[1]
+		var ab := b - a
+		var t := clampf((lp - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		var q := a + ab * t
+		var d := lp.distance_to(q) - float(v[2])
+		if d < best:
+			best = d
+			best_at = q
+			best_ore = int(v[3])
+		if d < SENSE_SHOW:
+			near.append(v)
+	if best < SENSE_HUM and best_ore >= FIRST_ORE and _hum_in <= 0.0:
+		var close := 1.0 - clampf(best / SENSE_HUM, 0.0, 1.0)
+		_hum_in = lerpf(2.2, 0.9, close)
+		var sound := _ring_sound(String(LAYERS[best_ore]["sound"]))
+		if sound:
+			Sfx.play_at(sound, to_global(best_at), 0.55 + close * 0.15, lerpf(-30.0, -14.0, close))
+	_draw_veins(near)
+
+
+func _draw_veins(near: Array) -> void:
+	if _vein_lines == null:
+		_vein_lines = MeshInstance3D.new()
+		_vein_lines.name = "VeinSense"
+		_vein_lines.mesh = ImmediateMesh.new()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.no_depth_test = true
+		_vein_lines.material_override = m
+		_vein_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_vein_lines)
+	var im := _vein_lines.mesh as ImmediateMesh
+	im.clear_surfaces()
+	_vein_lines.visible = not near.is_empty()
+	if near.is_empty():
+		return
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for v: Array in near:
+		var c: Color = LAYERS[int(v[3])]["chip"].lightened(0.3)
+		c.a = 0.3
+		var a: Vector3 = v[0]
+		var b: Vector3 = v[1]
+		var r := float(v[2])
+		var dir := (b - a).normalized()
+		var side := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
+		var up := dir.cross(side)
+		for o: Vector3 in [Vector3.ZERO, side * r * 0.6, -side * r * 0.6, up * r * 0.6, -up * r * 0.6]:
+			im.surface_set_color(c)
+			im.surface_add_vertex(a + o)
+			im.surface_set_color(c)
+			im.surface_add_vertex(b + o)
+	im.surface_end()
+
+
+## A place dug (for the survey board): its cell noted.
+func dug_at(p: Vector3) -> void:
+	var cell := Vector2i(floori(p.x / DUG_CELL), floori(p.z / DUG_CELL))
+	if not dug_cells.has(cell):
+		dug_cells[cell] = true
+		_survey_dirty = true
+
+
+## The survey board: the veins near where you've dug, for the map: [[world x z, ore colour], ...].
+func surveyed_veins() -> Array:
+	if Village.stat(&"mine_survey") <= 0.0:
+		return []
+	if _survey_dirty:
+		_survey_dirty = false
+		_survey.clear()
+		if _veins.is_empty():
+			_veins = _gen.call("veins")
+		for v: Array in _veins:
+			var mid := to_global((v[0] as Vector3).lerp(v[1], 0.5))
+			var cell := Vector2i(floori(mid.x / DUG_CELL), floori(mid.z / DUG_CELL))
+			var reach := ceili(SURVEY_NEAR / DUG_CELL)
+			var seen := false
+			for dx in range(-reach, reach + 1):
+				for dz in range(-reach, reach + 1):
+					var cc := cell + Vector2i(dx, dz)
+					if dug_cells.has(cc) and Vector2((cc.x + 0.5) * DUG_CELL, (cc.y + 0.5) * DUG_CELL).distance_to(Vector2(mid.x, mid.z)) < SURVEY_NEAR + DUG_CELL * 0.7:
+						seen = true
+						break
+				if seen:
+					break
+			if seen and int(v[3]) >= FIRST_ORE:
+				_survey.append([Vector2(mid.x, mid.z), LAYERS[int(v[3])]["chip"]])
+	return _survey

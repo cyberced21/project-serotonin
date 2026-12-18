@@ -107,8 +107,8 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_bellows")])
 [sub_resource type="Resource" id="AddonEffect_oresorter"]
 script = ExtResource("4_effect")
 stat = &"mine_ore"
-value = 0.25
-text = "Seams in the mine give extra ore"
+value = 0.2
+text = "1 in 5 ore pries give an extra chunk"
 
 [sub_resource type="Resource" id="Addon_oresorter"]
 script = ExtResource("9_addon")
@@ -125,8 +125,8 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_oresorter")])
 [sub_resource type="Resource" id="AddonEffect_toolrack"]
 script = ExtResource("4_effect")
 stat = &"dig_speed"
-value = 0.2
-text = "Dig faces in the mine break 20% sooner"
+value = 0.15
+text = "Your bites take 15% more, and the Hollow's ore walls give way sooner"
 
 [sub_resource type="Resource" id="Addon_toolrack"]
 script = ExtResource("9_addon")
