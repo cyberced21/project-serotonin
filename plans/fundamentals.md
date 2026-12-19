@@ -175,8 +175,20 @@ work digging builds on).
      entered over a pass at the low end with the whole valley in view. It has a side canyon west,
      the Pinewood on a ridge east, and Frostpeak, the falls and the lake at the far end. A river
      runs down the middle, the village is halfway up and the fields are at the entry.
-   - Built 2026-12-18 as the map `valley` (`-- --map=valley`; Hearthvale stays active): land,
-     village, canyon, falls and cave, test_valley passing. Not played yet, frame rate not measured.
+   - Built 2026-12-18 as the map `valley`: land, village, canyon, falls and cave. Played once; the
+     broken bits it showed are fixed (plans/valley.md, "First playtest"). 96–149 fps.
+   - **Released as v0.27 on 2026-12-19.** Main was fast-forwarded to it and pushed, and the game now
+     opens on the valley (`data/maps.json` active). Hearthvale stays: tools and tests take
+     `--map=hearthvale` for it (run_tests.py passes it).
+   - **Where we stopped (pick up here another day):**
+     1. Play v0.27 / the fixed valley and gather comments.
+     2. Picks on a page: the clock tower's look on the green; chimney smoke and lit windows.
+     3. Optional valley polish: rough up the canyon's straight walls, the haven path's 49% climb,
+        the design's open questions (ridge heights, rich digging spots, groves and outcrops,
+        paths up the ridges for the views).
+     4. Loose ends: the map editor's new-map form sends no spacing; road upgrades work on a 1 m
+        grid; known failing tests dog, creek, voxel_hill, trophies (movement is flaky 4 at once).
+     5. Then the next step: **6. Motion and atmosphere.**
 6. **Motion and atmosphere.**
 7. **The morning reveal.**
 8. **Wildlife.**
