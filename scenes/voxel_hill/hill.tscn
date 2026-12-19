@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/voxel_hill/voxel_hill.gd" id="1_hill"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="3_hud"]
+[ext_resource type="Script" path="res://scripts/day_night_sky.gd" id="4_sky"]
+[ext_resource type="Environment" path="res://materials/world_environment.tres" id="5_env"]
+
+[node name="VoxelHillTest" type="Node3D"]
+physics_interpolation_mode = 2
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("5_env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.9, 0.6, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 60.0
+
+[node name="Sky" type="Node" parent="." node_paths=PackedStringArray("sun", "environment")]
+script = ExtResource("4_sky")
+sun = NodePath("../Sun")
+environment = NodePath("../WorldEnvironment")
+
+[node name="Hill" type="Node3D" parent="."]
+script = ExtResource("1_hill")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector3(-40, 8, 6)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("3_hud")

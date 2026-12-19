@@ -10,4 +10,4 @@ milestone = 30
 style = &"breaker"
 style_name = "Breaker"
 display_name = "Heavy blow"
-text = "Hold to charge: a charged hit on a fault breaks off its biggest piece."
+text = "Hold to charge: a full charge digs a bite twice as wide."

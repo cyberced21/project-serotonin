@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_mood")
 display_name = "Greystone Quarry"
-subtitle = "Five levels down"
+subtitle = "A canyon to dig"
 fog_density = 1.1
 fog_tint = Color(1.08, 1.0, 0.88, 1)
 ambient = 0.95

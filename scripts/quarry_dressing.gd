@@ -61,6 +61,27 @@ func _ready() -> void:
 	for p in PIECES:
 		_place(p[0], p[1], p[2], p[3], p[4], p[5] if p.size() > 5 else Vector2.ZERO)
 	_puddle()
+	_voxel_rock()
+
+
+## The voxel spike (plans/voxel-spike.md): an outcrop of smooth voxel rock against the floor's
+## wall, if Voxel Tools (addons/zylann.voxel) loaded. Loaded by path so the game still runs without it.
+const VOXEL_ROCK_AT := Vector2(12.5, 300.0)  # distance, angle round the pit
+
+
+func _voxel_rock() -> void:
+	if not ClassDB.class_exists(&"VoxelTerrain") or "--no-voxel-rock" in OS.get_cmdline_user_args():
+		return
+	if QuarryBasin.enabled(get_tree()):
+		return  # (the whole quarry is voxel ground now: plans/voxel-world.md §4b)
+	var rock: Node3D = load("res://scripts/voxel_spike/voxel_rock.gd").new()
+	rock.name = "VoxelRock"
+	var at := _at(VOXEL_ROCK_AT.x, VOXEL_ROCK_AT.y)
+	var a := deg_to_rad(VOXEL_ROCK_AT.y) - WorldMap.area_yaw(&"quarry")
+	var out := Vector3(cos(a), 0.0, sin(a))  # away from the pit's middle, into the wall
+	rock.position = at - global_position
+	rock.rotation.y = atan2(out.x, out.z)  # its +Z into the wall
+	add_child(rock)
 
 
 func _at(dist: float, angle_deg: float) -> Vector3:

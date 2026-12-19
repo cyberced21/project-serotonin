@@ -756,7 +756,8 @@ const Editor = (() => {
 		if (!E.mapInfo().made) return true;  // (a new map: its land isn't made yet)
 		const applied = await get("/api/terrain_applied");
 		const shapes = Array.isArray(applied) ? applied : (applied && applied.terrain) || [];
-		if (JSON.stringify(canon(shapes)) !== JSON.stringify(canon(clean().terrain || []))) return true;
+		const shaping = (list) => list.filter((t) => t.type !== "mining");  // (the mining half doesn't shape the land)
+		if (JSON.stringify(canon(shaping(shapes))) !== JSON.stringify(canon(shaping(clean().terrain || [])))) return true;
 		if (!applied || Array.isArray(applied) || !applied.anchors) return false;
 		// (an added building's type, the market's size and the village pond on it change the land too)
 		const stand = (list) => JSON.stringify(canon((list || []).map((a) => ({ id: a.id, at: a.at, yaw: a.yaw, placed: a.placed, type: a.type,

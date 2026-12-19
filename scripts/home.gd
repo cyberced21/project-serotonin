@@ -358,9 +358,16 @@ func not_yet() -> String:
 	return "The bedroll's for the small hours. Not before midnight." if tier_shown < 2 else "Not tired yet"
 
 
-## Turn in: fade out, skip to first light, wake by the bed.
-func sleep() -> void:
-	if sleeping or not can_sleep():
+## Whether a proper bed elsewhere takes you now (the canyon's hut: CanyonWorks): from dusk, never by day.
+func can_sleep_in_bed() -> bool:
+	var h := VillagerDay.evening_hours(DayNight.time)
+	return h < 24.0 + WAKE_HOUR - 0.25 and h >= BED_FROM
+
+
+## Turn in: fade out, skip to first light, wake by the bed (or at `wake_at`, a bed elsewhere:
+## the canyon's hut, which also takes you from dusk).
+func sleep(wake_at := Transform3D(), elsewhere := false) -> void:
+	if sleeping or not (can_sleep_in_bed() if elsewhere else can_sleep()):
 		return
 	sleeping = true
 	var player := get_tree().get_first_node_in_group("player") as Node3D
@@ -370,7 +377,7 @@ func sleep() -> void:
 	await fade.create_tween().tween_property(fade.get_child(0), "modulate:a", 1.0, FADE_OUT).finished
 	var went_at := VillagerDay.evening_hours(DayNight.time)
 	skip_to_morning()
-	_wake_up(player)
+	_wake_up(player, wake_at if elsewhere else Transform3D())
 	slept.emit(went_at <= FULL_NIGHT_BY)
 	SaveGame.save()
 	await get_tree().create_timer(0.6).timeout
@@ -393,10 +400,13 @@ func skip_to_morning() -> void:
 
 
 ## Standing up by the bed, the dog beside you.
-func _wake_up(player: Node3D) -> void:
+func _wake_up(player: Node3D, wake_at := Transform3D()) -> void:
 	var wake := mark("Wake")
 	var at := wake.global_position if wake else global_position
 	var ahead := wake.global_basis.z if wake else Vector3.BACK  # (a marker faces its +Z)
+	if wake_at != Transform3D():
+		at = wake_at.origin
+		ahead = wake_at.basis.z
 	if player and player.has_method("teleport"):
 		player.call("teleport", at, at + Vector3(ahead.x, 0.0, ahead.z) * 3.0 + Vector3.UP * 1.5)
 	var dog := get_tree().get_first_node_in_group("dog") as Node3D

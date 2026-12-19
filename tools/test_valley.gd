@@ -1,0 +1,155 @@
+extends SceneTree
+## Checks the long valley (plans/valley.md) in a fresh world on it: it's the map being played, its
+## land is the finer one (a point every half metre) and has the valley's shape (the floor falling
+## from the lake to the pass, the ridges either side, the gap in the west one), the village stands
+## where the layout has it (every building on its own level ground, none overlapping, Hearthvale's
+## left-out ones kept out), you start by the green, the side canyon is voxel ground with its ramp
+## coming down from the gap, the lake has its water, and the Pinewood stand is on the east ridge.
+## Prints how long the world took to come in.
+##   godot --headless --path . -s res://tools/test_valley.gd -- --map=valley --save-root=user://tmp
+## (No game class names: an -s script compiles before the autoloads exist.)
+
+const OFF := Vector2(-86.0, -210.0)  # (tools/valley/make_layout.py: the design's frame to the world's)
+
+var _fails := 0
+var player: CharacterBody3D
+var data: Object
+var layout: Dictionary
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var maps: Script = load("res://scripts/maps.gd")  # (run with -- --map=valley: run_tests.py passes it)
+	var t0 := Time.get_ticks_msec()
+	var worlds := root.get_node("Worlds")
+	worlds.call("play_fresh")
+	await process_frame
+	await process_frame
+	while get_first_node_in_group("player") == null:
+		await process_frame
+	player = get_first_node_in_group("player") as CharacterBody3D
+	while player.process_mode == Node.PROCESS_MODE_DISABLED and Time.get_ticks_msec() - t0 < 60000:
+		await physics_frame
+	print("valley in, player let go after %d ms" % (Time.get_ticks_msec() - t0))
+	for i in 20:
+		await physics_frame
+	layout = maps.call("read_layout", "")
+	var terrain: Node = get_first_node_in_group("terrain")
+	data = terrain.get("data")
+	_check(String(maps.call("current")) == "valley", "playing the valley")
+	_check(is_equal_approx(float(terrain.get("vertex_spacing")), 0.5), "the land has a point every half metre (%s)" % terrain.get("vertex_spacing"))
+	_land()
+	_village()
+	_canyon()
+	_water_and_wood()
+	_finish()
+
+
+func _h(local: Vector2) -> float:
+	var p := local + OFF
+	return float(data.call("get_height", Vector3(p.x, 0, p.y)))
+
+
+func _land() -> void:
+	var lake_end := _h(Vector2(150, 140))
+	var green := _h(Vector2(140, 214))
+	var fields := _h(Vector2(120, 340))
+	_check(lake_end > green and green > fields, "the floor falls from the lake to the pass (%.1f, %.1f, %.1f)" % [lake_end, green, fields])
+	_check(absf(green - 3.0) < 0.6, "the green is at the village's height (%.2f)" % green)
+	_check(_h(Vector2(84, 300)) > fields + 8.0, "the canyon ridge stands over the floor (%.1f)" % _h(Vector2(84, 300)))
+	_check(_h(Vector2(84, 214)) < _h(Vector2(84, 300)) - 6.0, "with the gap cut through it by the village (%.1f)" % _h(Vector2(84, 214)))
+	_check(_h(Vector2(266, 250)) > green + 15.0, "the wooded ridge is up the east side (%.1f)" % _h(Vector2(266, 250)))
+	_check(_h(Vector2(64, 46)) > 30.0, "Frostpeak over the north end (%.1f)" % _h(Vector2(64, 46)))
+	var pass_top := _h(Vector2(182, 446))
+	_check(pass_top > fields + 5.0, "the pass is above the fields you look down on (%.1f)" % pass_top)
+
+
+func _village() -> void:
+	var main := current_scene
+	var placed := 0
+	var off_level := PackedStringArray()
+	var pads: Array = []
+	for a: Dictionary in layout.get("anchors", []):
+		var n := main.get_node_or_null(NodePath(String(a["node"]))) as Node3D
+		if n == null:
+			_check(false, "anchor %s has its node %s" % [a["id"], a["node"]])
+			continue
+		var at := Vector2(float(a["at"][0]), float(a["at"][1]))
+		if Vector2(n.global_position.x, n.global_position.z).distance_to(at) > 0.2 or not n.visible:
+			_check(false, "%s stands where the layout has it (%s, not %s)" % [a["id"], at, n.global_position])
+			continue
+		placed += 1
+		if a.has("pad"):
+			var r := float(a["pad"]) * 0.6
+			var lo := INF
+			var hi := -INF
+			for k in 8:
+				var q := at + Vector2.from_angle(k * TAU / 8.0) * r
+				var y := float(data.call("get_height", Vector3(q.x, 0, q.y)))
+				lo = minf(lo, y)
+				hi = maxf(hi, y)
+			if hi - lo > (0.6 if a["id"] == "watermill" else 0.35):  # (the mill's wheel side is the river's bank)
+				off_level.append("%s (%.2f m)" % [a["id"], hi - lo])
+			pads.append([a["id"], at, float(a["pad"])])
+	_check(placed == layout.get("anchors", []).size(), "every building and place is where the layout has it (%d)" % placed)
+	_check(off_level.is_empty(), "each stands on level ground (%s)" % ", ".join(off_level))
+	var overlaps := PackedStringArray()
+	for i in pads.size():
+		for j in range(i + 1, pads.size()):
+			if pads[i][0] in ["pump"] or pads[j][0] in ["pump"]:
+				continue
+			if (pads[i][1] as Vector2).distance_to(pads[j][1]) < float(pads[i][2]) + float(pads[j][2]):
+				overlaps.append("%s/%s" % [pads[i][0], pads[j][0]])
+	_check(overlaps.is_empty(), "no two buildings' ground overlaps (%s)" % ", ".join(overlaps))
+	for path in ["Places/ShepherdsHill", "Village/Fixtures/Dovecote", "Village/Fixtures/RuinedCottage", "Village/Fixtures/EmptyCottage4", "Village/Green/VillagePond"]:
+		var n := main.get_node_or_null(path) as Node3D
+		_check(n == null or not n.visible, "%s is left out" % path)
+	var green := Vector2(140, 214) + OFF
+	var at := Vector2(player.global_position.x, player.global_position.z)
+	_check(at.distance_to(green) < 40.0, "you start by the green (%.0f m off)" % at.distance_to(green))
+
+
+func _canyon() -> void:
+	var basin := current_scene.get_node_or_null("QuarryBasin") as Node3D
+	_check(basin != null, "the side canyon is in the valley")
+	if basin == null:
+		return
+	var gen: Object = basin.get("_gen")
+	var mid := Vector2(20, 200) + OFF
+	_check(float(gen.call("height", mid.x, mid.y)) < -3.0, "its floor is down in the canyon (%.1f)" % float(gen.call("height", mid.x, mid.y)))
+	_check(is_nan(float(data.call("get_height", Vector3(mid.x, 0, mid.y)))), "with the land's hole over it")
+	var ramp: Array = gen.get("RAMP")
+	var top: Vector2 = ramp[0]
+	var bottom: Vector2 = ramp[-1]
+	var drop := float(gen.call("ramp_at", top.x, top.y).y) - float(gen.call("ramp_at", bottom.x, bottom.y).y)
+	_check(drop > 5.0, "the ramp comes down from the gap to the floor (%.1f m)" % drop)
+	var cave: Array = gen.get("BASIN_CAVE_FLOOR")
+	_check(cave.size() > 3, "the cave runs into a mesa")
+
+
+func _water_and_wood() -> void:
+	var lake: Dictionary = {}
+	for s: Dictionary in layout.get("terrain", []):
+		if s.get("id", "") == "lake":
+			lake = s
+	var c := Vector2(float(lake["center"][0]), float(lake["center"][1]))
+	var bed := float(data.call("get_height", Vector3(c.x, 0, c.y)))
+	_check(bed < float(lake["level"]) - 2.0, "Stillwater's bed is under its water (%.1f under %.1f)" % [bed, float(lake["level"])])
+	var trees := 0
+	for n in get_nodes_in_group("forest_stand"):
+		trees += int(n.call("size"))
+	_check(trees > 300 or get_nodes_in_group("forest_stand").is_empty(), "the Pinewood stand has its trees (%d)" % trees)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+	if not ok:
+		_fails += 1
+
+
+func _finish() -> void:
+	print("test_valley: %s" % ("all passed" if _fails == 0 else "%d FAILED" % _fails))
+	quit(0 if _fails == 0 else 1)

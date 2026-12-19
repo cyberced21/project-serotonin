@@ -604,6 +604,8 @@ func _stand(p: Dictionary, sp: Node3D, parent: Node3D, centre: Vector2) -> void:
 		copy.set(prop, stand.get(prop))
 	if p.get("farm", false):
 		copy.set("zone", _pts(p.get("points", [])))
+		if p.has("kit"):
+			copy.set("kit_near", Vector2(p["kit"][0], p["kit"][1]))
 	parent.add_child(copy)
 	var spots: PackedVector3Array = stand.get("spots")
 	var kinds: PackedInt32Array = stand.get("kinds")
@@ -773,7 +775,7 @@ func _cliff(s: Dictionary) -> Node3D:
 
 
 ## A cave (plans/frostveil.md): a VeiledHollow, built from its entry; its rock (HollowShell) is
-## built here, once, and saved beside the rock kit (VeiledHollow.SHELL) for the game to load.
+## built here, once, and saved beside the rock kit, or in the map's folder (VeiledHollow.shell_file) for the game to load.
 func _cave(s: Dictionary) -> Node3D:
 	var cave := Node3D.new()
 	cave.name = String(s.get("id", "cave")).to_pascal_case()
@@ -785,8 +787,7 @@ func _cave(s: Dictionary) -> Node3D:
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(built[1])
 	var id := String(s.get("id", "cave"))
-	var shell: String = hollow.SHELL
-	ResourceSaver.save(built[0], shell % [id, ""], ResourceSaver.FLAG_COMPRESS)
-	ResourceSaver.save(shape, shell % [id, "_shape"], ResourceSaver.FLAG_COMPRESS)
+	ResourceSaver.save(built[0], hollow.call("shell_file", id, ""), ResourceSaver.FLAG_COMPRESS)  # (per map: VeiledHollow.shell_file)
+	ResourceSaver.save(shape, hollow.call("shell_file", id, "_shape"), ResourceSaver.FLAG_COMPRESS)
 	print("cave %s: shell of %d triangles in %d ms" % [id, (built[1] as PackedVector3Array).size() / 3, Time.get_ticks_msec() - started])
 	return cave

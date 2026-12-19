@@ -29,7 +29,7 @@ extends CharacterBody3D
 
 @export_group("Air")
 @export var air_accel := 6.0
-@export var jump_velocity := 5.0
+@export var jump_velocity := 5.6
 ## Gravity is multiplied by this while falling (a little: a soft, unhurried arc).
 @export var fall_gravity_mult := 1.3
 ## Releasing jump early multiplies upward speed by this (short hop vs. full jump).
@@ -87,6 +87,8 @@ extends CharacterBody3D
 ## Ledges lower than this (above the feet) are just stepped/jumped onto.
 @export var mantle_min_height := 0.45
 @export var mantle_max_height := 2.2
+## Walking into a ledge up to this high (m) climbs it without a jump (plans/fundamentals.md).
+@export var mantle_walk_height := 1.3
 ## Pull-up time per metre of height.
 @export var mantle_time_per_m := 0.18
 ## Ledges up to this high (a porch step, a dock's edge, a kerb) you just walk up onto.
@@ -254,10 +256,14 @@ var _base_fov := 75.0
 var _coyote := 0.0
 var _jump_buffer := 0.0
 var _state := State.NORMAL
+var grapple: Grapple
 var _crouch := 0.0  # 0 = standing, 1 = fully crouched
 var _stand_probe := CapsuleShape3D.new()
 
 var _target: ResourceNode
+var _dig_rock: Node  # the voxel spike's VoxelRock under the crosshair (when no _target is)
+var _dig_text := ""  # and why it won't bite there ("" when it will)
+var _dig_hint := ""  # and what lies behind it (the prospector's lamp room), when it will
 ## What E talks to: a villager, or anything else with prompt() / interact() / set_highlighted()
 ## (the noticeboard).
 var _talk_target: Node
@@ -271,6 +277,14 @@ var _swap_shown := 0.0
 var _swinging := false
 var _cooldown := 0.0
 var _charge := -1.0  # Power swing: seconds held on a tree, -1 when not charging
+var _clock := 0.0  # game seconds (GatherSkill's rhythm is timed in these)
+var _ready_at := -100.0  # ... when the tool is back in the ready stance after the last swing
+var _beat := 0  # on-beat swings in a row on _beat_target (GatherSkill)
+var _beat_queued := false  # tapped just before the ready moment: swing on it
+var _beat_spoiled := false  # tapped too early (mashing): this swing can't be on the beat
+var _beat_target: Object
+var _gather_down := false  # gather held last physics frame
+var _gather_tap := false  # ... and pressed this one (each press counted once, on one frame)
 var _momentum := 0  # Momentum: trees felled in a quick run (each makes the axe faster)
 var _sat_for := 0.0  # seconds since you sat down
 var _road_bonus := 1.0  # the better road's speed-up, eased toward what's underfoot (Roads)
@@ -316,7 +330,7 @@ var _equip_dip := 0.0
 var farming: PlayerFarming
 var _farm_on := false
 ## Scything rhythm (talent): farm swings in a row on the beat, and when the last one ended.
-var _beat := 0
+var _farm_beat := 0
 var _beat_end := -INF
 
 
@@ -365,6 +379,10 @@ func _ready() -> void:
 		if tools.has(t) and t != &"rod":  # (RodFishing rebuilds its own rod: it bends)
 			_use_tool_model(tools[t], tool_model(t)))
 	tools[&"rod"] = rodfishing.rod  # (built by RodFishing, on its own grip like the spear)
+	grapple = Grapple.new()
+	grapple.name = "Grapple"
+	grapple.player = self
+	add_child(grapple)
 	farming = PlayerFarming.new()
 	farming.name = "Farming"
 	farming.player = self
@@ -412,6 +430,8 @@ func from_dict(d: Dictionary) -> void:
 func _not_under_ground() -> void:
 	if not is_inside_tree():
 		return
+	if Ground.voxels_at(global_position):
+		return  # (voxel ground holds you until it's loaded under you, and you may be in a tunnel)
 	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
 	var ground: float = terrain.data.get_height(global_position) if terrain and terrain.data else NAN
 	if not is_nan(ground) and global_position.y < ground - 0.2 and not VeiledHollow.contains(global_position):
@@ -422,6 +442,8 @@ func _not_under_ground() -> void:
 ## Never start under the ground (a fresh world on a map whose land is higher where you start:
 ## plans/map-maker.md). Above it, you just land.
 func _onto_ground() -> void:
+	if Ground.voxels_at(global_position):
+		return  # (voxel ground holds you until it's loaded under you)
 	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
 	var ground: float = terrain.data.get_height(global_position) if terrain and terrain.data else NAN
 	if not is_nan(ground) and global_position.y < ground - 0.2:
@@ -544,10 +566,16 @@ func _physics_process(delta: float) -> void:
 		_sit_tick(delta)
 		return
 	if _state != State.MANTLE:
+		if not swimming:
+			grapple.tick(delta, camera.global_position, -camera.global_basis.z)
 		_move(delta)
 	_update_crouch(delta)
 
 	_cooldown -= delta
+	_clock += delta
+	var down := Input.is_action_pressed("gather")
+	_gather_tap = down and not _gather_down
+	_gather_down = down
 	_swap_shown -= delta
 	_since_felled += delta
 	if _since_felled > momentum_window:
@@ -566,19 +594,26 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("interact") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
 				and not _swinging and not _panel_just_closed():
 			_talk_target.interact()
-	elif Input.is_action_pressed("gather") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+	elif GatherSkill.on and _gather_tap and _gather_mouse_ok() \
+			and (_swinging or _cooldown > 0.0) and not _beat_early():
+		pass  # (tapped before the ready moment: queued, or too early and the run's broken)
+	elif (Input.is_action_pressed("gather") or (_beat_queued and (_target or _dig_rock))) and _gather_mouse_ok() \
 			and (is_on_floor() or head_under) and (not swimming or head_under) and _state == State.NORMAL \
 			and not _swinging and _cooldown <= 0.0:
 		if _target and _target.skill == &"woodcutting" and Skills.talents.has(&"power_swing"):
 			_charge = 0.0 if _charge < 0.0 else _charge + delta  # Power swing: hold, then let go
 		elif _target:
-			_swing(_target.tool_type)
+			_swing(_target.tool_type, false, _beat_for(_target))
 		elif _farm_on and farming.has_job():
 			if farming.tool == &"":  # planting: by hand, no swing
 				farming.act()
 				_cooldown = 0.3
 			else:
-				_swing(farming.tool, false, farming.act)
+				_swing(farming.tool, false, 0, farming.act)
+		elif _dig_rock and Skills.talents.has(&"heavy_blow"):
+			_charge = 0.0 if _charge < 0.0 else _charge + delta  # Heavy blow: hold, then let go
+		elif _dig_rock:
+			_swing(&"pickaxe", false, _beat_for(_dig_rock))
 		elif spearfishing.can_thrust():
 			spearfishing.thrust()
 		elif rodfishing.can_cast() and Input.is_action_just_pressed("gather"):
@@ -613,16 +648,22 @@ func _move(delta: float) -> void:
 		_coyote = coyote_time
 	else:
 		_coyote -= delta
-		velocity.y -= _gravity * (fall_gravity_mult if velocity.y < 0.0 else 1.0) * delta
+		var on_rope := grapple.hooked() or grapple.flung
+		velocity.y -= _gravity * (fall_gravity_mult if velocity.y < 0.0 and not on_rope else 1.0) * delta
 
-	# mantle: jump at a ledge while pushing forward (on the ground or in the air)
+	# mantle: push forward at a ledge. Walking into one up to mantle_walk_height climbs it; higher,
+	# jump at it (or reach it in the air: off a jump, a fall or the grapple)
 	_jump_buffer -= delta
 	if Input.is_action_just_pressed("jump"):
 		_jump_buffer = jump_buffer
-	var wants_mantle := input.y < -0.3 and not _swinging \
-		and (_jump_buffer > 0.0 or (not on_floor and Input.is_action_pressed("jump")))
-	if wants_mantle and _try_mantle():
-		return
+	if input.y < -0.3 and not _swinging:
+		var reach_up := -1.0
+		if _jump_buffer > 0.0 or not on_floor:
+			reach_up = mantle_max_height
+		elif is_on_wall():
+			reach_up = mantle_walk_height
+		if reach_up > 0.0 and _try_mantle(reach_up):
+			return
 
 	var horizontal := Vector2(velocity.x, velocity.z)
 	var jumped := false
@@ -648,9 +689,16 @@ func _move(delta: float) -> void:
 	speed *= _road_bonus
 
 	var target := wish * speed
-	if on_floor and not jumped:
+	if on_floor and not jumped and not grapple.hooked():
 		var rate := ground_friction if target.length() < horizontal.length() else ground_accel
 		horizontal = horizontal.move_toward(target, rate * delta)
+	elif grapple.hooked() or grapple.flung:
+		# on the rope or flung off it: steering adds speed where you push but never brakes you
+		# (only a little air drag), so a fling carries
+		if wish != Vector2.ZERO:
+			var w := wish.normalized()
+			horizontal += w * clampf(speed - horizontal.dot(w), 0.0, air_accel * delta)
+		horizontal *= 1.0 - minf(0.15 * delta, 1.0)
 	elif wish != Vector2.ZERO:
 		horizontal = horizontal.move_toward(target, air_accel * delta)
 	velocity.x = horizontal.x
@@ -806,11 +854,12 @@ func _step_up(motion: Vector3) -> void:
 
 ## Looks for a ledge in front: a steep face within reach, a walkable top no higher than
 ## mantle_max_height above the feet, and room to stand up there. Starts the climb if found.
-func _try_mantle() -> bool:
+func _try_mantle(max_height := mantle_max_height) -> bool:
 	var space := get_world_3d().direct_space_state
 	var fwd := -global_basis.z
 	var feet := global_position
-	# 1. a wall in front, probing knee → chest → head height
+	# 1. something in front you can't walk up, probing knee → chest → head height. (Anything too
+	# steep to walk counts: dug voxel ledges have rounded lips, neither wall nor floor.)
 	var wall := {}
 	for h in [0.4, 1.0, 1.6]:
 		var from: Vector3 = feet + Vector3.UP * h
@@ -818,28 +867,38 @@ func _try_mantle() -> bool:
 		wall = space.intersect_ray(q)
 		if not wall.is_empty():
 			break
-	if wall.is_empty() or wall["normal"].y > 0.3:
+	if wall.is_empty() or wall["normal"].y > 0.7:
 		return false
-	# 2. its top: cast down from above the max height, a little way past the face
-	var probe: Vector3 = wall["position"] - wall["normal"] * 0.3
-	var q2 := PhysicsRayQueryParameters3D.create(
-		Vector3(probe.x, feet.y + mantle_max_height + 0.1, probe.z),
-		Vector3(probe.x, feet.y + mantle_min_height, probe.z), WORLD_MASK, [get_rid()])
-	var top := space.intersect_ray(q2)
-	if top.is_empty() or top["normal"].y < 0.7:
-		return false
-	# 3. room to stand on it
-	var land: Vector3 = top["position"] + fwd * 0.15
-	if not _fits(land + Vector3.UP * 0.02):
-		return false
-	_mantle(land)
-	return true
+	var into := Vector3(fwd.x, 0.0, fwd.z).normalized()
+	# 2. a flat top past it, low enough: cast down a little way past the face, then further in
+	# (past a rounded lip), and want flat ground a hand further still (a shelf, not a rail)
+	var base: Vector3 = wall["position"]
+	for past in [0.3, 0.6, 0.9]:
+		var probe: Vector3 = base + into * past
+		var top := _down(space, probe, feet.y + max_height + 0.1, feet.y + mantle_min_height)
+		if top.is_empty() or top["normal"].y < 0.7:
+			continue
+		var shelf := _down(space, probe + into * 0.4, top["position"].y + 0.4, top["position"].y - 0.4)
+		if shelf.is_empty():
+			return false
+		var land: Vector3 = top["position"] + into * 0.15
+		if not _fits(land + Vector3.UP * 0.02):
+			return false
+		_mantle(land)
+		return true
+	return false
+
+
+func _down(space: PhysicsDirectSpaceState3D, at: Vector3, from_y: float, to_y: float) -> Dictionary:
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(
+		Vector3(at.x, from_y, at.z), Vector3(at.x, to_y, at.z), WORLD_MASK, [get_rid()]))
 
 
 ## Pull up (fast, then slower as you crest), then step forward onto the ledge.
 func _mantle(land: Vector3) -> void:
 	_state = State.MANTLE
 	_jump_buffer = 0.0
+	grapple.cancel()
 	mantle_audio.play()  # hands slap onto the ledge, clothes rustle on the way up
 	velocity = Vector3.ZERO
 	var start := global_position
@@ -921,16 +980,52 @@ func note_felled() -> void:
 	_since_felled = 0.0
 
 
+## Gather's mouse check: captured, or a headless test (which can't capture it).
+func _gather_mouse_ok() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless"
+
+
+## GatherSkill's rhythm: a tap while the tool's still coming back. Just before the ready moment
+## (within the beat window) it's queued, to swing on the beat; earlier than that, the run breaks.
+## Returns false either way (the gather branch doesn't swing now).
+func _beat_early() -> bool:
+	if _ready_at - _clock <= GatherSkill.BEAT_WINDOW and not _beat_spoiled:
+		_beat_queued = true
+	else:
+		_beat = 0
+		_beat_queued = false
+		_beat_spoiled = true
+	return false
+
+
+## Starting a swing on `target`: on the beat if it was queued, or tapped no later than the beat
+## window after the ready moment; a held button or a slow tap swings plain. Returns the run so far
+## (0 = plain), counted per target.
+func _beat_for(target: Object) -> int:
+	if not GatherSkill.on:
+		return 0
+	var on_beat := not _beat_spoiled and (_beat_queued or (_gather_tap
+		and _clock - _ready_at <= GatherSkill.BEAT_WINDOW))
+	_beat_queued = false
+	_beat_spoiled = false
+	_ready_at = INF  # (till this swing's on its way back: a tap before then is too early)
+	_beat = _beat + 1 if on_beat and target == _beat_target else 0
+	_beat_target = target
+	return _beat
+
+
 ## Power swing: while gather is held on a tree the axe draws back; let go to swing, full power
-## once it's been held power_charge_time. Looking away or losing the tree drops the charge.
+## once it's been held power_charge_time. Looking away or losing the tree drops the charge. Heavy
+## blow (mining) does the same with the pick on dug ground (a voxel rock).
 func _update_charge(delta: float) -> void:
 	if _charge < 0.0:
 		return
 	var held := Input.is_action_pressed("gather") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	if _target == null or _target.skill != &"woodcutting" or _swinging:
+	var tool := &"axe" if _target and _target.skill == &"woodcutting" else &"pickaxe" if _target == null and _dig_rock else &""
+	if tool == &"" or _swinging:
 		_charge = -1.0
 		return
-	var pose := _swing_pose(&"axe")
+	var pose := _swing_pose(tool)
 	var t := clampf(_charge / power_charge_time, 0.0, 1.0)
 	var drawn: float = lerpf(pose.get("ready", pose.get("rest", 0.0)), pose.get("windup", 0.0) * 1.25, t)
 	tool_pivot.rotation.x = lerpf(tool_pivot.rotation.x, drawn, 1.0 - exp(-10.0 * delta))
@@ -938,7 +1033,7 @@ func _update_charge(delta: float) -> void:
 		return  # (_physics_process counts it up)
 	var full := _charge >= power_charge_time
 	_charge = -1.0
-	_swing(&"axe", full)
+	_swing(tool, full)
 
 
 func _node_under_crosshair(hit: Dictionary) -> ResourceNode:
@@ -1032,8 +1127,20 @@ func _update_target() -> void:
 		node = _node_under_crosshair(_blade_aim(hit))
 	if talk == null and node == null:
 		talk = _villager_behind_clutter()
+	# the voxel spike's rock (VoxelRock): dug with the pickaxe, no ResourceNode of its own
+	_dig_rock = null
+	_dig_text = ""
+	_dig_hint = ""
+	if talk == null and node == null and collider and collider.has_meta("voxel_rock") \
+			and camera.global_position.distance_to(hit["position"]) <= reach:
+		_dig_rock = collider.get_meta("voxel_rock")
+		if _dig_rock.has_method("aim_at"):  # (the voxel mine: a ring where the pick will land)
+			_dig_rock.aim_at(hit["position"], hit["normal"])
+		_dig_text = _dig_rock.aim_text(hit["position"], hit["normal"]) if _dig_rock.has_method("aim_text") else ""
+		if _dig_text == "" and _dig_rock.has_method("hint_text"):
+			_dig_hint = _dig_rock.hint_text(hit["position"], hit["normal"])
 	_farm_on = false
-	if talk == null and node == null:
+	if talk == null and node == null and _dig_rock == null:
 		_farm_on = farming.update_target(hit, camera.global_position)
 	else:
 		farming.clear()
@@ -1073,6 +1180,8 @@ func _update_target() -> void:
 	if not _swinging:
 		if _target:
 			_equip(_target.tool_type)
+		elif _dig_rock:
+			_equip(&"pickaxe")
 		elif _farm_on and farming.tool != &"":
 			_equip(farming.tool)
 		elif spearfishing.can_thrust():
@@ -1082,7 +1191,7 @@ func _update_target() -> void:
 
 	var fish := spearfishing.fish_target
 	var water := spearfishing.can_thrust() or rodfishing.can_cast()
-	dot.scale = Vector2.ONE * (1.75 if _target or fish or _talk_target or farming.has_job() else (1.3 if water else 1.0))
+	dot.scale = Vector2.ONE * (1.75 if _target or _dig_rock or fish or _talk_target or farming.has_job() else (1.3 if water else 1.0))
 	if _talk_target:
 		hover_label.text = _talk_target.prompt() if not _panel_open() else ""
 		hover_label.modulate = Color.WHITE
@@ -1092,6 +1201,12 @@ func _update_target() -> void:
 	elif _target and _target.is_under_levelled():
 		hover_label.text = _target.under_text()
 		hover_label.modulate = UNDER_COLOR
+	elif _dig_rock and _dig_text != "":
+		hover_label.text = _dig_text
+		hover_label.modulate = DEFLECT_COLOR
+	elif _dig_rock and _dig_hint != "":
+		hover_label.text = _dig_hint
+		hover_label.modulate = Color.WHITE
 	elif _farm_on:
 		hover_label.text = farming.hint
 		hover_label.modulate = farming.hint_color
@@ -1120,6 +1235,7 @@ func _clear_targets() -> void:
 	if is_instance_valid(_talk_target):
 		_talk_target.set_highlighted(false)
 	_target = null
+	_dig_rock = null
 	_talk_target = null
 	spearfishing.clear_target()
 
@@ -1198,8 +1314,7 @@ func stand() -> void:
 		seat.remove_meta(&"taken_by")
 	if seat.has_meta(&"cart"):
 		_stand_at = seat.global_transform * Vector3(0, 0, -2.4)
-		var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
-		var ground: float = terrain.data.get_height(_stand_at) if terrain and terrain.data else NAN
+		var ground := Ground.floor_or_nan(_stand_at + Vector3.UP * 1.5)
 		_stand_at.y = (ground if not is_nan(ground) else _stand_at.y) + 0.1
 	seat = null
 	global_position = _stand_at
@@ -1293,8 +1408,9 @@ func _equip(tool: StringName) -> void:
 		create_tween().tween_property(self, "_equip_dip", 0.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## `on_impact`: instead of hitting a node, call this on the impact frame (the farm's jobs).
-func _swing(tool: StringName, power := false, on_impact := Callable()) -> void:
+## `beat`: the gather rhythm's beat (GatherSkill). `on_impact`: instead of hitting a node, call
+## this on the impact frame (the farm's jobs).
+func _swing(tool: StringName, power := false, beat := 0, on_impact := Callable()) -> void:
 	_swinging = true
 	_equip(tool)
 	var pose := _swing_pose(tool)
@@ -1308,8 +1424,8 @@ func _swing(tool: StringName, power := false, on_impact := Callable()) -> void:
 		pace *= 1.0 + momentum_step * _momentum  # Momentum
 	if on_impact.is_valid() and Skills.talents.has(&"scything_rhythm"):  # on the beat: quicker, up to 3x
 		var now := Time.get_ticks_msec() / 1000.0
-		_beat = mini(_beat + 1, 3) if now - _beat_end < 0.45 else 0
-		pace *= 1.0 + 0.2 * _beat
+		_farm_beat = mini(_farm_beat + 1, 3) if now - _beat_end < 0.45 else 0
+		pace *= 1.0 + 0.2 * _farm_beat
 	var smooth: bool = pose.get("smooth", false)
 	var ease := Tween.EASE_IN_OUT if smooth else Tween.EASE_OUT
 	var windup: float = windup_time / pace * pose.get("windup_scale", 1.0)
@@ -1348,6 +1464,7 @@ func _swing(tool: StringName, power := false, on_impact := Callable()) -> void:
 	if node:
 		var info := HitInfo.new(hit["position"], hit["normal"], node, camera.global_position)
 		info.power = power
+		info.beat = beat
 		if node.hit(info):
 			_impact_feel(info, node.last_impact if "last_impact" in node else 1.0)
 			await _bite(tool, info)
@@ -1356,11 +1473,23 @@ func _swing(tool: StringName, power := false, on_impact := Callable()) -> void:
 		else:
 			_impact_feel(info, 0.6, 2.5)  # bounced off: little kick, a nasty sting in the hands
 			await _bounce(tool)
+	elif tool == &"pickaxe" and hit.get("collider") and (hit["collider"] as Object).has_meta("voxel_rock"):
+		var rock: Node = (hit["collider"] as Object).get_meta("voxel_rock")  # VoxelRock (the voxel spike)
+		var info := HitInfo.new(hit["position"], hit["normal"], hit["collider"], camera.global_position)
+		info.power = power
+		info.beat = beat
+		if rock.dig(info):
+			_impact_feel(info, rock.get("last_impact") if "last_impact" in rock else 1.0)
+			await _bite(tool, info)
+		else:
+			_impact_feel(info, 0.6, 2.5)  # rang off: solid rock, or ore your pick isn't up to
+			await _bounce(tool)
 
 	# 4. recover — back to the ready stance if there's more to mine, else to rest (quicker with
 	# the level's recovery perk)
 	var quick := 1.0 + Perks.bonus(Perks.TOOL_SKILL.get(tool, &""), &"recovery")
 	var recover: float = recover_time / pace * pose.get("recover_scale", 1.0) / quick
+	_ready_at = _clock + recover + swing_cooldown / quick  # (the rhythm's beat: GatherSkill)
 	var ready := _ready_stance()
 	var trans := Tween.TRANS_SINE if smooth else Tween.TRANS_BACK
 	t = create_tween().set_parallel()
@@ -1493,6 +1622,8 @@ func _bounce(tool: StringName) -> void:
 ## Squared up, ready to swing: the equipped tool has a ready stance and the crosshair is on
 ## something it can work.
 func _ready_stance() -> bool:
+	if is_instance_valid(_dig_rock) and _equipped == &"pickaxe" and _dig_text == "":  # (voxel rock: keep at it)
+		return _swing_pose(_equipped).has("ready")
 	return _swing_pose(_equipped).has("ready") and is_instance_valid(_target) \
 		and _target.tool_type == _equipped and _target.can_gather()
 

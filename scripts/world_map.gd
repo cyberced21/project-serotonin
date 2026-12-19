@@ -185,6 +185,12 @@ static func has_area(type: StringName) -> bool:
 	return not area(type).is_empty()
 
 
+## Whether the village has its pond on the green (Hearthvale's; a map's village area can say
+## `"pond": false`, as the valley's does: a well on its green instead).
+static func village_pond() -> bool:
+	return has_area(&"village") and bool(area(&"village").get("pond", true))
+
+
 ## Where the area of `type` stands (NOWHERE without one).
 static func area_at(type: StringName) -> Vector2:
 	var a := area(type)

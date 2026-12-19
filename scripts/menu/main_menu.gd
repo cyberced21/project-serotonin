@@ -78,6 +78,9 @@ func _build() -> void:
 	_column.add_child(_continue)
 	_column.add_child(MenuUI.spacer(4))
 	_column.add_child(MenuUI.button("Worlds", _open.bind(&"worlds"), 20))
+	if OS.is_debug_build() or OS.has_feature("playtest"):  # (the test map for trying mechanics, plans/fundamentals.md: in the editor and the playtest builds for friends)
+		_column.add_child(MenuUI.button("Playground", func() -> void:
+			get_tree().change_scene_to_file("res://scenes/playground/playground.tscn"), 20))
 	_column.add_child(MenuUI.button("Settings", _open.bind(&"settings"), 20))
 	_column.add_child(MenuUI.button("Controls", _open.bind(&"controls"), 20))
 	_column.add_child(MenuUI.button("Quit", func() -> void: get_tree().quit(), 20))

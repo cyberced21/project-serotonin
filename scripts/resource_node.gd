@@ -264,6 +264,12 @@ const STONE_DROPS := Vector2i(1, 3)
 @export_range(0, 5) var weak_point_extra_hits := 1
 @export var weak_point_color := Color(1.0, 0.93, 0.55)
 
+@export_group("Gathering skill")
+## A weak spot to aim for, in one of WeakSpot.STYLES (blank = none): the playground's prototype
+## of plans/fundamentals.md's gathering skill. Set, it stands in for the weak point, the cracks
+## and the knot.
+@export var spot_style: StringName = &""
+
 @export_group("Cracks")
 ## Rocks: hits open a crack across the struck face, with a glowing tip. Hitting near the tip
 ## extends it (counts extra hits, doubles the XP); a full crack splits off every chunk it crossed,
@@ -316,6 +322,7 @@ var hits_left := 0
 ## How big the last hit was, for the swinger's camera kick and tool quiver: 1 for a plain hit,
 ## more for a crack tip / weak spot / sharp hit (1.5), a split (2) or the break (2.5).
 var last_impact := 1.0
+var last_beat := 0  # the last hit's run of beats (GatherSkill; tests read it)
 var _crack_sound := 0  # CRACK_* : what this hit's crack did, for _hit_sounds
 var _crack_step := 0  # ... and how far along it is (each step a little higher)
 var _cut := 0.0  # the fraction of a hit (under-levelled) carried over to the next one
@@ -353,6 +360,8 @@ var _groan_ms := -100000  # when this tree last started groaning
 
 func _ready() -> void:
 	add_to_group("gatherable")
+	if spot_style != &"":
+		cracks = false  # (the weak spot is what to aim for)
 	_apply_model()
 	_setup_carve()
 	_burst_home = burst.position
@@ -376,6 +385,7 @@ func _ready() -> void:
 	else:
 		SaveGame.register(StringName("node:" + save_id), self, path_key)
 	_build_weak_point()  # after loading, so it lands on a chunk that's still there
+	_build_spot()
 	_limit_drawing(self)
 	_split_crumb_ranges()
 	if glow_at_night:
@@ -543,7 +553,7 @@ func hit(info: HitInfo) -> bool:
 	# a better tool than the node needs bites deeper (+1 cut per tier above); under-levelled, every
 	# hit bites less (the fraction carries over to the next hit)
 	_cut += (1.0 + Tools.tiers_above(tool_type, tool_tier)) * _power_scale() \
-		/ (OLD_GROWTH_TOUGH if _old_growth_active() else 1.0)
+		* GatherSkill.beat_scale(info.beat) / (OLD_GROWTH_TOUGH if _old_growth_active() else 1.0)
 	var cuts := int(_cut)
 	_cut -= cuts
 	# the smithy's sharper tools: sometimes a hit counts twice; at the Crystal Forge, so does every
@@ -558,10 +568,13 @@ func hit(info: HitInfo) -> bool:
 	var streak_hit := every > 0 and _streak > 0 and _streak % every == 0
 	var double := cuts > 0 and (streak_hit or randf() < Village.stat(&"double_hit_chance"))
 	var weak := _is_weak_hit(info)
+	var spot := _spot != null and _spot.judge(info, _window_scale())
+	last_beat = info.beat
+	var spot_extra := GatherSkill.SPOT_EXTRA if spot else 0
 	var tip := cracks and _is_tip_hit(info)
 	_clean = _carve != null and _is_clean_cut(info)
 	var talent := _woodcutting_talents(info, cuts) if skill == &"woodcutting" else {}
-	var took: int = cuts + (1 if double else 0) + (weak_point_extra_hits if weak else 0) 		+ (crack_tip_extra_hits if tip else 0) + (clean_cut_extra_hits if _clean else 0) + talent.get("extra", 0)
+	var took: int = cuts + (1 if double else 0) + (weak_point_extra_hits if weak else 0) 		+ (crack_tip_extra_hits if tip else 0) + (clean_cut_extra_hits if _clean else 0) + talent.get("extra", 0) + spot_extra
 	hits_left = maxi(hits_left - took, 0)
 	# under-levelled, a plain hit can fall short of a whole cut: it marks the node but takes nothing
 	var bit := hits_left < before
@@ -577,10 +590,11 @@ func hit(info: HitInfo) -> bool:
 	SaveGame.mark_dirty()
 	var collapsed := 0
 	if not _links.is_empty() and bit:
-		collapsed = _knock_out(info, maxi(cuts, 1) + (1 if double else 0))  # (sets hits_left)
+		collapsed = _knock_out(info, maxi(cuts, 1) + (1 if double else 0) + spot_extra)  # (sets hits_left)
 	var stress := 1.0 - float(hits_left) / max_hits  # 0 -> 1 as it depletes
 
-	var pitch := 1.0 + stress * stress_pitch - (0.12 if double else 0.0) - TIER_PITCH * _tool_tier()
+	var pitch := 1.0 + stress * stress_pitch - (0.12 if double else 0.0) - TIER_PITCH * _tool_tier() \
+		+ GatherSkill.BEAT_PITCH * mini(info.beat, GatherSkill.BEAT_MAX)  # (a run climbs)
 	_crack_sound = 0  # (set by the crack code below; the sounds are played together at the end)
 	_flash()
 	_nudge(info.away() * (1.6 if double else 1.0))
@@ -595,16 +609,20 @@ func hit(info: HitInfo) -> bool:
 		PopupText.spawn(get_parent(), _popup_pos() + Vector3(0, 0.6, 0), "Clean cut!", clean_cut_color, 10)
 	elif not bit:  # under-levelled, and this one didn't bite: say why
 		PopupText.spawn(get_parent(), _popup_pos(), under_text(), UNDER_COLOR, 7)
-	_award_xp(xp_per_hit * (2 if double else 1) * (2 if weak or tip or _clean else 1))
+	if spot:
+		_spot_feedback(info)
+	if info.beat > 0:
+		_beat_feedback(info)
+	_award_xp(xp_per_hit * (2 if double else 1) * (2 if weak or tip or _clean or spot else 1))
 
 	var split := hits_left > 0 and cracks and _links.is_empty() and _grow_crack(info, tip)
 	if split:
 		_split(info)  # the crack ran all the way across
 	if collapsed > 0 and hits_left > 0:
 		_collapse_feedback(info, collapsed)
-	last_impact = 2.5 if hits_left == 0 else 2.0 if split or collapsed > 0 else 1.5 if tip or weak or double or _clean else 1.0
-	if fresh:
-		last_impact = 3.0
+	last_impact = 2.5 if hits_left == 0 else 2.0 if split or collapsed > 0 or spot else 1.5 if tip or weak or double or _clean else 1.0
+	if fresh or hits_left == 0 and info.beat >= 2:
+		last_impact = 3.0  # (a run of beats ending on the last hit: the big finish)
 	_hit_sounds(info, pitch, double, split)
 	if _clean and hits_left > 0:  # a sharper crack on top of the thunk
 		if clean_layers:
@@ -619,6 +637,12 @@ func hit(info: HitInfo) -> bool:
 			_notch_at(info)
 		if weak:
 			_place_weak_point.call_deferred()  # after this hit's chunks have popped
+		if spot:
+			if _carve and _spot.focus == Vector3.INF:
+				_spot.focus = info.position  # (the notch is here now: later spots stay by it)
+			_spot.advance(info)
+		elif _spot:
+			_check_spot()
 	return true
 
 
@@ -688,6 +712,10 @@ func _popup_pos() -> Vector3:
 
 func _break(info: HitInfo) -> void:
 	_hold_busy(BUSY_AFTER_BREAK)
+	if _spot:
+		_spot.hide_spot()
+	if info.beat >= 2:
+		_beat_finish(info)
 	_clear_fault()
 	_award_xp(roundi(xp_on_break * (1.0 + (Skills.UNDER_XP_BONUS if is_under_levelled() else 0.0))), true)
 	if rare:
@@ -792,6 +820,7 @@ func _respawn_after(seconds: float) -> void:
 	_place_weak_point()
 	if skill == &"woodcutting":
 		_regrown()
+	_place_spot()
 	visual.scale = Vector3.ONE * 0.4
 	create_tween().tween_property(visual, "scale", Vector3.ONE, 0.35) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -3138,6 +3167,8 @@ func _after_bite() -> void:
 
 ## A fresh tree's knot: anywhere round the trunk, in the band but clear of its ends.
 func _grow_knot() -> void:
+	if spot_style != &"":
+		return  # (the weak spot stands in for it)
 	_carve.grow_knot(randf() * TAU, randf_range(notch_band.x + 0.1, notch_band.y - 0.1))
 	_place_knot()
 
@@ -3304,7 +3335,7 @@ var _weak: MeshInstance3D
 
 
 func _build_weak_point() -> void:
-	if not weak_point or cracks or carve_notch:
+	if not weak_point or cracks or carve_notch or spot_style != &"":
 		return
 	_weak = MeshInstance3D.new()
 	_weak.name = "WeakPoint"
@@ -3379,6 +3410,88 @@ func _weak_hit_feedback(info: HitInfo) -> void:
 	spark.restart()
 	get_tree().create_timer(1.0).timeout.connect(spark.queue_free)
 	_play(break_audio, hit_sfx, 1.45)
+
+
+# --- gathering skill (plans/fundamentals.md; GatherSkill, WeakSpot) --------------------------
+
+var _spot: WeakSpot
+const SPOT_SAY := {&"x": "Bullseye!", &"crack": "Crack!", &"fault": "Split!", &"glint": "Struck!"}
+
+
+func _build_spot() -> void:
+	if spot_style == &"":
+		return
+	_spot = WeakSpot.new()
+	_spot.name = "WeakSpot"
+	_spot.style = spot_style
+	_spot.node = self
+	add_child(_spot)
+	_spot.visible = false
+	await get_tree().physics_frame  # (the node's collision has to be in the world to find)
+	await get_tree().physics_frame
+	_place_spot()
+
+
+## A fresh spot on a fresh node, on the side facing the player.
+func _place_spot() -> void:
+	if _spot == null or not is_inside_tree():
+		return
+	if hits_left <= 0:
+		_spot.hide_spot()
+		return
+	_spot.focus = Vector3.INF
+	_spot.fit_band(notch_band if _carve else Vector2.ZERO)
+	var cam := get_viewport().get_camera_3d()
+	_spot.place(cam.global_position if cam else global_position + global_basis.z * 3.0)
+
+
+## A rock's spot may have sat on a piece that just broke away: once the collision's caught up,
+## move it if so.
+func _check_spot() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if is_instance_valid(_spot) and hits_left > 0:
+		_spot.check()
+
+
+## The weak spot struck: a big chunk flies, a heavier sound, a little shake.
+func _spot_feedback(info: HitInfo) -> void:
+	PopupText.spawn(get_parent(), _popup_pos() + Vector3(0, 0.6, 0), SPOT_SAY.get(spot_style, "Weak spot!"),
+		weak_point_color, 10)
+	var out := info.normal
+	if _carve:
+		var dir := _trunk.global_transform.affine_inverse().basis * (info.from - info.position)
+		dir.y = 0.0
+		if dir.length_squared() > 0.0001:
+			_peel_bark(dir.normalized(), true)
+		_throw_chip(info, out, true)
+		_throw_chip(info, (out + Vector3.UP * 0.5).normalized(), true)
+		if clean_layers:
+			Sfx.play_at(clean_layers, info.position, 0.8, 2.0)
+	else:
+		_spawn_fragment(info, out)
+		_spawn_fragment(info, (out + Vector3.UP * 0.6).normalized())
+		if split_layers:
+			Sfx.play_at(split_layers, info.position, 0.9)
+		else:
+			_play(break_audio, hit_sfx, 0.8)
+	Juice.shake(shake_break * 0.3)
+
+
+## An on-beat hit: the run so far, climbing.
+func _beat_feedback(info: HitInfo) -> void:
+	if hits_left == 0:
+		return  # (the finish says it)
+	var say := "On beat" if info.beat == 1 else "Beat ×%d" % mini(info.beat, GatherSkill.BEAT_MAX + 1)
+	PopupText.spawn(get_parent(), _popup_pos() + Vector3(0, 0.2, 0), say, GatherSkill.BEAT_COLOR, 7 + mini(info.beat, 3))
+
+
+## A run of beats ending on the felling or breaking hit.
+func _beat_finish(info: HitInfo) -> void:
+	PopupText.spawn(get_parent(), _popup_pos() + Vector3(0, 0.9, 0), "Finish! ×%d" % info.beat,
+		GatherSkill.BEAT_COLOR, 13)
+	Juice.shake(shake_break * 0.5)
+	_hit_effects(info, 2.5)
 
 
 # --- respawn display ------------------------------------------------------------------------

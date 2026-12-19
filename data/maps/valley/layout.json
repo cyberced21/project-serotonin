@@ -1,0 +1,2163 @@
+{
+	"version": 1,
+	"world": {
+		"size": [
+			384,
+			512
+		],
+		"origin": [
+			-128,
+			-256
+		],
+		"spacing": 0.5
+	},
+	"valley": {
+		"floor": [
+			[
+				-180.0,
+				9.0
+			],
+			[
+				-114.0,
+				7.0
+			],
+			[
+				-70.0,
+				5.0
+			],
+			[
+				4.0,
+				3.0
+			],
+			[
+				90.0,
+				1.6
+			],
+			[
+				185.0,
+				0.6
+			]
+		],
+		"west": [
+			[
+				-6.0,
+				-110.0,
+				16.0
+			],
+			[
+				-2.0,
+				-10.0,
+				14.0
+			],
+			[
+				-2.0,
+				90.0,
+				13.0
+			],
+			[
+				-8.0,
+				186.0,
+				12.0
+			]
+		],
+		"east": [
+			[
+				186.0,
+				-200.0,
+				30.0
+			],
+			[
+				188.0,
+				-60.0,
+				28.0
+			],
+			[
+				180.0,
+				40.0,
+				26.0
+			],
+			[
+				176.0,
+				120.0,
+				22.0
+			],
+			[
+				180.0,
+				200.0,
+				22.0
+			]
+		],
+		"west_slope": 12.0,
+		"east_slope": 45.0,
+		"gaps": [
+			[
+				-3.0,
+				4.0,
+				10
+			]
+		],
+		"edge": 37.0,
+		"peak": [
+			-22.0,
+			-164.0,
+			62,
+			46
+		],
+		"pass": [
+			96.0,
+			236.0,
+			9.5,
+			14
+		],
+		"north": -150.0,
+		"south": 190.0
+	},
+	"areas": [
+		{
+			"id": "village",
+			"type": "village",
+			"at": [
+				54.0,
+				4.0
+			],
+			"pond": false
+		},
+		{
+			"id": "lake",
+			"type": "lake",
+			"at": [
+				82.0,
+				-114.0
+			],
+			"radius": 34
+		},
+		{
+			"id": "frostpeak",
+			"type": "frostpeak",
+			"at": [
+				-22.0,
+				-164.0
+			],
+			"radius": 62
+		},
+		{
+			"id": "goldmeadow",
+			"type": "goldmeadow",
+			"at": [
+				38.0,
+				152.0
+			],
+			"radius": 46
+		},
+		{
+			"id": "pinewood",
+			"type": "pinewood",
+			"at": [
+				186.0,
+				26.0
+			],
+			"radii": [
+				40,
+				210
+			]
+		}
+	],
+	"terrain": [
+		{
+			"id": "mining_half",
+			"name": "The canyon",
+			"type": "mining",
+			"shape": "polygon",
+			"points": [
+				[
+					-82.0,
+					-114.0
+				],
+				[
+					-20.0,
+					-110.0
+				],
+				[
+					-14.0,
+					-10.0
+				],
+				[
+					-18.0,
+					120.0
+				],
+				[
+					-34.0,
+					182.0
+				],
+				[
+					-80.0,
+					186.0
+				]
+			],
+			"canyon": {
+				"floor_y": -6.0,
+				"mesas": [
+					[
+						-60.0,
+						156.0,
+						9,
+						5.0
+					],
+					[
+						-56.0,
+						-60.0,
+						12,
+						9.0
+					],
+					[
+						-58.0,
+						38.0,
+						10,
+						8.0
+					],
+					[
+						-46.0,
+						92.0,
+						7,
+						6.0
+					]
+				],
+				"ramp": [
+					[
+						-10.0,
+						4.0
+					],
+					[
+						-18.0,
+						2.0
+					],
+					[
+						-22.0,
+						-12.0
+					],
+					[
+						-24.0,
+						-38.0
+					],
+					[
+						-26.0,
+						-66.0
+					],
+					[
+						-28.0,
+						-90.0
+					]
+				],
+				"cave": [
+					[
+						-38.0,
+						0.4,
+						-60.0,
+						1.7
+					],
+					[
+						-43.0,
+						0.4,
+						-60.0,
+						1.7
+					],
+					[
+						-48.0,
+						-0.4,
+						-59.0,
+						1.8
+					],
+					[
+						-53.0,
+						-1.6,
+						-61.0,
+						1.9
+					],
+					[
+						-58.0,
+						-2.6,
+						-60.0,
+						2.0
+					],
+					[
+						-63.0,
+						-3.2,
+						-59.0,
+						3.8
+					],
+					[
+						-67.0,
+						-3.2,
+						-61.0,
+						4.4
+					]
+				]
+			}
+		},
+		{
+			"id": "lake",
+			"area": "lake",
+			"name": "Stillwater (the lake)",
+			"type": "pond",
+			"shape": "circle",
+			"center": [
+				82.0,
+				-114.0
+			],
+			"radius": 34,
+			"depth": 4.0,
+			"level": 6.6,
+			"fish": [
+				"trout",
+				"trout",
+				"perch",
+				"char",
+				"char"
+			],
+			"lilies": 16,
+			"reeds": 12,
+			"stones": 16,
+			"seed": 31
+		},
+		{
+			"id": "river",
+			"name": "The river",
+			"type": "river",
+			"width": 4,
+			"depth": 1.2,
+			"fish": true,
+			"vale": 6,
+			"points": [
+				[
+					92.0,
+					-82.0
+				],
+				[
+					106.0,
+					-52.0
+				],
+				[
+					118.0,
+					-20.0
+				],
+				[
+					126.0,
+					4.0
+				],
+				[
+					124.0,
+					30.0
+				],
+				[
+					120.0,
+					56.0
+				],
+				[
+					110.0,
+					90.0
+				],
+				[
+					98.0,
+					128.0
+				],
+				[
+					100.0,
+					164.0
+				]
+			],
+			"steps": [
+				2,
+				4,
+				6,
+				7
+			],
+			"levels": [
+				4.95,
+				3.05,
+				1.98,
+				1.0,
+				0.6
+			]
+		},
+		{
+			"id": "mere",
+			"name": "The mere",
+			"type": "pond",
+			"shape": "circle",
+			"center": [
+				104.0,
+				180.0
+			],
+			"radius": 15,
+			"depth": 1.4,
+			"level": 0.6,
+			"fish": [
+				"perch",
+				"perch",
+				"trout"
+			],
+			"lilies": 10,
+			"reeds": 14,
+			"stones": 8,
+			"seed": 33
+		},
+		{
+			"fill": true,
+			"gaps": [
+				[
+					38.7,
+					-144.12,
+					3
+				]
+			],
+			"height": 8.15,
+			"id": "frostveil_gorge",
+			"jumps": [
+				[
+					36.8,
+					-138.62,
+					1.6
+				]
+			],
+			"name": "Frostveil gorge (cliff)",
+			"points": [
+				[
+					41.2,
+					-156.12
+				],
+				[
+					48.2,
+					-161.12
+				],
+				[
+					58.2,
+					-164.12
+				],
+				[
+					68.2,
+					-163.12
+				],
+				[
+					72.2,
+					-160.12
+				],
+				[
+					68.2,
+					-154.12
+				],
+				[
+					64.2,
+					-149.12
+				],
+				[
+					60.2,
+					-144.12
+				],
+				[
+					57.2,
+					-138.12
+				],
+				[
+					54.2,
+					-132.12
+				],
+				[
+					52.2,
+					-127.12
+				],
+				[
+					47.2,
+					-126.12
+				],
+				[
+					43.2,
+					-129.12
+				],
+				[
+					40.2,
+					-134.12
+				],
+				[
+					38.7,
+					-140.12
+				],
+				[
+					38.7,
+					-148.12
+				]
+			],
+			"shape": "polygon",
+			"type": "cliff"
+		},
+		{
+			"center": [
+				23.2,
+				-146.12
+			],
+			"height": 20.25,
+			"id": "snowcup_shore",
+			"name": "Snowcup Tarn's shores",
+			"radius": 11,
+			"shape": "circle",
+			"soft": 10,
+			"type": "flat"
+		},
+		{
+			"center": [
+				23.2,
+				-146.12
+			],
+			"depth": 2.2,
+			"fish": [
+				"trout",
+				"char"
+			],
+			"id": "snowcup_tarn",
+			"level": 20.05,
+			"lilies": 0,
+			"name": "Snowcup Tarn",
+			"radius": 7,
+			"reeds": 6,
+			"seed": 71,
+			"shape": "circle",
+			"stones": 10,
+			"type": "pond"
+		},
+		{
+			"depth": 3.2,
+			"fish": [
+				"trout",
+				"trout",
+				"grayling"
+			],
+			"id": "frostveil_pool",
+			"level": 8.0,
+			"lilies": 0,
+			"name": "Frostveil pool",
+			"points": [
+				[
+					38.9,
+					-150.62
+				],
+				[
+					44.2,
+					-152.62
+				],
+				[
+					51.2,
+					-152.12
+				],
+				[
+					55.2,
+					-148.12
+				],
+				[
+					56.2,
+					-142.12
+				],
+				[
+					53.2,
+					-136.12
+				],
+				[
+					46.2,
+					-134.12
+				],
+				[
+					38.9,
+					-136.12
+				]
+			],
+			"reeds": 3,
+			"seed": 72,
+			"shape": "polygon",
+			"shelf": 4.0,
+			"stones": 12,
+			"type": "pond"
+		},
+		{
+			"id": "veilwater",
+			"name": "Veilwater",
+			"type": "river",
+			"width": 3.5,
+			"depth": 0.7,
+			"fish": true,
+			"vale": 6,
+			"points": [
+				[
+					29.2,
+					-145.12
+				],
+				[
+					33.7,
+					-144.12
+				],
+				[
+					35.9,
+					-144.12
+				],
+				[
+					47.2,
+					-144.12
+				],
+				[
+					56.2,
+					-139.12
+				],
+				[
+					61.94,
+					-133.53
+				]
+			],
+			"levels": [
+				20.05,
+				8.0,
+				6.6
+			],
+			"steps": [
+				2,
+				4
+			]
+		},
+		{
+			"id": "falls_walk",
+			"name": "The walk up to the falls",
+			"type": "path",
+			"route": true,
+			"points": [
+				[
+					64.0,
+					-86.0
+				],
+				[
+					46.0,
+					-94.0
+				],
+				[
+					38.0,
+					-112.0
+				],
+				[
+					52.2,
+					-130.12
+				]
+			]
+		},
+		{
+			"id": "pass_road",
+			"name": "The road over the pass",
+			"type": "road",
+			"points": [
+				[
+					98.0,
+					266.0
+				],
+				[
+					94.0,
+					236.0
+				],
+				[
+					80.0,
+					190.0
+				],
+				[
+					64.0,
+					120.0
+				],
+				[
+					54.0,
+					90.0
+				],
+				[
+					54.0,
+					20.0
+				]
+			]
+		},
+		{
+			"id": "lane_west",
+			"name": "The lane to the canyon",
+			"type": "road",
+			"points": [
+				[
+					38.0,
+					4.0
+				],
+				[
+					-2.0,
+					4.0
+				],
+				[
+					-16.0,
+					4.0
+				]
+			]
+		},
+		{
+			"id": "lane_east",
+			"name": "The lane to the Pinewood",
+			"type": "road",
+			"points": [
+				[
+					70.0,
+					4.0
+				],
+				[
+					128.0,
+					4.0
+				],
+				[
+					140.0,
+					2.0
+				]
+			]
+		},
+		{
+			"id": "lane_north",
+			"name": "The lane to the lake",
+			"type": "road",
+			"points": [
+				[
+					54.0,
+					-12.0
+				],
+				[
+					54.0,
+					-60.0
+				]
+			]
+		},
+		{
+			"id": "lake_path",
+			"name": "The path to Stillwater",
+			"type": "path",
+			"points": [
+				[
+					54.0,
+					-60.0
+				],
+				[
+					58.0,
+					-76.0
+				],
+				[
+					64.0,
+					-86.0
+				]
+			]
+		},
+		{
+			"id": "haven_path",
+			"name": "The path to the haven",
+			"type": "path",
+			"points": [
+				[
+					140.0,
+					2.0
+				],
+				[
+					148.0,
+					-4.0
+				],
+				[
+					154.0,
+					-10.0
+				]
+			]
+		},
+		{
+			"id": "mill_path",
+			"name": "The path to the mill",
+			"type": "path",
+			"points": [
+				[
+					84.0,
+					4.0
+				],
+				[
+					98.0,
+					38.0
+				],
+				[
+					104.0,
+					62.0
+				]
+			]
+		},
+		{
+			"id": "village_flat",
+			"name": "The village's ground",
+			"type": "flat",
+			"shape": "circle",
+			"center": [
+				54.0,
+				4.0
+			],
+			"radius": 58,
+			"height": 3.0,
+			"soft": 18
+		}
+	],
+	"caves": [
+		{
+			"id": "veiled_hollow",
+			"mouth": {
+				"hole": [
+					[
+						36.2,
+						-145.12
+					],
+					[
+						36.2,
+						-144.12
+					],
+					[
+						36.2,
+						-143.12
+					]
+				],
+				"ledge": {
+					"max": [
+						39.3,
+						-141.53
+					],
+					"min": [
+						35.2,
+						-151.12
+					],
+					"top": 8.29
+				},
+				"top": 20.05,
+				"x": 35.4,
+				"z": -144.12
+			},
+			"name": "The Veiled Hollow",
+			"rooms": [
+				{
+					"at": [
+						25.7,
+						-145.12
+					],
+					"floor": 8.45,
+					"height": 6,
+					"id": "curtain",
+					"name": "The Curtain",
+					"pool": [
+						28.7,
+						-147.82,
+						1.2
+					],
+					"radii": [
+						5.5,
+						5
+					],
+					"richness": 2,
+					"rocks": [
+						"copper",
+						"coal",
+						"copper",
+						"coal",
+						"iron"
+					],
+					"seams": [
+						70,
+						125
+					],
+					"stone_tier": 0
+				},
+				{
+					"at": [
+						11.2,
+						-143.12
+					],
+					"floor": 8.65,
+					"height": 7,
+					"id": "melt_hall",
+					"name": "The Melt Hall",
+					"radii": [
+						6,
+						6.5
+					],
+					"richness": 5,
+					"rocks": [
+						"iron",
+						"gold",
+						"iron",
+						"coal"
+					],
+					"seams": [
+						140,
+						225,
+						300
+					],
+					"stone_tier": 1
+				},
+				{
+					"at": [
+						-3.8,
+						-142.12
+					],
+					"floor": 8.85,
+					"height": 6.4,
+					"id": "frost_vault",
+					"name": "The Frost Vault",
+					"pool": [
+						-2.3,
+						-138.32,
+						1.6
+					],
+					"radii": [
+						5,
+						5.5
+					],
+					"richness": 7,
+					"rocks": [
+						"gold",
+						"crystal",
+						"iron"
+					],
+					"seams": [
+						140,
+						185,
+						230
+					],
+					"stone_tier": 2
+				}
+			],
+			"seed": 7,
+			"tunnels": [
+				{
+					"floor": [
+						8.3,
+						8.45
+					],
+					"from": [
+						36.8,
+						-144.12
+					],
+					"height": 3.8,
+					"to": [
+						30.2,
+						-144.62
+					],
+					"width": 3.2
+				},
+				{
+					"floor": [
+						8.45,
+						8.65
+					],
+					"from": [
+						20.6,
+						-144.93
+					],
+					"height": 4.1,
+					"plug": {
+						"richness": 4,
+						"stone_tier": 1
+					},
+					"to": [
+						16.6,
+						-143.82
+					],
+					"width": 3.1
+				},
+				{
+					"floor": [
+						8.65,
+						8.85
+					],
+					"from": [
+						5.6,
+						-142.72
+					],
+					"height": 4.1,
+					"plug": {
+						"richness": 6,
+						"stone_tier": 2
+					},
+					"to": [
+						0.8,
+						-142.03
+					],
+					"width": 3.1
+				},
+				{
+					"floor": [
+						8.45,
+						8.55
+					],
+					"from": [
+						26.2,
+						-149.53
+					],
+					"height": 2.6,
+					"pocket": "geode",
+					"to": [
+						25.9,
+						-152.53
+					],
+					"width": 2.0
+				},
+				{
+					"floor": [
+						8.65,
+						8.75
+					],
+					"from": [
+						12.2,
+						-137.12
+					],
+					"height": 2.6,
+					"pocket": "fossil",
+					"to": [
+						12.8,
+						-134.12
+					],
+					"width": 2.0
+				},
+				{
+					"floor": [
+						8.85,
+						8.95
+					],
+					"from": [
+						-4.3,
+						-147.12
+					],
+					"height": 2.6,
+					"pocket": "geode",
+					"to": [
+						-5.0,
+						-150.12
+					],
+					"width": 2.0
+				}
+			]
+		}
+	],
+	"patches": [
+		{
+			"area": "pinewood",
+			"biome": "pinewood",
+			"id": "forest",
+			"name": "Pinewood Trees",
+			"shape": "polygon",
+			"stand": true,
+			"points": [
+				[
+					150.0,
+					-204.0
+				],
+				[
+					244.0,
+					-204.0
+				],
+				[
+					244.0,
+					256.0
+				],
+				[
+					160.0,
+					256.0
+				],
+				[
+					150.0,
+					120.0
+				],
+				[
+					140.0,
+					20.0
+				],
+				[
+					138.0,
+					-60.0
+				],
+				[
+					126.0,
+					-130.0
+				]
+			],
+			"count": 650,
+			"spacing": 3.5,
+			"fringe": 16,
+			"ground": [
+				"forest"
+			],
+			"items": {
+				"birch": 0.6,
+				"pine": 2.4
+			},
+			"seed": 4
+		},
+		{
+			"area": "goldmeadow",
+			"biome": "goldmeadow",
+			"id": "goldmeadow_wood",
+			"name": "Goldmeadow Wood",
+			"shape": "polygon",
+			"stand": true,
+			"farm": true,
+			"kit": [
+				70.0,
+				156.0
+			],
+			"points": [
+				[
+					8.0,
+					112.0
+				],
+				[
+					54.0,
+					110.0
+				],
+				[
+					60.0,
+					130.0
+				],
+				[
+					64.0,
+					162.0
+				],
+				[
+					70.0,
+					188.0
+				],
+				[
+					34.0,
+					196.0
+				],
+				[
+					10.0,
+					190.0
+				],
+				[
+					4.0,
+					150.0
+				]
+			],
+			"count": 80,
+			"spacing": 4,
+			"fringe": 6,
+			"ground": [
+				"crop",
+				"meadow"
+			],
+			"items": {
+				"birch": 0.6,
+				"oak": 0.3,
+				"pine": 0.1
+			},
+			"seed": 21
+		},
+		{
+			"area": "goldmeadow",
+			"biome": "goldmeadow",
+			"id": "field_oak",
+			"name": "Goldmeadow Oaks",
+			"shape": "polygon",
+			"points": [
+				[
+					8.0,
+					90.0
+				],
+				[
+					64.0,
+					90.0
+				],
+				[
+					68.0,
+					204.0
+				],
+				[
+					12.0,
+					204.0
+				]
+			],
+			"count": 5,
+			"spacing": 20,
+			"ground": [
+				"meadow"
+			],
+			"items": {
+				"oak": 1
+			},
+			"seed": 23
+		},
+		{
+			"biome": "country",
+			"id": "grove_lake",
+			"name": "Grove lake",
+			"shape": "circle",
+			"center": [
+				128.0,
+				-94.0
+			],
+			"radius": 13,
+			"inner": 0,
+			"count": 7,
+			"spacing": 4,
+			"ground": [],
+			"items": {
+				"birch": 3,
+				"oak": 2,
+				"tree": 2
+			},
+			"seed": 7100
+		},
+		{
+			"biome": "country",
+			"id": "grove_mill",
+			"name": "Grove mill",
+			"shape": "circle",
+			"center": [
+				134.0,
+				74.0
+			],
+			"radius": 10,
+			"inner": 0,
+			"count": 5,
+			"spacing": 4,
+			"ground": [],
+			"items": {
+				"birch": 3,
+				"oak": 2
+			},
+			"seed": 7101
+		},
+		{
+			"biome": "country",
+			"id": "grove_ridge",
+			"name": "Grove ridge",
+			"shape": "circle",
+			"center": [
+				20.0,
+				-98.0
+			],
+			"radius": 10,
+			"inner": 0,
+			"count": 5,
+			"spacing": 4,
+			"ground": [],
+			"items": {
+				"pine": 3,
+				"birch": 2
+			},
+			"seed": 7102
+		},
+		{
+			"biome": "country",
+			"id": "grove_pass",
+			"name": "Grove pass",
+			"shape": "circle",
+			"center": [
+				120.0,
+				202.0
+			],
+			"radius": 12,
+			"inner": 0,
+			"count": 6,
+			"spacing": 4,
+			"ground": [],
+			"items": {
+				"oak": 3,
+				"birch": 3
+			},
+			"seed": 7103
+		},
+		{
+			"biome": "country",
+			"id": "outcrop_ridge",
+			"name": "Outcrop ridge",
+			"shape": "circle",
+			"center": [
+				10.0,
+				-60.0
+			],
+			"radius": 7,
+			"inner": 0,
+			"count": 5,
+			"spacing": 2.5,
+			"ground": [],
+			"items": {
+				"rock": 4,
+				"coal": 1
+			},
+			"seed": 7200
+		},
+		{
+			"biome": "country",
+			"id": "outcrop_pass",
+			"name": "Outcrop pass",
+			"shape": "circle",
+			"center": [
+				44.0,
+				208.0
+			],
+			"radius": 8,
+			"inner": 0,
+			"count": 5,
+			"spacing": 2.5,
+			"ground": [],
+			"items": {
+				"rock": 4,
+				"iron": 1
+			},
+			"seed": 7201
+		},
+		{
+			"biome": "country",
+			"id": "outcrop_east",
+			"name": "Outcrop east",
+			"shape": "circle",
+			"center": [
+				146.0,
+				52.0
+			],
+			"radius": 6,
+			"inner": 0,
+			"count": 5,
+			"spacing": 2.5,
+			"ground": [],
+			"items": {
+				"rock": 4
+			},
+			"seed": 7202
+		}
+	],
+	"lines": [
+		{
+			"area": "village",
+			"id": "walk_lane_west",
+			"type": "walkway",
+			"points": [
+				[
+					54.0,
+					4.0
+				],
+				[
+					-2.0,
+					4.0
+				]
+			]
+		},
+		{
+			"area": "village",
+			"id": "walk_lane_east",
+			"type": "walkway",
+			"points": [
+				[
+					54.0,
+					4.0
+				],
+				[
+					128.0,
+					4.0
+				]
+			]
+		},
+		{
+			"area": "village",
+			"id": "walk_lane_south",
+			"type": "walkway",
+			"points": [
+				[
+					54.0,
+					4.0
+				],
+				[
+					54.0,
+					90.0
+				]
+			]
+		},
+		{
+			"area": "village",
+			"id": "walk_lane_north",
+			"type": "walkway",
+			"points": [
+				[
+					54.0,
+					4.0
+				],
+				[
+					54.0,
+					-60.0
+				]
+			]
+		},
+		{
+			"area": "village",
+			"id": "walk_green",
+			"type": "walkway",
+			"stroll": true,
+			"points": [
+				[
+					72.0,
+					4.0
+				],
+				[
+					70.63,
+					10.89
+				],
+				[
+					66.73,
+					16.73
+				],
+				[
+					60.89,
+					20.63
+				],
+				[
+					54.0,
+					22.0
+				],
+				[
+					47.11,
+					20.63
+				],
+				[
+					41.27,
+					16.73
+				],
+				[
+					37.37,
+					10.89
+				],
+				[
+					36.0,
+					4.0
+				],
+				[
+					37.37,
+					-2.89
+				],
+				[
+					41.27,
+					-8.73
+				],
+				[
+					47.11,
+					-12.63
+				],
+				[
+					54.0,
+					-14.0
+				],
+				[
+					60.89,
+					-12.63
+				],
+				[
+					66.73,
+					-8.73
+				],
+				[
+					70.63,
+					-2.89
+				],
+				[
+					72.0,
+					4.0
+				]
+			]
+		}
+	],
+	"points": [],
+	"spots": [],
+	"anchors": [
+		{
+			"area": "village",
+			"at": [
+				70.38,
+				-21.8
+			],
+			"id": "town_hall",
+			"node": "Village/TownHall",
+			"pad": 12.2,
+			"yard": {
+				"props": [],
+				"stations": [
+					[
+						[
+							0.8,
+							9.8
+						],
+						0.0,
+						"ORATE",
+						1
+					],
+					[
+						[
+							-12.6,
+							22.9
+						],
+						180.0,
+						"TEND",
+						1
+					],
+					[
+						[
+							4.0,
+							14.5
+						],
+						0.0,
+						"ORATE",
+						2
+					]
+				]
+			},
+			"yaw": -32.4
+		},
+		{
+			"area": "village",
+			"at": [
+				29.45,
+				-20.65
+			],
+			"id": "baker",
+			"node": "Village/BakerCottage",
+			"pad": 9.2,
+			"yard": {
+				"props": [
+					[
+						"table_large",
+						[
+							-11.0,
+							-2.4
+						],
+						0.0,
+						true
+					],
+					[
+						"flour_sack",
+						[
+							-13.4,
+							0.6
+						],
+						34.38,
+						false
+					],
+					[
+						"firewood",
+						[
+							-8.3,
+							-3.6
+						],
+						28.65,
+						true
+					]
+				],
+				"stations": [
+					[
+						[
+							-11.0,
+							-0.9
+						],
+						180.0,
+						"KNEAD",
+						1
+					],
+					[
+						[
+							-13.4,
+							1.7
+						],
+						180.0,
+						"TEND",
+						1
+					],
+					[
+						[
+							-8.3,
+							-2.8
+						],
+						180.0,
+						"TEND",
+						2
+					]
+				]
+			},
+			"yaw": 44.9
+		},
+		{
+			"area": "village",
+			"at": [
+				79.13,
+				30.15
+			],
+			"id": "tavern",
+			"node": "Village/Tavern",
+			"pad": 12.8,
+			"yard": {
+				"props": [
+					[
+						"table_large",
+						[
+							4.6,
+							8.6
+						],
+						0.0,
+						true
+					]
+				],
+				"stations": [
+					[
+						[
+							4.6,
+							9.9
+						],
+						180.0,
+						"WIPE",
+						1
+					],
+					[
+						[
+							-1.0,
+							6.4
+						],
+						0.0,
+						"SWEEP",
+						1
+					]
+				]
+			},
+			"yaw": -136.1
+		},
+		{
+			"area": "village",
+			"at": [
+				35.0,
+				29.41
+			],
+			"id": "home",
+			"node": "Village/Home",
+			"pad": 11.8,
+			"yaw": 143.2
+		},
+		{
+			"area": "village",
+			"at": [
+				9.55,
+				-15.35
+			],
+			"id": "smithy",
+			"node": "Village/Smithy",
+			"pad": 9.9,
+			"yard": {
+				"props": [
+					[
+						"forge",
+						[
+							12.0,
+							-5.6
+						],
+						0.0,
+						true
+					],
+					[
+						"anvil_log",
+						[
+							10.8,
+							-0.8
+						],
+						90.0,
+						true
+					],
+					[
+						"quench_bucket",
+						[
+							8.6,
+							-3.4
+						],
+						0.0,
+						false
+					],
+					[
+						"whetstone",
+						[
+							13.4,
+							0.2
+						],
+						0.0,
+						true
+					],
+					[
+						"metal_crate",
+						[
+							8.4,
+							-6.6
+						],
+						17.19,
+						true
+					]
+				],
+				"stations": [
+					[
+						[
+							12.0,
+							-4.1
+						],
+						180.0,
+						"STOKE",
+						1
+					],
+					[
+						[
+							10.8,
+							0.4
+						],
+						180.0,
+						"HAMMER",
+						1
+					],
+					[
+						[
+							8.6,
+							-2.2
+						],
+						180.0,
+						"DUNK",
+						2
+					],
+					[
+						[
+							13.4,
+							1.4
+						],
+						180.0,
+						"GRIND",
+						3
+					]
+				]
+			},
+			"yaw": 0.0
+		},
+		{
+			"area": "village",
+			"at": [
+				9.62,
+				21.81
+			],
+			"id": "prospector",
+			"node": "Village/ProspectorCottage",
+			"pad": 9.9,
+			"yard": {
+				"props": [
+					[
+						"workbench",
+						[
+							-12.3,
+							-1.6
+						],
+						0.0,
+						true
+					],
+					[
+						"stone_heap",
+						[
+							-15.0,
+							-3.6
+						],
+						22.92,
+						true
+					],
+					[
+						"tub",
+						[
+							-9.6,
+							-3.4
+						],
+						0.0,
+						true
+					]
+				],
+				"stations": [
+					[
+						[
+							-12.3,
+							-0.2
+						],
+						180.0,
+						"SORT",
+						1
+					],
+					[
+						[
+							-15.0,
+							-2.3
+						],
+						180.0,
+						"TEND",
+						1
+					],
+					[
+						[
+							-9.6,
+							-2.6
+						],
+						180.0,
+						"DUNK",
+						2
+					]
+				]
+			},
+			"yaw": 180.0
+		},
+		{
+			"area": "village",
+			"at": [
+				19.38,
+				38.76
+			],
+			"id": "ore_store",
+			"node": "Village/Fixtures/OreStore",
+			"pad": 4.9,
+			"yaw": 180.0
+		},
+		{
+			"area": "village",
+			"at": [
+				89.93,
+				-11.29
+			],
+			"id": "woodcutter",
+			"node": "Village/Woodcutter",
+			"pad": 8.5,
+			"yard": {
+				"props": [
+					[
+						"chopping_log",
+						[
+							10.6,
+							-0.6
+						],
+						90.0,
+						true
+					],
+					[
+						"woodpile",
+						[
+							12.6,
+							-4.6
+						],
+						0.0,
+						true
+					],
+					[
+						"workbench",
+						[
+							8.6,
+							-4.0
+						],
+						90.0,
+						true
+					],
+					[
+						"axe",
+						[
+							11.9,
+							0.7
+						],
+						22.92,
+						false
+					]
+				],
+				"stations": [
+					[
+						[
+							10.6,
+							0.6
+						],
+						180.0,
+						"CHOP",
+						1
+					],
+					[
+						[
+							12.6,
+							-2.8
+						],
+						180.0,
+						"TEND",
+						1
+					],
+					[
+						[
+							9.8,
+							-4.0
+						],
+						-90.0,
+						"SAW",
+						2
+					]
+				]
+			},
+			"yaw": 0.0
+		},
+		{
+			"area": "village",
+			"at": [
+				105.94,
+				-6.21
+			],
+			"id": "timber_yard",
+			"node": "Village/Fixtures/TimberYard",
+			"pad": 6.8,
+			"yaw": 0.0
+		},
+		{
+			"area": "village",
+			"at": [
+				98.0,
+				-32.0
+			],
+			"id": "woodshed",
+			"node": "Village/Fixtures/Woodshed",
+			"pad": 3.9,
+			"yaw": 0.0
+		},
+		{
+			"area": "village",
+			"at": [
+				101.56,
+				22.55
+			],
+			"id": "fisher",
+			"node": "Village/Fisher",
+			"pad": 9.1,
+			"yard": {
+				"props": [
+					[
+						"jetty_deck",
+						[
+							23.2,
+							-2.4
+						],
+						90.0,
+						true
+					],
+					[
+						"gutting_table",
+						[
+							18.4,
+							1.1
+						],
+						0.0,
+						true
+					],
+					[
+						"fish_rack",
+						[
+							18.9,
+							-5.9
+						],
+						0.0,
+						true
+					]
+				],
+				"stations": [
+					[
+						[
+							24.8,
+							-2.4
+						],
+						90.0,
+						"FISH",
+						1,
+						0.41
+					],
+					[
+						[
+							17.0,
+							1.1
+						],
+						90.0,
+						"SORT",
+						1
+					],
+					[
+						[
+							18.9,
+							-4.95
+						],
+						180.0,
+						"TEND",
+						2
+					]
+				]
+			},
+			"yaw": 180.0
+		},
+		{
+			"area": "village",
+			"at": [
+				100.77,
+				44.84
+			],
+			"id": "washhouse",
+			"node": "Village/Fixtures/Washhouse",
+			"pad": 11.7,
+			"yaw": 180.0
+		},
+		{
+			"area": "village",
+			"at": [
+				35.0,
+				54.01
+			],
+			"id": "barn",
+			"node": "Village/Fixtures/Barn",
+			"pad": 11.3,
+			"yaw": 90.0
+		},
+		{
+			"area": "village",
+			"at": [
+				36.0,
+				82.0
+			],
+			"id": "stable",
+			"node": "Village/Fixtures/Stable",
+			"pad": 8.3,
+			"yaw": 90.0
+		},
+		{
+			"area": "village",
+			"at": [
+				74.0,
+				86.0
+			],
+			"id": "storehouse",
+			"node": "Village/Fixtures/Storehouse",
+			"pad": 8.8,
+			"yaw": -90.0
+		},
+		{
+			"area": "village",
+			"at": [
+				71.82,
+				48.44
+			],
+			"id": "granary",
+			"node": "Village/Fixtures/Granary",
+			"pad": 5.4,
+			"yaw": -90.0
+		},
+		{
+			"area": "village",
+			"at": [
+				72.0,
+				66.0
+			],
+			"id": "cart_shed",
+			"node": "Village/Fixtures/CartShed",
+			"pad": 5.2,
+			"yaw": -90.0
+		},
+		{
+			"area": "village",
+			"at": [
+				73.82,
+				-44.34
+			],
+			"id": "chapel",
+			"node": "Village/Fixtures/Chapel",
+			"pad": 9.1,
+			"yaw": -90.0
+		},
+		{
+			"area": "village",
+			"at": [
+				35.0,
+				-38.0
+			],
+			"id": "empty_cottage",
+			"node": "Village/Fixtures/EmptyCottage",
+			"pad": 7,
+			"yaw": 90.0
+		},
+		{
+			"area": "village",
+			"at": [
+				35.37,
+				-53.86
+			],
+			"id": "empty_cottage_2",
+			"node": "Village/Fixtures/EmptyCottage2",
+			"pad": 7,
+			"yaw": 90.0
+		},
+		{
+			"area": "village",
+			"at": [
+				72.92,
+				-61.92
+			],
+			"id": "empty_cottage_3",
+			"node": "Village/Fixtures/EmptyCottage3",
+			"pad": 7,
+			"yaw": -84.2
+		},
+		{
+			"area": "village",
+			"at": [
+				54.0,
+				4.0
+			],
+			"id": "pump",
+			"node": "Village/Fixtures/Pump",
+			"pad": 2,
+			"yaw": 0.0
+		},
+		{
+			"area": "village",
+			"at": [
+				54.0,
+				4.0
+			],
+			"id": "green",
+			"node": "Village/Green",
+			"yaw": 0.0
+		},
+		{
+			"area": "village",
+			"at": [
+				23.63,
+				-58.14
+			],
+			"id": "allotments",
+			"node": "Village/Yards/Allotments",
+			"yaw": 0.0
+		},
+		{
+			"at": [
+				110.0,
+				68.0
+			],
+			"id": "watermill",
+			"node": "Places/Watermill",
+			"pad": 7.6,
+			"yaw": 180
+		},
+		{
+			"at": [
+				36.0,
+				-82.0
+			],
+			"id": "orchard",
+			"node": "Places/Orchard",
+			"yaw": 0
+		},
+		{
+			"at": [
+				158.0,
+				-14.0
+			],
+			"id": "haven",
+			"node": "Places/Haven",
+			"yaw": 0
+		}
+	],
+	"labels": []
+}

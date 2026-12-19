@@ -4,7 +4,7 @@ extends Node
 ## (plans/map-editor-places.md): the map's layout's "anchors" (Maps.layout()), one per thing, each
 ## {id, node, at: [x, z], yaw} (`node` a path from Main, `yaw` in degrees). The first child of Main:
 ## it moves them in _enter_tree, before anything under them is ready, so every script sees where
-## they stand. Height is left alone (things settle onto the ground themselves). Scripts that build
+## they stand. In Hearthvale height is left alone (things settle onto the ground themselves); on another map each stands at the ground under it (ground_heights()). Scripts that build
 ## main.tscn without adding it to the tree (the terrain generator) call apply() themselves.
 ## Anchored nodes' parents (Village, Village/Fixtures, Places) stand unturned at the origin, so
 ## `at` is both their place in the parent and on the map.
@@ -36,7 +36,11 @@ static func use_map(main: Node) -> void:
 		return
 	var terrain := main.get_node_or_null("Terrain3D")
 	if terrain != null:
+		terrain.set("vertex_spacing", Maps.spacing())  # (the map's own: a finer map's land is 0.5 m a vertex)
 		terrain.set("data_directory", Maps.path("terrain"))
+		var material: Variant = terrain.get("material")  # (no flat land past the map's edge: its hills stand against the sky)
+		if material is Object:
+			material.set("world_background", 0)
 	var holder := main.get_node_or_null("Layout")
 	if holder == null:
 		return
@@ -72,6 +76,19 @@ static func anchors() -> Array:
 			if a.has("type") and not a.has("node"):
 				a["node"] = "Village/" + String(a["id"])
 	return _anchors
+
+
+## Another map's ground under each anchored thing ({id: y}), as the terrain generator recorded it
+## (Maps.path("applied")'s `heights`): apply() stands each thing there before anything under it is
+## ready, so what settles itself (a building, a garden's flowers, the barn's ricks) isn't then carried
+## up or down with its parent, and what doesn't (the green's benches) stands on the ground. Hearthvale's
+## things stand at its own heights already: none.
+static func ground_heights() -> Dictionary:
+	if Maps.current() == Maps.DEFAULT:
+		return {}
+	var path := Maps.path("applied")
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	return d.get("heights", {}) if d is Dictionary else {}
 
 
 ## Where spot `name` is on the green (plans/town-designer.md, phase 7): the green anchor's `spots`
@@ -171,6 +188,7 @@ static func apply(main: Node) -> int:
 	make_added(main)
 	var placed := 0
 	var have := {}
+	var heights := ground_heights()
 	for a in anchors():
 		have[a["id"]] = true
 		var n := main.get_node_or_null(NodePath(String(a["node"]))) as Node3D
@@ -183,7 +201,7 @@ static func apply(main: Node) -> int:
 		var t := n.transform
 		var turn := deg_to_rad(float(a.get("yaw", 0.0))) - atan2(t.basis.z.x, t.basis.z.z)
 		t.basis = Basis(Vector3.UP, turn) * t.basis
-		t.origin = Vector3(float(a["at"][0]), t.origin.y, float(a["at"][1]))
+		t.origin = Vector3(float(a["at"][0]), float(heights.get(String(a["id"]), t.origin.y)), float(a["at"][1]))
 		n.transform = t
 		_place_spots(n, a.get("spots", {}))
 		placed += 1
@@ -221,6 +239,10 @@ static func apply_areas(main: Node) -> void:
 				var n := main.get_node_or_null(NodePath(path)) as Node3D
 				if n:
 					_move(n, area_frame(type))
+	if not WorldMap.village_pond():  # (a village without its pond: the green's water and fish stay out)
+		var pond := main.get_node_or_null("Village/Green/VillagePond")
+		if pond:
+			keep_out(pond)
 	if WorldMap.road(&"east_road").is_empty() and Maps.current() != Maps.DEFAULT:
 		for path in ["Landslide", "Trader"]:
 			var n := main.get_node_or_null(NodePath(path))

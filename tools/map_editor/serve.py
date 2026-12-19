@@ -32,7 +32,9 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 CATALOG = os.path.join(ROOT, "data", "layout", "catalog.json")
 REGISTRY = os.path.join(ROOT, "data", "maps.json")
 DEFAULT_MAP = "hearthvale"
-TILE = 256  # the land's tiles (Terrain3D regions, m): a map is a whole number of them each way
+REGION_VERTICES = 256  # Terrain3D's regions: this many vertices a side, `spacing` m apart (scripts/maps.gd)
+TILE = 256  # a 1 m map's tiles (m): a map is a whole number of tile(spacing) each way
+SPACINGS = (1.0, 0.5)  # the vertex spacings a new map may have (m: plans/valley.md "Finer land")
 MAX_SIZE = 2048
 DEFAULT_GODOT = r"E:\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe"
 # Bakes run the game headless: never in the player's real worlds.
@@ -73,14 +75,29 @@ def write_registry(reg):
         f.write(json.dumps(reg, indent="\t") + "\n")
 
 
-def map_size(map_id):
-    """A map's [width, depth] and [origin x, z] (m). Hearthvale's from before maps had one: 768 from -256."""
+def tile(spacing=1.0):
+    """A map's tiles (m): a Terrain3D region at its vertex spacing (256 m at 1 m, 128 m at 0.5 m)."""
+    return REGION_VERTICES * spacing
+
+
+def map_world(map_id):
+    """A map's layout `world`: size, origin and vertex spacing ({} for Hearthvale's from before maps had one)."""
     try:
         with open(map_path("layout", map_id), encoding="utf-8") as f:
-            w = json.load(f).get("world", {})
+            return json.load(f).get("world", {})
     except (OSError, ValueError):
-        w = {}
+        return {}
+
+
+def map_size(map_id):
+    """A map's [width, depth] and [origin x, z] (m). Hearthvale's from before maps had one: 768 from -256."""
+    w = map_world(map_id)
     return w.get("size", [768, 768]), w.get("origin", [-256, -256])
+
+
+def map_spacing(map_id):
+    """A map's vertex spacing (m): its layout's `world.spacing`, 1 if it doesn't say (Hearthvale)."""
+    return float(map_world(map_id).get("spacing", 1.0))
 
 
 def write_layout(data, path):
@@ -107,7 +124,7 @@ def write_layout(data, path):
     os.replace(tmp, path)
 
 
-def new_map(name, width, depth):
+def new_map(name, width, depth, spacing=1.0):
     """A blank map: no areas, shapes, nodes or roads yet, and every building and place there is (as
     Hearthvale has them) still to put down (`placed: false`: the game keeps them out till they are).
     Returns its id."""
@@ -119,7 +136,10 @@ def new_map(name, width, depth):
         map_id, n = "%s_%d" % (base, n), n + 1
     with open(map_path("layout"), encoding="utf-8") as f:
         anchors = [{**a, "at": [width / 2, depth / 2], "yaw": 0.0, "placed": False} for a in json.load(f).get("anchors", [])]
-    layout = {"version": 1, "world": {"size": [width, depth], "origin": [0, 0]},
+    world = {"size": [width, depth], "origin": [0, 0]}
+    if spacing != 1.0:  # (a finer map's land: a vertex every `spacing` m; 1 m unless it says)
+        world["spacing"] = spacing
+    layout = {"version": 1, "world": world,
               "areas": [], "labels": [], "terrain": [], "patches": [], "lines": [], "points": [], "anchors": anchors}
     write_layout(layout, map_path("layout", map_id))
     reg["maps"].append({"id": map_id, "name": name})
@@ -185,7 +205,8 @@ class Handler(SimpleHTTPRequestHandler):
         out = []
         for m in reg["maps"]:
             size, origin = map_size(m["id"])
-            out.append({**m, "size": size, "origin": origin, "made": os.path.isdir(map_path("terrain", m["id"]))})
+            out.append({**m, "size": size, "origin": origin, "spacing": map_spacing(m["id"]),
+                        "made": os.path.isdir(map_path("terrain", m["id"]))})
         return {"active": reg.get("active", DEFAULT_MAP), "maps": out}
 
     def do_GET(self):
@@ -234,11 +255,18 @@ class Handler(SimpleHTTPRequestHandler):
                 width, depth = int(data.get("width", 0)), int(data.get("depth", 0))
             except (TypeError, ValueError):
                 width = depth = 0
+            try:
+                spacing = float(data.get("spacing", 1.0))
+            except (TypeError, ValueError):
+                spacing = 0.0
             if not name:
                 return self._json({"error": "give it a name"}, 400)
-            if any(v < TILE or v > MAX_SIZE or v % TILE for v in (width, depth)):
-                return self._json({"error": "width and depth: %d to %d m, in steps of %d" % (TILE, MAX_SIZE, TILE)}, 400)
-            return self._json({"ok": True, "id": new_map(name, width, depth)})
+            if spacing not in SPACINGS:
+                return self._json({"error": "spacing: one of %s m" % ", ".join("%g" % s for s in SPACINGS)}, 400)
+            t = int(tile(spacing))
+            if any(v < t or v > MAX_SIZE or v % t for v in (width, depth)):
+                return self._json({"error": "width and depth: %d to %d m, in steps of %d (at %g m a vertex)" % (t, MAX_SIZE, t, spacing)}, 400)
+            return self._json({"ok": True, "id": new_map(name, width, depth, spacing)})
         if path == "/api/maps/play":
             data = self._body()
             reg = read_registry()

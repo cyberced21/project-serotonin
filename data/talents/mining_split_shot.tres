@@ -10,4 +10,4 @@ milestone = 20
 style = &"breaker"
 style_name = "Breaker"
 display_name = "Split shot"
-text = "A crack-tip hit can split the rock clean in two, both halves dropping their ore at once."
+text = "Ore comes loose one strike sooner, and 1 in 4 pries drop a second chunk."

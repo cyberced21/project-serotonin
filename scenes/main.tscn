@@ -111,6 +111,7 @@
 [ext_resource type="PackedScene" path="res://models/country/bench.glb" id="pl_bench"]
 [ext_resource type="PackedScene" path="res://models/country/lilypad.glb" id="pl_lily"]
 [ext_resource type="PackedScene" path="res://models/country/rock_path_round_small.glb" id="pl_stone"]
+[ext_resource type="Script" path="res://scripts/quarry_basin/quarry_basin.gd" id="qb_basin"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_water"]
 render_priority = 0
@@ -2527,6 +2528,9 @@ environment = NodePath("../WorldEnvironment")
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector3(121.5, 0.1, 114.5)
 rotation = Vector3(0, 0.95, 0)
+
+[node name="QuarryBasin" type="Node3D" parent="."]
+script = ExtResource("qb_basin")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 script = ExtResource("2_hud")

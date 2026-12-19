@@ -80,7 +80,7 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_whetbench")])
 script = ExtResource("4_effect")
 stat = &"mine_timber"
 value = 0.25
-text = "The mine's timber costs a quarter less"
+text = "The canyon's timber projects cost a quarter less timber"
 
 [sub_resource type="Resource" id="Addon_timberslide"]
 script = ExtResource("9_addon")

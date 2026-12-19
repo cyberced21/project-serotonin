@@ -1,0 +1,195 @@
+extends SceneTree
+## Pictures of the long valley (plans/valley.md) and its frame rate, in a fresh world on it, at
+## midday, on a throwaway save root:
+##   godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/valley_shots.gd -- --map=valley --save-root=user://valley_shots --out=<folder>
+## Add `--only=green,pass` for just those views, `--no-fps` to skip the timing. Views are given in
+## the design's frame (tools/valley/make_layout.py: world = local + OFF). The timing stands at a few
+## spots with vsync off for 5 s each and prints the average frame rate, the slowest 1% of frames
+## and the draw calls. (No game class names: an -s script compiles before the autoloads exist.)
+
+const OFF := Vector3(-86.0, 0.0, -210.0)
+
+var player: CharacterBody3D
+var terrain: Node
+var out := ""
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for autoload in ["GraphicsSettings", "Settings"]:
+		root.get_node(autoload).set("persist", false)  # never write the player's settings.cfg
+	var only := ""
+	var fps := true
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = a.trim_prefix("--only=")
+		elif a.begins_with("--out="):
+			out = a.trim_prefix("--out=")
+		elif a == "--no-fps":
+			fps = false
+	if out == "":
+		out = ProjectSettings.globalize_path("user://valley_shots")
+	DirAccess.make_dir_recursive_absolute(out)
+	var t0 := Time.get_ticks_msec()
+	root.get_node("Worlds").call("play_fresh")
+	await process_frame
+	while get_first_node_in_group("player") == null:
+		await process_frame
+	player = get_first_node_in_group("player") as CharacterBody3D
+	while player.process_mode == Node.PROCESS_MODE_DISABLED and Time.get_ticks_msec() - t0 < 60000:
+		await process_frame
+	print("LOAD valley in, player let go after %d ms" % (Time.get_ticks_msec() - t0))
+	await _wait(2.0)
+	terrain = get_first_node_in_group("terrain")
+	player.set_physics_process(false)
+	var day_night := root.get_node("DayNight")
+	day_night.set("time", load("res://scripts/villager_day.gd").call("time_at", 12.0))
+	day_night.set("frozen", true)
+	await _wait(1.0)
+
+	# [name, eye (local x, height over the ground or a negative world y, local z), look at (local x, world y or 0 for the ground, local z)]
+	var views := [
+		["pass", Vector3(182, 0, 452), Vector3(150, 0, 214)],
+		["air_south", Vector3(160, 110, 540), Vector3(150, 0, 230)],
+		["air_west", Vector3(-30, 120, 230), Vector3(170, 0, 220)],
+		["air_north", Vector3(150, 120, -10), Vector3(150, 0, 300)],
+		["village_air", Vector3(140, 60, 290), Vector3(140, 0, 214)],
+		["green", Vector3(140, 0, 244), Vector3(140, 4, 200)],
+		["green_from_hall", Vector3(150, 0, 196), Vector3(132, 2, 226)],
+		["lane_west", Vector3(124, 0, 214), Vector3(70, 3, 214)],
+		["canyon_gap", Vector3(92, 0, 210), Vector3(50, -4, 250)],
+		["canyon_rim", Vector3(80, 0, 300), Vector3(40, -6, 220)],
+		["canyon_floor", Vector3(40, -2.0, 250), Vector3(38, 2, 150)],
+		["lane_east_bridge", Vector3(196, 0, 220), Vector3(214, 3, 212)],
+		["mill", Vector3(184, 0, 266), Vector3(198, 3, 278)],
+		["river_down", Vector3(206, 0, 250), Vector3(170, 0, 400)],
+		["lake_falls", Vector3(156, 0, 150), Vector3(140, 10, 70)],
+		["frostpeak", Vector3(120, 0, 160), Vector3(64, 40, 46)],
+		["goldmeadow", Vector3(150, 0, 322), Vector3(116, 0, 372)],
+		["pinewood_edge", Vector3(222, 0, 230), Vector3(262, 14, 210)],
+		["haven", Vector3(232, 0, 208), Vector3(244, 6, 196)],
+		["east_ridge_view", Vector3(266, 0, 250), Vector3(120, 0, 214)],
+		# close looks: the canyon's village-side rim, the river's low end, the north edge
+		["rim_along", Vector3(86, 4, 330), Vector3(70, 0, 260)],
+		["rim_from_canyon", Vector3(48, 6, 300), Vector3(76, 6, 300)],
+		["rim_top_down", Vector3(72, 45, 301), Vector3(72, 0, 300)],
+		["rim_gap", Vector3(100, 3, 230), Vector3(62, 0, 200)],
+		["river_end", Vector3(170, 4, 360), Vector3(190, 0, 395)],
+		["pass_road_south", Vector3(150, 3, 360), Vector3(182, 6, 446)],
+		["north_end", Vector3(150, 2, 120), Vector3(150, 20, 0)],
+		["green_benches", Vector3(130, 0, 222), Vector3(146, 3, 210)],
+		["baker_garden", Vector3(110, 1, 200), Vector3(118, 3, 190)],
+		["barn_ricks", Vector3(120, 2, 290), Vector3(115, 3, 268)],
+		["haven_ruin", Vector3(236, 2, 210), Vector3(246, 6, 194)],
+	]
+	if "--survey" in OS.get_cmdline_user_args():  # (the whole valley, a look down from 22 m every 40 m: s_<x>_<z>)
+		views = []
+		for z in range(20, 460, 40):
+			for x in range(20, 300, 40):
+				views.append(["s_%03d_%03d" % [x, z], Vector3(x, 22, z + 30), Vector3(x, 0, z)])
+		fps = false
+	if only != "":
+		views = views.filter(func(v: Array) -> bool: return v[0] in only.split(","))
+	for v in views:
+		_view(v[1], v[2])
+		await _wait(1.5)
+		await _shot(v[0])
+	if fps:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+		var spots := [["green", Vector3(140, 0, 244), Vector3(140, 4, 200)],
+				["pass", Vector3(182, 0, 452), Vector3(150, 0, 214)],
+				["canyon_rim", Vector3(80, 0, 300), Vector3(40, -6, 220)],
+				["pinewood_edge", Vector3(222, 0, 230), Vector3(262, 14, 210)],
+				["lake_falls", Vector3(156, 0, 150), Vector3(140, 10, 70)],
+				["east_ridge_view", Vector3(266, 0, 250), Vector3(120, 0, 214)]]
+		if String(load("res://scripts/maps.gd").call("current")) == "hearthvale":  # (to compare: tools/world_shots.gd's spots)
+			spots = [["hv_green", Vector3(214, 0, 360), Vector3(214, 1.5, 330)],
+					["hv_quarry_rim", Vector3(24, 0, 274), Vector3(214, 0, 338)],
+					["hv_pinewood", Vector3(142, 0, 102), Vector3(162, 0, 78.5)],
+					["hv_rim_east", Vector3(416, 0, 338), Vector3(214, 0, 338)]]
+		for v in spots:
+			_view(v[1], v[2])
+			await _wait(2.0)
+			await _time(v[0])
+	quit()
+
+
+func _view(at: Vector3, look: Vector3) -> void:
+	var eye := at + OFF
+	eye.y = at.y if at.y < 0.0 else _h(eye) + at.y
+	var to := look + OFF
+	if look.y == 0.0:
+		to.y = _h(to) + 1.0
+	player.global_position = eye
+	var d := to - eye
+	player.rotation.y = atan2(-d.x, -d.z)
+	var pitch := atan2(to.y - (eye.y + 1.6), Vector2(d.x, d.z).length())
+	player.set("_pitch", pitch)
+	(player.get("head") as Node3D).rotation.x = pitch
+	player.call("reset_physics_interpolation")
+
+
+func _h(p: Vector3) -> float:
+	var h: float = terrain.get("data").call("get_height", p)
+	return 0.0 if is_nan(h) else h
+
+
+func _shot(name: String) -> void:
+	var hidden: Array[CanvasLayer] = []
+	for layer in root.find_children("*", "CanvasLayer", true, false):
+		if layer.visible:
+			layer.visible = false
+			hidden.append(layer)
+	await process_frame
+	await process_frame
+	root.get_texture().get_image().save_jpg("%s/%s.jpg" % [out, name], 0.85)
+	print("SHOT ", name)
+	for layer in hidden:
+		layer.visible = true
+
+
+func _time(name: String) -> void:
+	var times := PackedFloat32Array()
+	var last := Time.get_ticks_usec()
+	var end := last + 5_000_000
+	var draws := 0.0
+	var prims := 0.0
+	var cpu := 0.0
+	var gpu := 0.0
+	var proc := 0.0
+	var phys := 0.0
+	var vp := root.get_viewport_rid()
+	while Time.get_ticks_usec() < end:
+		await process_frame
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		var now := Time.get_ticks_usec()
+		times.append((now - last) / 1000.0)
+		last = now
+		draws = maxf(draws, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		prims = maxf(prims, Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var total := 0.0
+	for t in times:
+		total += t
+	var sorted := times.duplicate()
+	sorted.sort()
+	var worst := sorted.slice(int(sorted.size() * 0.99))
+	var low := 0.0
+	for t in worst:
+		low += t / worst.size()
+	var n := float(times.size())
+	print("FPS %-16s avg %5.1f fps (%.2f ms), slowest 1%% %.1f ms (%.0f fps), worst %.1f ms, %d draw calls, %.1fM triangles" % [
+		name, 1000.0 * n / total, total / n, low, 1000.0 / low, sorted[sorted.size() - 1], draws, prims / 1e6])
+	print("    render cpu %.1f ms, gpu %.1f ms, process %.1f ms, physics %.1f ms" % [cpu / n, gpu / n, proc / n, phys / n])
+
+
+func _wait(seconds: float) -> void:
+	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end:
+		await process_frame

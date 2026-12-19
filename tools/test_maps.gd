@@ -4,6 +4,7 @@ extends SceneTree
 ##   - another map's files are under data/maps/<id>/ (its editor pictures under tools/map_editor/maps/)
 ##   - Main on Hearthvale is left as it is; on another map its terrain reads that map's land and its
 ##     Layout holds that map's baked layout (none yet: empty), and the layout read is that map's
+##   - each map's vertex spacing (1 m unless its layout says): its tiles, and Main's terrain uses it
 ##   godot --headless --path . -s res://tools/test_maps.gd -- --save-root=user://tool_worlds
 ## (No game class names: an -s script compiles before the autoloads exist.)
 
@@ -67,5 +68,17 @@ func _main_on_maps() -> void:
 	_check(String(main.get_node("Terrain3D").get("data_directory")) == "res://data/maps/not_made_yet/terrain", "on another map, the terrain reads that map's land")
 	_check(main.get_node("Layout").get_child_count() == 0, "on a map not baked yet, Main's Layout holds nothing of Hearthvale's")
 	_check(MapsC.layout() == "res://data/maps/not_made_yet/layout.json", "the layout read is that map's")
+	_check(is_equal_approx(float(main.get_node("Terrain3D").get("vertex_spacing")), 1.0), "a map that doesn't say has 1 m between its vertices")
+	main.free()
+
+	# (a map with its own spacing, plans/valley.md "Finer land": its world as if read from its layout)
+	MapsC.use(&"finer_test")
+	MapsC._world_of = &"finer_test"
+	MapsC._world_cache = {"size": [384, 512], "origin": [-128, -256], "spacing": 0.5}
+	_check(MapsC.spacing() == 0.5 and MapsC.tile() == 128.0, "a 0.5 m map's tiles are 128 m (%s, %s)" % [MapsC.spacing(), MapsC.tile()])
+	main = scene.instantiate()
+	Anchors.use_map(main)
+	_check(is_equal_approx(float(main.get_node("Terrain3D").get("vertex_spacing")), 0.5), "on a 0.5 m map, Main's terrain has its vertices 0.5 m apart")
 	main.free()
 	MapsC.use(MapsC.DEFAULT)
+	_check(MapsC.spacing() == 1.0 and MapsC.tile() == 256.0, "Hearthvale's vertices are 1 m apart, its tiles 256 m (%s, %s)" % [MapsC.spacing(), MapsC.tile()])

@@ -18,10 +18,12 @@ const PLOT_CLEAR := 2.0
 const NEAR_PLAYER := 20.0
 
 ## Rosa's basket goes at the wood's corner nearest this (world x/z): the field road comes in there.
-const KIT_NEAR := Vector2(268, 252)
+const KIT_NEAR := Vector2(268, 252)  # (Hearthvale's road in; a map's layout can give its own "kit")
 
 ## The wood's outline (the patch's polygon, world x/z): where you may till.
 @export var zone := PackedVector2Array()
+## Where the basket goes near (world x/z), from the layout's "kit"; NaN: KIT_NEAR.
+@export var kit_near := Vector2(NAN, NAN)
 
 var plots: FarmPlots
 
@@ -44,9 +46,10 @@ func _place_kit() -> void:
 	var mid := Vector2.ZERO
 	for q in zone:
 		mid += q / zone.size()
+	var near := KIT_NEAR if is_nan(kit_near.x) else kit_near
 	var best := zone[0]
 	for q in zone:
-		if q.distance_to(KIT_NEAR) < best.distance_to(KIT_NEAR):
+		if q.distance_to(near) < best.distance_to(near):
 			best = q
 	var at := best + (best - mid).normalized() * 2.5
 	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D

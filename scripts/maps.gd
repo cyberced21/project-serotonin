@@ -10,8 +10,11 @@ extends RefCounted
 
 const REGISTRY := "res://data/maps.json"
 const DEFAULT := &"hearthvale"
-## The land's tiles (Terrain3D regions of 256 vertices, 1 m apart): a map is a whole number of them.
-const TILE := 256
+## Terrain3D's regions: this many vertices a side, `spacing()` m apart (a tile, tile() m: a map is a
+## whole number of them each way).
+const REGION_VERTICES := 256
+## Hearthvale's tile (m), at its 1 m spacing: other maps' are tile().
+const TILE := REGION_VERTICES
 ## Hearthvale's files, where they were before there were other maps.
 const HEARTHVALE := {
 	"layout": "res://data/layout/hearthvale.json",
@@ -81,17 +84,30 @@ static func path(what: String, id: StringName = &"") -> String:
 	return ""
 
 
-## The current map's width and depth (m): its layout's `world.size`, a whole number of TILE m
-## tiles each way (Hearthvale, from before maps had one: 768 x 768).
-static func size() -> Vector2i:
-	var s: Array = _world().get("size", [768, 768])
+## The current map's width and depth (m): its layout's `world.size`, a whole number of tile() m
+## tiles each way (Hearthvale, from before maps had one: 768 x 768). Like origin(), spacing() and
+## tile(): the world of layout `file` instead, if given (a tool's `--layout=`).
+static func size(file := "") -> Vector2i:
+	var s: Array = _world(file).get("size", [768, 768])
 	return Vector2i(int(s[0]), int(s[1]))
 
 
 ## Where the current map starts: its north-west corner, on the tile grid (Hearthvale's: -256, -256).
-static func origin() -> Vector2:
-	var o: Array = _world().get("origin", [-256, -256])
+static func origin(file := "") -> Vector2:
+	var o: Array = _world(file).get("origin", [-256, -256])
 	return Vector2(float(o[0]), float(o[1]))
+
+
+## How far apart the current map's terrain vertices are (m): its layout's `world.spacing` (plans/valley.md,
+## "Finer land"), 1 m if it doesn't say (Hearthvale). Main's Terrain3D and the generator both use it.
+static func spacing(file := "") -> float:
+	return float(_world(file).get("spacing", 1.0))
+
+
+## The current map's tiles (m): a Terrain3D region, REGION_VERTICES vertices spacing() m apart
+## (Hearthvale's 256 m, a 0.5 m map's 128 m). The map's size and origin are whole numbers of them.
+static func tile(file := "") -> float:
+	return REGION_VERTICES * spacing(file)
 
 
 ## Whether `p` (world XZ) is on the current map.
@@ -103,7 +119,9 @@ static var _world_cache: Dictionary = {}
 static var _world_of: StringName = &""
 
 
-static func _world() -> Dictionary:
+static func _world(file := "") -> Dictionary:
+	if file != "":
+		return read_layout(file).get("world", {})
 	if _world_of != current():
 		_world_of = current()
 		_world_cache = read_layout().get("world", {})
