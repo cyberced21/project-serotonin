@@ -103,15 +103,17 @@ func height(w: Vector2) -> float:
 	# above the floor's ends: climbing to the north and south edges
 	if z < _north:
 		h = maxf(h, fl + (_north - z) * 0.35)
+	var edge_h := _edge
 	if z > _south:
 		var climb := (z - _south) * 0.18
-		if _pass.w > 0.0:  # the saddle the road comes in over
+		if _pass.w > 0.0:  # the saddle the road comes in over (out to the map's edge: the edge hills part for it)
 			var s := smoothstep(_pass.w, _pass.w + 30.0, absf(x - _pass.x))
 			climb = lerpf(minf(climb, _pass.z - fl), climb, s)
+			edge_h = lerpf(_pass.z, _edge, s)
 		h = maxf(h, fl + climb)
 	# the map's edge rising into high hills all round
 	var edge_d := minf(minf(x - _min.x, _max.x - x), minf(z - _min.y, _max.y - z))
-	h = maxf(h, lerpf(_edge, h, smoothstep(0.0, 30.0, edge_d)))
+	h = maxf(h, lerpf(edge_h, h, smoothstep(0.0, 40.0, edge_d)))
 	# rougher the higher it is above the floor: the ridges' tops and flanks
 	var above := clampf((h - fl) / 20.0, 0.0, 1.0)
 	h += _noise.get_noise_2dv(w) * (0.6 + 3.0 * above)

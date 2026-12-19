@@ -72,7 +72,25 @@ func _run() -> void:
 		["pinewood_edge", Vector3(222, 0, 230), Vector3(262, 14, 210)],
 		["haven", Vector3(232, 0, 208), Vector3(244, 6, 196)],
 		["east_ridge_view", Vector3(266, 0, 250), Vector3(120, 0, 214)],
+		# close looks: the canyon's village-side rim, the river's low end, the north edge
+		["rim_along", Vector3(86, 4, 330), Vector3(70, 0, 260)],
+		["rim_from_canyon", Vector3(48, 6, 300), Vector3(76, 6, 300)],
+		["rim_top_down", Vector3(72, 45, 301), Vector3(72, 0, 300)],
+		["rim_gap", Vector3(100, 3, 230), Vector3(62, 0, 200)],
+		["river_end", Vector3(170, 4, 360), Vector3(190, 0, 395)],
+		["pass_road_south", Vector3(150, 3, 360), Vector3(182, 6, 446)],
+		["north_end", Vector3(150, 2, 120), Vector3(150, 20, 0)],
+		["green_benches", Vector3(130, 0, 222), Vector3(146, 3, 210)],
+		["baker_garden", Vector3(110, 1, 200), Vector3(118, 3, 190)],
+		["barn_ricks", Vector3(120, 2, 290), Vector3(115, 3, 268)],
+		["haven_ruin", Vector3(236, 2, 210), Vector3(246, 6, 194)],
 	]
+	if "--survey" in OS.get_cmdline_user_args():  # (the whole valley, a look down from 22 m every 40 m: s_<x>_<z>)
+		views = []
+		for z in range(20, 460, 40):
+			for x in range(20, 300, 40):
+				views.append(["s_%03d_%03d" % [x, z], Vector3(x, 22, z + 30), Vector3(x, 0, z)])
+		fps = false
 	if only != "":
 		views = views.filter(func(v: Array) -> bool: return v[0] in only.split(","))
 	for v in views:

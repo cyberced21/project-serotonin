@@ -37,9 +37,11 @@ LANES = {  # the village's four lanes off the green, each to its exit
 }
 LANE_HALF = 3.0
 RIVER = [(178, 128), (192, 158), (204, 190), (212, 214), (210, 240), (206, 266), (196, 300),
-         (182, 338), (166, 378), (152, 420), (142, 470)]
+         (184, 338), (186, 374)]
 # the river steps down the valley in short cascades: a drop at each of these points (into RIVER)
-RIVER_STEPS = [2, 4, 6, 8]
+RIVER_STEPS = [2, 4, 6, 7]
+# and ends in a mere at the valley's low end, east of the pass road (it doesn't cut out through the hills)
+MERE = (190, 390, 15, 1.4)     # x, z, radius, depth
 LAKE = (168, 96, 34, 4.0)      # x, z, radius, depth
 
 # --- the village (plans/valley.md, "The village") -------------------------------------------------
@@ -68,10 +70,13 @@ CANYON = [(4, 96), (66, 100), (72, 200), (68, 330), (52, 392), (6, 396)]
 # the canyon inside it (BasinGenerator.configure): its floor's height, the mesas (x, z, radius,
 # top), the ramp from the gap down the east wall, and the cave into mesa 1 (x, over the floor, z, r)
 CANYON_FLOOR = -6.0
-MESAS = [(30, 368, 10, 5.0), (38, 150, 12, 9.0), (34, 244, 11, 8.0), (52, 302, 7, 6.0)]
-RAMP = [(76, 214), (66, 212), (60, 198), (58, 160)]
-CAVE = [(56, 0.4, 150, 1.7), (51, 0.4, 150, 1.7), (46, -0.4, 151, 1.8), (41, -1.6, 149, 1.9),
-        (36, -2.6, 150, 2.0), (31, -3.2, 151, 3.8), (27, -3.2, 149, 4.4)]
+# (the mesas stand well clear of the east wall: a real way past each, not a slot)
+MESAS = [(26, 366, 9, 5.0), (30, 150, 12, 9.0), (28, 248, 10, 8.0), (40, 302, 7, 6.0)]
+# (the ramp hugs the east wall, its inner side cut into the rim, and comes down gently northwards:
+# away from the wall it'd stand as a causeway with a slot behind it)
+RAMP = [(76, 214), (68, 212), (64, 198), (62, 172), (60, 144), (58, 120)]
+CAVE = [(48, 0.4, 150, 1.7), (43, 0.4, 150, 1.7), (38, -0.4, 151, 1.8), (33, -1.6, 149, 1.9),
+        (28, -2.6, 150, 2.0), (23, -3.2, 151, 3.8), (19, -3.2, 149, 4.4)]
 # the falls (plans/valley.md, "North"): Hearthvale's Frostveil set (the tarn on the shoulder, its
 # shore, the gorge the falls drop down, the pool at their foot and the Veiled Hollow behind them)
 # moved here whole: its pool's middle lands on FALLS_POOL, everything FALLS_DROP m lower. The
@@ -257,7 +262,7 @@ def main():
         "east": [[round(x + OFF[0], 2), round(z + OFF[1], 2), h] for x, z, h in EAST_CREST],
         "west_slope": 12.0, "east_slope": 45.0,
         "gaps": [[round(GAP[0] + OFF[0], 2), round(GAP[1] + OFF[1], 2), GAP[2]]],
-        "edge": 30.0,
+        "edge": 37.0,  # (the hills round the map's edge: as high as they go under the snow line, 40 m)
         "peak": [round(PEAK[0] + OFF[0], 2), round(PEAK[1] + OFF[1], 2), PEAK[2], PEAK[3]],
         "pass": [round(PASS[0] + OFF[0], 2), round(PASS[1] + OFF[1], 2), PASS[2], PASS[3]],
         "north": round(60 + OFF[1], 2), "south": round(400 + OFF[1], 2),
@@ -274,6 +279,9 @@ def main():
         {"id": "river", "name": "The river", "type": "river", "width": 4, "depth": 1.2, "fish": True, "vale": 6,
          "points": [w(p) for p in RIVER], "steps": RIVER_STEPS,
          "levels": [round(min(floor_at(RIVER[i][1]), lake_level) - 0.6, 2) for i in [0] + RIVER_STEPS]},
+        {"id": "mere", "name": "The mere", "type": "pond", "shape": "circle", "center": w(MERE[:2]), "radius": MERE[2],
+         "depth": MERE[3], "level": round(floor_at(RIVER[RIVER_STEPS[-1]][1]) - 0.6, 2), "fish": ["perch", "perch", "trout"],
+         "lilies": 10, "reeds": 14, "stones": 8, "seed": 33},
     ]
     falls, cave, falls_path = moved_falls(hearth, lake_level)
     terrain += falls

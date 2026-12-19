@@ -366,8 +366,16 @@ func _run() -> void:
 		if Maps.current() == Maps.DEFAULT:  # (main.tscn's own resource nodes are Hearthvale's)
 			_rebake_nodes(h)
 		var applied := FileAccess.open(TERRAIN_APPLIED, FileAccess.WRITE)  # (the editor re-runs this when either changes)
-		applied.store_string(JSON.stringify({"terrain": _layout_terrain, "caves": _layout_caves, "anchors": LayoutAnchors.anchors(), "areas": WorldMap.areas(),
-				"walkways": VillagePaths.walkways(_layout_path)}))
+		var record := {"terrain": _layout_terrain, "caves": _layout_caves, "anchors": LayoutAnchors.anchors(), "areas": WorldMap.areas(),
+				"walkways": VillagePaths.walkways(_layout_path)}
+		if Maps.current() != Maps.DEFAULT:  # (the ground under each anchored thing: LayoutAnchors stands it there before it's ready)
+			var heights := {}
+			for a in LayoutAnchors.anchors():
+				var y: float = terrain.data.get_height(Vector3(float(a["at"][0]), 0, float(a["at"][1])))
+				if not is_nan(y):
+					heights[String(a["id"])] = snappedf(y, 0.01)
+			record["heights"] = heights
+		applied.store_string(JSON.stringify(record))
 		applied.close()
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DATA_DIR))
 		terrain.data.save_directory(DATA_DIR)

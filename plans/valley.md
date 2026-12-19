@@ -137,5 +137,24 @@ and its land hash is unchanged.
   and the frame rate averages 96–149 fps. The slowest 1% of frames are at 53–78 fps (45 on the
   green, timed first, as the world settled in). Hearthvale in the same test: 68–103 fps average,
   slowest 1% at 20–55 fps.
-- **Not done yet:** the picks for the clock tower's look and for smoke and lit windows. Playing it.
+- **First playtest (2026-12-18):** the mining felt nice, but the world looked broken. A survey from
+  above (`valley_shots.gd -- --survey`, a look down every 40 m), the world audit (`audit_world.gd
+  -- --map=valley`) and cross-sections (`tools/probe_section.gd`) found these, all fixed:
+  - **Things off by the green's 3 m:** the gardens and the barn's ricks floated 2.9 m up (they
+    settled, then their building settled up from Hearthvale's 0 m and carried them), and the
+    green's benches and crates were buried 3 m (the green doesn't settle). The generator now
+    records the ground under each anchor (`heights` in the map's applied file), and LayoutAnchors
+    stands each thing there before it's ready (`ground_heights()`). Hearthvale is unchanged.
+  - **The river cut the southern hill in half,** out past the pass in a deep slot. It now ends in a
+    mere at the valley's low end, east of the pass road, so there's no second bridge.
+  - **The canyon's ramp** stood as a causeway with a slot behind it, which read as a thin wall
+    inside the canyon. It now hugs the east wall, cut into the rim, coming down about 10 m over
+    100 m. **The mesas** stood 3 m off that wall; now there's a real way past each.
+  - **The map's edge:** the flat land past it is gone (Terrain3D's background plane is off on
+    other maps), and the edge hills rise to 37 m, under the 40 m snow line, over 40 m, parting
+    for the pass road.
+  The audit's leftovers are window glass, two tavern bottles, one bed of haven flowers and the
+  canyon's hanging lamps, as in Hearthvale.
+- **Not done yet:** the picks for the clock tower's look and for smoke and lit windows. Playing it
+  again.
 
