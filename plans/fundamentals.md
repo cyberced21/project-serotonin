@@ -182,7 +182,8 @@ work digging builds on).
      `--map=hearthvale` for it (run_tests.py passes it).
    - **Where we stopped (pick up here another day):**
      1. Play v0.27 / the fixed valley and gather comments.
-     2. Picks on a page: the clock tower's look on the green; chimney smoke and lit windows.
+     2. Picks on a page: the clock tower's look on the green (done 2026-12-19: the stone keep,
+        branch `clock-tower`); chimney smoke and lit windows (still to do: needs in-game shots).
      3. Optional valley polish: rough up the canyon's straight walls, the haven path's 49% climb,
         the design's open questions (ridge heights, rich digging spots, groves and outcrops,
         paths up the ridges for the views).
@@ -194,7 +195,7 @@ work digging builds on).
 8. **Wildlife.**
 9. **Villagers.**
 
-The Goldmeadow farm (H4, its own branch) was placed on the 768 m map; step 5 moves it.
+The Goldmeadow farm (H4) is in the valley and on main since v0.28 (2026-12-19).
 
 ## Still to decide
 

@@ -2131,6 +2131,18 @@
 			"yaw": 0.0
 		},
 		{
+			"id": "clock_tower",
+			"type": "clock_tower",
+			"name": "The clock tower",
+			"pad": 5.0,
+			"at": [
+				61.0,
+				-4.0
+			],
+			"yaw": -41.2,
+			"area": "village"
+		},
+		{
 			"at": [
 				110.0,
 				68.0

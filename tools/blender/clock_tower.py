@@ -2,13 +2,14 @@
 ridges). Its own building, standing from day one, in four looks to pick from on a page:
 
     blender -b -P tools/blender/clock_tower.py -- models art/palette.json render OUT_DIR [look ...]
-    blender -b -P tools/blender/clock_tower.py -- models art/palette.json export LOOK
+    blender -b -P tools/blender/clock_tower.py -- models art/palette.json export stone
 
 `render` writes OUT_DIR/<look>_close.png (three-quarter view, the tier-2 village round it, a person for
 scale) and <look>_pass.png (from the pass, 230 m off and 25 m up, at the game's 75 degree field of
 view, 1920 x 1080: crop its middle to see the pixels the tower really gets). The look `today` is
 the Grand Hall's bell tower as it is (tier 3 only).
-`export` writes models/village/clock_tower.gltf (pieces T1_*, like a one-tier building).
+`export` writes models/village/fx_clock_tower.gltf (pieces T1_*: a Fixture, data/layout/catalog.json
+"clock_tower"). Picked 2026-12-19: stone.
 
 The tower is centred on the origin, door at -Y, like every building. Kit walls are 2 m wide, 3 m tall.
 """
@@ -219,7 +220,7 @@ def build(look):
 
 
 def export():
-    kb.export_kit_building("clock_tower")
+    kb.export_kit_building("fx_clock_tower")
 
 
 def palette_material():

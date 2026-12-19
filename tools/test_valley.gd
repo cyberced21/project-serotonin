@@ -73,9 +73,10 @@ func _village() -> void:
 	var off_level := PackedStringArray()
 	var pads: Array = []
 	for a: Dictionary in layout.get("anchors", []):
-		var n := main.get_node_or_null(NodePath(String(a["node"]))) as Node3D
+		var path := String(a.get("node", "Village/" + String(a["id"])))  # (an added building's, as LayoutAnchors makes it)
+		var n := main.get_node_or_null(NodePath(path)) as Node3D
 		if n == null:
-			_check(false, "anchor %s has its node %s" % [a["id"], a["node"]])
+			_check(false, "anchor %s has its node %s" % [a["id"], path])
 			continue
 		var at := Vector2(float(a["at"][0]), float(a["at"][1]))
 		if Vector2(n.global_position.x, n.global_position.z).distance_to(at) > 0.2 or not n.visible:
@@ -108,6 +109,22 @@ func _village() -> void:
 		var n := main.get_node_or_null(path) as Node3D
 		_check(n == null or not n.visible, "%s is left out" % path)
 	var green := Vector2(140, 214) + OFF
+	# the clock tower: the landmark on the green, standing from day one, over every roof
+	var tower := main.get_node_or_null("Village/clock_tower") as Node3D
+	_check(tower != null and tower.visible, "the clock tower stands in the village")
+	if tower:
+		var base := tower.global_position
+		_check(Vector2(base.x, base.z).distance_to(green) < 16.0, "by the green (%.0f m off)" % Vector2(base.x, base.z).distance_to(green))
+		var rise := _top(tower) - base.y
+		var roof := -INF
+		var tallest := ""
+		for n: Node in get_nodes_in_group("building") + get_nodes_in_group("fixture"):
+			if n != tower and n is Node3D and (n as Node3D).is_visible_in_tree():
+				var r := _top(n) - (n as Node3D).global_position.y
+				if r > roof:
+					roof = r
+					tallest = n.name
+		_check(rise > 18.0 and rise > roof * 1.6, "it rises %.1f m, well over the tallest roof (%s, %.1f m)" % [rise, tallest, roof])
 	var at := Vector2(player.global_position.x, player.global_position.z)
 	_check(at.distance_to(green) < 40.0, "you start by the green (%.0f m off)" % at.distance_to(green))
 
@@ -142,6 +159,16 @@ func _water_and_wood() -> void:
 	for n in get_nodes_in_group("forest_stand"):
 		trees += int(n.call("size"))
 	_check(trees > 300 or get_nodes_in_group("forest_stand").is_empty(), "the Pinewood stand has its trees (%d)" % trees)
+
+
+## The highest point of what `n` shows (its meshes' world boxes).
+func _top(n: Node) -> float:
+	var top := -INF
+	for m: Node in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.is_visible_in_tree() and mi.mesh:
+			top = maxf(top, (mi.global_transform * mi.get_aabb()).end.y)
+	return top
 
 
 func _check(ok: bool, what: String) -> void:

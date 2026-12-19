@@ -57,6 +57,13 @@ VILLAGE = {
     "chapel": (160, 168, "lane_north"), "empty_cottage": (121, 172, "lane_north"),
     "empty_cottage_2": (121, 156, "lane_north"), "empty_cottage_3": (159, 150, "lane_north"),
     "pump": (140, 214, None), "green": (140, 214, None), "allotments": (110, 152, None),
+    "clock_tower": (147, 206, "green"),  # (the green's north-east corner: clear of the walks, moves nothing)
+}
+# the valley's own buildings, not Hearthvale's: added ones (a `type` from data/layout/catalog.json)
+ADDED = {
+    # the landmark on the green, seen from the pass, the canyon and the ridges (the stone keep,
+    # picked 2026-12-19; tools/blender/clock_tower.py)
+    "clock_tower": {"id": "clock_tower", "type": "clock_tower", "name": "The clock tower", "pad": 5.0},
 }
 PLACES = {"watermill": (196, 278, 180), "orchard": (122, 128, 0), "haven": (244, 196, 0)}
 
@@ -235,6 +242,7 @@ def moved_falls(hearth, lake_level):
 def main():
     hearth = json.load(open(HEARTH, encoding="utf-8"))
     by_id = {a["id"]: a for a in hearth["anchors"]}
+    by_id.update(ADDED)
     pads = {k: float(by_id[k].get("pad", 4.0)) for k in VILLAGE}
     pads["green"] = 0.0
     pos = settle(pads)

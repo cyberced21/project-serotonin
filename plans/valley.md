@@ -155,6 +155,12 @@ and its land hash is unchanged.
     for the pass road.
   The audit's leftovers are window glass, two tavern bottles, one bed of haven flowers and the
   canyon's hanging lamps, as in Hearthvale.
-- **Not done yet:** the picks for the clock tower's look and for smoke and lit windows. Playing it
+- **Clock tower (picked 2026-12-19):** B, the stone keep, on the page
+  https://claude.ai/artifact/KixdWQAR9AqeDPpdt6WRgo. Its own building, standing from day one at the
+  green's north-east corner (design (147, 206), turned to the green), 21.6 m to the vane against the
+  chapel's 9.3 m. Made by tools/blender/clock_tower.py (`export stone`), an added building
+  (catalog `clock_tower`, anchor in tools/valley/make_layout.py ADDED): Hearthvale is untouched.
+  Placed where it moves no other building and clears every walk. test_valley checks it.
+- **Not done yet:** the pick for smoke and lit windows (needs in-game day and dusk shots). Playing it
   again.
 
