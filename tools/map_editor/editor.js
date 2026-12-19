@@ -838,16 +838,24 @@ const Editor = (() => {
 		document.title = `${E.mapInfo().name}: map editor`;
 		document.getElementById("maps").onclick = () => { refreshMaps(); dlg.showModal(); };
 		document.getElementById("closemaps").onclick = () => dlg.close();
-		for (const id of ["newwidth", "newdepth"]) {
-			const s = document.getElementById(id);
-			for (let v = 256; v <= 2048; v += 256) s.append(el("option", { value: v }, `${v}`));
-			s.value = "768";
-		}
+		// sizes come in whole land tiles: 256 m at a point every 1 m, 128 m at every 0.5 m (serve.py tile())
+		const sizes = () => {
+			const step = 256 * Number(document.getElementById("newspacing").value);
+			for (const [id, want] of [["newwidth", 384], ["newdepth", 512]]) {
+				const s = document.getElementById(id), had = Number(s.value) || want;
+				s.replaceChildren();
+				for (let v = step; v <= 2048; v += step) s.append(el("option", { value: v }, `${v}`));
+				s.value = String(Math.max(step, Math.round(had / step) * step));
+			}
+		};
+		document.getElementById("newspacing").onchange = sizes;
+		sizes();
 		document.getElementById("newmap").onclick = async () => {
 			const name = document.getElementById("newname").value.trim();
 			if (!name) { document.getElementById("newname").focus(); return; }
 			const r = await (await fetch("/api/maps/new", { method: "POST", headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ name, width: Number(document.getElementById("newwidth").value), depth: Number(document.getElementById("newdepth").value) }) })).json();
+				body: JSON.stringify({ name, width: Number(document.getElementById("newwidth").value), depth: Number(document.getElementById("newdepth").value),
+					spacing: Number(document.getElementById("newspacing").value) }) })).json();
 			if (!r.ok) { alert(r.error || "Couldn't make it."); return; }
 			E.openMap(r.id);
 		};

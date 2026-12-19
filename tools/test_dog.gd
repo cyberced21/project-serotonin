@@ -35,13 +35,18 @@ func _run() -> void:
 		return _finish()
 
 	# the village path, at a walk
-	var path: PackedVector2Array = load("res://scripts/world_map.gd").roads()[0]["pts"]
+	# (by its id: the street came first in the list once the village had one, and it ends by the jetty)
+	var path := PackedVector2Array()
+	for r: Dictionary in load("res://scripts/world_map.gd").roads():
+		if r["id"] == &"village_path":
+			path = r["pts"]
 	path.reverse()  # from the clearing
 	await _walk(path, 3.8, "the village path")
 	await _stop_and_sit()
 	await _gather()
-	# over the hills at a jog: the clearing west to the quarry's mountainside
-	await _walk(PackedVector2Array([Vector2(26, 64), Vector2(-14, 80), Vector2(-49, 90)]), 5.5, "over the hills")
+	# over the hills at a jog: below the clearing west to the quarry's mountainside (south of
+	# Veilwater, the Frostveil river, which the old line waded across at (17, 68))
+	await _walk(PackedVector2Array([Vector2(20, 98), Vector2(-14, 84), Vector2(-49, 92)]), 5.5, "over the hills")
 	await _teleport()
 	await _pet()
 	await _water()
@@ -104,12 +109,14 @@ func _water() -> void:
 				for s in c.get_children():
 					if s.get("fish") is Array:
 						schools.append(s)
-	_place(Vector3(38, 0, 364), Vector2(0, -1))
+	# Stillwater's south shore, as the map maker left it (radius 42 m round (39, 347)): dry at z 394,
+	# wading 0.2-0.95 m from z 388 to 382, too deep for him past 380
+	_place(Vector3(38, 0, 398), Vector2(0, -1))
 	await _seconds(5.0)
 	var max_depth := 0.0
 	var got_wet := false
 	var fled := 0
-	for target: Vector2 in [Vector2(38, 348), Vector2(38, 338)]:
+	for target: Vector2 in [Vector2(38, 386), Vector2(38, 376)]:
 		var from := Vector2(player.global_position.x, player.global_position.z)
 		await _walk_quiet(from, target, 2.0)
 		for i in 60 * 6:
@@ -126,7 +133,7 @@ func _water() -> void:
 	_check(max_depth <= 0.95, "...but waits where it's too deep for him (deepest %.2f m)" % max_depth)
 	_check(fled == 0, "fish don't flee from him (%d fleeing fish-frames)" % fled)
 	_shook = false
-	await _walk_quiet(Vector2(38, 338), Vector2(38, 368), 3.0)
+	await _walk_quiet(Vector2(38, 376), Vector2(38, 402), 3.0)
 	for i in 60 * 8:
 		await physics_frame
 		_shook = _shook or dog.get("state") == 5
@@ -145,7 +152,16 @@ func _swim_watch() -> void:
 	_check(d <= 0.95, "while you swim he stays out of the deep water (%.2f m)" % d)
 	_check(dog.get("state") == 1, "...sitting at the edge, watching you (state %s)" % dog.get("state"))  # State.SIT
 	player.set("swimming", false)
-	_place(Vector3(38, 0, 366), Vector2(0, -1))
+	# back on land on his side of the lake (he sits at whichever edge was nearest you: with
+	# Stillwater 84 m across, the far shore was too far to come and greet you in time)
+	var wb: GDScript = load("res://scripts/water_body.gd")
+	var out := Vector2(dog.global_position.x - 38, dog.global_position.z - 347).normalized()
+	var land := Vector2(dog.global_position.x, dog.global_position.z) + out * 6.0
+	for k in 20:
+		if wb.depth_at(self, Vector3(land.x, 0, land.y)) == 0.0:
+			break
+		land += out * 2.0
+	_place(Vector3(land.x, 0, land.y), -out)
 	var greeted := false
 	for i in 60 * 8:
 		await physics_frame
@@ -162,12 +178,13 @@ func _carry_lantern() -> void:
 	lamps.set("has_lantern", true)
 	lamps.call("set_lantern_lit", true)
 	var held: Node3D = player.get("lantern")
-	_place(Vector3(46, 0, 110), Vector2(0, -1))
+	# (east of the creek and of Veilwater, which crosses x 46 at z 88: dry all the way)
+	_place(Vector3(80, 0, 110), Vector2(0, -1))
 	await _seconds(3.0)
 	var in_mouth := dog.find_child("Lantern", true, false) as Node3D
 	_check(dog.call("carrying") and in_mouth and in_mouth.visible, "at night he carries the lantern in his mouth")
 	_check(not held.visible, "...and the one on your belt is gone")
-	await _walk_quiet(Vector2(46, 110), Vector2(46, 80), 3.0)
+	await _walk_quiet(Vector2(80, 110), Vector2(80, 80), 3.0)
 	var ahead := dog.global_position - player.global_position
 	_check(ahead.z < 0.0, "walking, he goes ahead of you to light the way (%.1f m ahead)" % -ahead.z)
 	# (headless can't capture the mouse, so the raise key never reaches the lantern: hold it up by hand)
@@ -192,16 +209,38 @@ func _hints() -> void:
 	for n in get_nodes_in_group("gatherable"):
 		var node := n as Node3D
 		if node.get("skill") == &"mining" and node.global_position.distance_to(Vector3(46, 0, 66)) < 30.0:
-			rock = node
-			break
+			# (on dry ground, where you stand by it too: Veilwater runs through near the clearing now)
+			var wb: GDScript = load("res://scripts/water_body.gd")
+			if wb.depth_at(self, node.global_position) == 0.0 and wb.depth_at(self, node.global_position + Vector3(4, 0, 3)) == 0.0:
+				rock = node
+				break
 	_check(rock != null, "(a rock in the clearing to hint at)")
 	if rock == null:
 		return
 	var piece := rock.find_children("*", "MeshInstance3D", true, false)
-	if rock.get("_fault_piece") == null and not piece.is_empty():
-		rock.set("_fault_piece", piece[0])  # (as if a fault had opened on it)
+	var stand_in: MeshInstance3D = null
+	if rock.get("_fault_piece") == null:  # (as if a fault had opened on it)
+		if piece.is_empty():  # (its pieces not built yet, out where you were: a stand-in, taken away after)
+			stand_in = MeshInstance3D.new()
+			rock.add_child(stand_in)
+			piece = [stand_in]
+		rock.set("_fault_piece", piece[0])
 	_place(rock.global_position + Vector3(4, 0, 3), Vector2(-1, 0))
 	await _seconds(2.0)
+	# everything else he might show you first (another rock, a find, fish) as if already shown:
+	# which he picked varied run to run, and then the hint's wait kept him from this one
+	var hinted: Dictionary = dog.get("_hinted")
+	for group in ["gatherable", "trophy_find", "fish_school"]:
+		for n in get_nodes_in_group(group):
+			if n != rock:
+				hinted[n.get_instance_id()] = true
+	hinted.erase(rock.get_instance_id())  # (and this one fresh, though he may have passed it earlier)
+	# and him within nosing range of it (he pops in behind you, 11 m off: past his 9 m)
+	var to_rock := Vector3(player.global_position.x - rock.global_position.x, 0, player.global_position.z - rock.global_position.z).normalized()
+	dog.global_position = rock.global_position + to_rock * 3.0
+	dog.global_position.y = _h(dog.global_position)
+	dog.set("_hint_at", Vector3.INF)
+	dog.set("_hint_look", Vector3.INF)
 	dog.set("_hint_wait", 0.0)
 	var sniffed := false
 	for i in 60 * 8:
@@ -209,7 +248,15 @@ func _hints() -> void:
 		var look: Vector3 = dog.get("_hint_look")  # (this rock, or another nearby with a fault of its own)
 		var near := look != Vector3.INF and Vector2(dog.global_position.x - look.x, dog.global_position.z - look.z).length() < 2.2
 		sniffed = sniffed or (near and dog.get("state") == 3)  # State.SNIFF
+	if not sniffed:
+		print("hint: rock at %s, he's %.1f m from it, state %s, wait %.1f, busy %.1f (you %s), watch %s, night %s, hint at %s, fault %s, hinted %s" % [rock.global_position.round(),
+			Vector2(dog.global_position.x - rock.global_position.x, dog.global_position.z - rock.global_position.z).length(),
+			dog.get("state"), float(dog.get("_hint_wait")), float(dog.get("_busy")), player.call("is_busy"), dog.get("_watch"),
+			root.get_node("DayNight").call("is_night"), dog.get("_hint_at"), rock.get("_fault_piece"), (dog.get("_hinted") as Dictionary).has(rock.get_instance_id())])
 	_check(sniffed, "an ore fault nearby: he goes and sniffs at it")
+	if stand_in:
+		rock.set("_fault_piece", null)
+		stand_in.queue_free()
 	root.get_node("Ambience").emit_signal("howled", player.global_position + Vector3(200, 0, 0))
 	await _frames(5)
 	_check(float(dog.get("_listen_left")) > 0.0, "a far-off wolf howl: his ears prick up")

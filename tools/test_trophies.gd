@@ -25,11 +25,16 @@ func _run() -> void:
 	var player := get_first_node_in_group("player") as Node3D
 	var home := get_first_node_in_group("home") as Node3D
 	_check(T.get("carried").is_empty(), "a new world: no trophies yet")
-	var map := get_first_node_in_group("map_data")
-	for i in 900:  # (labels name the place from the map, built over the first frames)
-		if map == null or map.get("is_built"):
+	# labels name the place from the map, built over the first frames: wait for it to be there and
+	# built (it can appear a little after the player; without it a label names the area you're in)
+	var map: Node = null
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 60000:  # (by the clock: four tests at once, 900 frames wasn't enough)
+		map = get_first_node_in_group("map_data")
+		if map != null and map.get("is_built"):
 			break
 		await process_frame
+	_check(map != null and map.get("is_built"), "the map is built (labels name their place from it)")
 
 	# a record with its label
 	var r: Dictionary = T.call("found", &"log", Vector3(128, 0, 128))

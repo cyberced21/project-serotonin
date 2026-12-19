@@ -188,8 +188,26 @@ work digging builds on).
         (both done 2026-12-19, branch `valley-polish`),
         the design's open questions (ridge heights, rich digging spots, groves and outcrops,
         paths up the ridges for the views).
-     4. Loose ends: the map editor's new-map form sends no spacing; road upgrades work on a 1 m
-        grid; known failing tests dog, creek, voxel_hill, trophies (movement is flaky 4 at once).
+     4. Loose ends (done 2026-12-19, branch `loose-ends`):
+        - The map editor's new-map form has a "Land detail" choice (fine 0.5 m, like the valley,
+          or coarse 1 m) and sends it; its sizes follow (128 m or 256 m steps).
+        - Road upgrades: a road's own strip was already as fine as the land (an upgrade only
+          repaints what the generator painted as road, measured the same either way). The bettered
+          patches (lanes, market, field tracks) judged each 1 m cell by its middle and left a
+          fringe of path unbettered on finer land: 8.9% in the valley, 1.4% now (Roads._path_in).
+        - Tests: run_tests.py fails a test with a SCRIPT ERROR even if it ends on "all passed".
+          trophies waited for a map node that wasn't there yet; voxel_hill let the player fall
+          through the face's ground before it loaded; dog walked the street (`roads()[0]`), waded
+          Veilwater and stood in Stillwater as the map maker left it; creek counted the bank beside
+          the river drawn alongside it as sunk; movement aimed from a camera still at the last spot
+          and stepped off before the ground was there. The stricter runner then caught a real
+          crash: RoadLook's deferred refresh ran after the world had gone (quitting midway), now
+          guarded. Under four at once: trophies waits for the map by the clock, gather_skill mashes
+          for 3.5 s, and the dog's sniff is tested with him near the rock and nothing else to show.
+          Two real bugs under it: `ground_ready` (voxel hill, playground, canyon) cast its ray onto
+          the player held on the spot and called the ground ready, so you fell 1.4 m through it
+          (VoxelHill.ground_under skips characters); and the dog greeted you after a swim only
+          within 2 m, closer than he settles (~2.3 m): GREET_NEAR is 3 m.
      5. Then the next step: **6. Motion and atmosphere.**
 6. **Motion and atmosphere.**
 7. **The morning reveal.**

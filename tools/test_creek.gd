@@ -58,7 +58,9 @@ func _run() -> void:
 					print("  a ledge of %.2f m at (%.1f, %.1f)" % [g - last, q.x, q.y])
 				last = g
 			var out: Vector2 = p + side * dir * (float(load("res://scripts/world_map.gd").CREEK_HALF_WIDTH) + 4.2)  # (past its edge)
-			if terrain.data.get_height(Vector3(out.x, 0.0, out.y)) < -0.1 and not _on_road(out):  # (the quarry road runs along its bank, graded down to it)
+			var other: Node = water_body.surface_at(self, Vector3(out.x, 0.0, out.y))
+			var beside_water := other != null and other.get_parent() != get_first_node_in_group("creek")  # (a river drawn alongside it in the map editor: river_1, z 248-280)
+			if terrain.data.get_height(Vector3(out.x, 0.0, out.y)) < -0.1 and not _on_road(out) and not beside_water:  # (the quarry road runs along its bank, graded down to it)
 				low_banks += 1
 				print("  a sunk bank at (%.1f, %.1f): %.2f m" % [out.x, out.y, terrain.data.get_height(Vector3(out.x, 0.0, out.y))])
 	print("creek: %d points checked" % checked)

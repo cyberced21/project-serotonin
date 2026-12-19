@@ -92,6 +92,13 @@ func _voxel_steps() -> void:
 	var z := t.get_center().y
 	await _put(Vector3(t.position.x - 3.0, 0.05, z), Vector3(t.end.x, 2.0, z))
 	await _ground_ready()
+	# and every step's ground ahead: walked into before it had collision, you passed through it
+	# (y 0.01: failing even alone, one run in three)
+	var t0 := Time.get_ticks_msec()
+	for s: Vector2 in steps:
+		while not pg.call("ground_ready", Vector3(s.x + 0.5, s.y, z)) and Time.get_ticks_msec() - t0 < 10000:
+			player.velocity = Vector3.ZERO
+			await physics_frame
 	# walking: up the rises no higher than 1.3 m (0.6, 0.9, 1.2), stopped by the 1.5
 	Input.action_press("move_up")
 	for i in 300:
@@ -240,8 +247,12 @@ func _miss() -> void:
 
 func _put(at: Vector3, look: Vector3) -> void:
 	_release()
-	player.call("teleport", at)
+	# turned by the teleport itself: face_point aims from the camera, which can still be where you
+	# were a frame after the teleport, and then you faced off from the old spot (walking away from
+	# the voxel steps, one run in two). Then aimed finely, the camera caught up.
+	player.call("teleport", at, look)
 	await _hold_till_ground(at)
+	await _frames(5)
 	var t: Tween = player.call("face_point", look, 0.02)
 	await t.finished
 	await _frames(20)
@@ -261,6 +272,10 @@ func _highest(n: int) -> float:
 func _hold_till_ground(at: Vector3) -> void:
 	var t0 := Time.get_ticks_msec()
 	while not pg.call("ground_ready", at) and Time.get_ticks_msec() - t0 < 15000:
+		player.global_position = at
+		player.velocity = Vector3.ZERO
+		await physics_frame
+	for i in 10:  # (held a little past "ready": once in five runs the ground came a beat later and you sank in)
 		player.global_position = at
 		player.velocity = Vector3.ZERO
 		await physics_frame

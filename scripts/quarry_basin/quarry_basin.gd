@@ -307,10 +307,9 @@ func ground_ready(p: Vector3) -> bool:
 		return true  # (taken out of the basin while held: Terrain3D's ground)
 	if not _tool.is_area_editable(AABB((to_local(p) / voxel).floor() - Vector3(8, 16, 8), Vector3(16, 32, 16))):
 		return false
-	var space := get_world_3d().direct_space_state
 	for top in [Vector3(p.x, height(p.x, p.z) + 4.0, p.z), p + Vector3.UP * 1.0]:
 		var q := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 10.0, 1)
-		if not space.intersect_ray(q).is_empty():
+		if preload("res://scripts/voxel_hill/voxel_hill.gd").ground_under(get_world_3d(), q):  # (not the player held there while it loads)
 			return true
 	return false
 

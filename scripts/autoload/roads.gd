@@ -217,11 +217,24 @@ func patch_cells() -> Dictionary:
 				var w := Vector2(x + 0.5, y + 0.5)
 				if _cells.has(cell) or w.distance_squared_to(c) > r * r or (inside.is_valid() and not inside.call(w)):
 					continue
-				if terrain.data.get_control_base_id(Vector3(w.x, 0, w.y)) not in PATCH_GROUND or _on_line(w):
+				if not _path_in(terrain, cell) or _on_line(w):
 					continue
 				_cells[cell] = p[0]
 				_patch_area[p[0]] = _patch_area.get(p[0], 0) + 1
 	return _cells
+
+
+## Whether any land point in 1 m cell `cell` is path ground. On a finer map (plans/valley.md: a
+## point every 0.5 m) a cell has several, and judging it by its middle alone left a fringe of path
+## along a patch's edge unbettered (about 9% in the valley). RoadLook paints only the path ones.
+func _path_in(terrain: Terrain3D, cell: Vector2i) -> bool:
+	var sp := terrain.vertex_spacing
+	var n := maxi(roundi(1.0 / sp), 1)
+	for kz in n:
+		for kx in n:
+			if terrain.data.get_control_base_id(Vector3(cell.x + (kx + 0.5) * sp, 0, cell.y + (kz + 0.5) * sp)) in PATCH_GROUND:
+				return true
+	return false
 
 
 ## Where patch `id` can be: [centre, radius, and a Callable it must pass (or an empty one)], or []

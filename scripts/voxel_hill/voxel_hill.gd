@@ -267,8 +267,23 @@ func ground_ready(p: Vector3) -> bool:
 	if not _tool.is_area_editable(AABB((p / voxel).floor() - Vector3(8, 64, 8), Vector3(16, 128, 16))):
 		return false
 	var top := Vector3(p.x, height(p.x, p.z) + 4.0, p.z)
-	var q := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 10.0)
-	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return ground_under(get_world_3d(), PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 10.0))
+
+
+## Whether ray `q` finds ground: anything standing still, not a character or a moving body (held
+## on the spot while the ground loads, the player was what the ray hit: "ready", and they fell
+## through, 1.4 m down, once in three runs under load).
+static func ground_under(world: World3D, q: PhysicsRayQueryParameters3D) -> bool:
+	var space := world.direct_space_state
+	for i in 4:
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			return false
+		if hit["collider"] is CharacterBody3D or hit["collider"] is RigidBody3D:
+			q.exclude = q.exclude + [hit["rid"]]
+			continue
+		return true
+	return false
 
 
 ## Writes the dug ground to its stream. `wait`: block until it's on disk (quitting).

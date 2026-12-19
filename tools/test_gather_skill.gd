@@ -93,7 +93,7 @@ func _run() -> void:
 	_check(held == [0, 0, 0], "holding the button swings plain (%s)" % [held])
 	var tapped := await _tap_in_time(yard[&"fault"][1], 4)
 	_check(tapped == [0, 1, 2, 3], "taps on the ready moment build a run (%s)" % [tapped])
-	var mashed := await _mash(yard[&"glint"][1], 2.0)
+	var mashed := await _mash(yard[&"glint"][1], 3.5)  # (2 s gave two swings, just enough: one came late under load)
 	_check(mashed.size() >= 2 and mashed.max() == 0, "mashing never does (%s)" % [mashed])
 	_finish()
 
@@ -112,6 +112,8 @@ func _hold(tree: Node3D, swings: int) -> Array:
 			tree.set("last_beat", -1)
 	Input.action_release("gather")
 	await _settle(40)
+	if beats.is_empty():
+		print("swings: no hits; you at %s (stood at %s), aimed at %s, the tree %s at %s, swinging %s" % [player.global_position, _stand, player.get("_target"), tree.name, tree.global_position, player.get("_swinging")])
 	return beats
 
 
@@ -156,6 +158,8 @@ func _mash(tree: Node3D, seconds: float) -> Array:
 			tree.set("last_beat", -1)
 	Input.action_release("gather")
 	await _settle(40)
+	if beats.is_empty():
+		print("swings: no hits; you at %s (stood at %s), aimed at %s, the tree %s at %s, swinging %s" % [player.global_position, _stand, player.get("_target"), tree.name, tree.global_position, player.get("_swinging")])
 	return beats
 
 
@@ -166,6 +170,7 @@ func _stand_before(tree: Node3D) -> void:
 	await _hold_till_ground(at + Vector3.UP * 0.2)
 	player.call("teleport", at + Vector3.UP * 0.2, c + Vector3.UP * 1.0)
 	await _settle(30)
+	_stand = player.global_position
 
 
 func _info(node: Node3D, p: Vector3, n: Vector3) -> RefCounted:
@@ -195,6 +200,14 @@ func _hold_till_ground(at: Vector3) -> void:
 		player.global_position = at
 		player.velocity = Vector3.ZERO
 		await physics_frame
+	for i in 10:  # (held a little past "ready": under load the ground can come a beat later)
+		player.global_position = at
+		player.velocity = Vector3.ZERO
+		await physics_frame
+
+
+## Where you last stood before a tree (for the note when swings hit nothing).
+var _stand := Vector3.INF
 
 
 func _settle(frames: int) -> void:

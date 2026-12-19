@@ -11,7 +11,8 @@ the clock (test_dog 192 s -> 66 s), and the same way every run. Audio is the Dum
 
 Each test gets its own throwaway save root (user://test_run/<name>; test_worlds keeps the one it
 asks for), so none touches your real worlds. Prints each test's result and wall time as it ends,
-then a table slowest first, and exits 1 if any failed. The slowest start first (each test's last
+then a table slowest first, and exits 1 if any failed. A script error anywhere in a test's output
+fails it, even if it ends on "all passed": the function it hit stopped there. The slowest start first (each test's last
 time is kept in user data's test_run/timings.json). Full output of a failed test is kept in
 user data's test_run/<name>.log next to its save folder.
 """
@@ -52,7 +53,12 @@ def run(name: str) -> tuple[str, float, bool, str]:
     took = time.monotonic() - start
     lines = [l for l in out.splitlines() if RESULT.search(l)]
     summary = lines[-1].strip() if lines else ("timed out" if code == -1 else f"no result line (exit {code})")
-    ok = code == 0 and "FAIL" not in summary and "ERROR" not in summary
+    # a SCRIPT ERROR stops the function it's in: the checks after it never ran, though the test
+    # may still end on "all passed" (test_valley did), so it counts as a failure
+    crashed = sum("SCRIPT ERROR" in l for l in out.splitlines())
+    ok = code == 0 and "FAIL" not in summary and "ERROR" not in summary and not crashed
+    if crashed:
+        summary += f" (but {crashed} script error{'s' if crashed > 1 else ''})"
     fails = [l.strip() for l in out.splitlines() if l.strip().startswith("FAIL") or "SCRIPT ERROR" in l]
     if not ok:
         log = os.path.join(USER_DATA, "test_run", f"{name}.log")

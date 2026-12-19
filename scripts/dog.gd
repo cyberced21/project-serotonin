@@ -41,7 +41,7 @@ const ARRIVE := 0.7
 ## Farther than this behind and he pops in POP_BEHIND behind you, where you aren't looking.
 const CATCH_UP := 50.0
 ## Back on land after a swim he greets you once he's this close (m).
-const GREET_NEAR := 2.0
+const GREET_NEAR := 3.0  # (past where he settles by you, ~2.3 m: at 2.0 he could stop short and never greet)
 const POP_BEHIND := 8.0
 ## Speeds (m/s): his slowest walk, and how much faster than you he may go to keep up.
 const WALK := 1.4

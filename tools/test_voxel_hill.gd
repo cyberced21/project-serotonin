@@ -79,9 +79,14 @@ func _run() -> void:
 		return
 	# walk over (the voxel viewer rides on the player: collision is built round it)
 	var stand := surface + Vector3.RIGHT * 4.0
-	player.global_position = Vector3(stand.x, hill.call("height", stand.x, stand.z) + 1.0, stand.z)
+	var hold := Vector3(stand.x, hill.call("height", stand.x, stand.z) + 1.0, stand.z)
+	player.global_position = hold
 	var tw := Time.get_ticks_msec()
 	while not hill.call("ground_ready", surface) and Time.get_ticks_msec() - tw < 10000:
+		# held there till the ground has collision: falling through, the viewer went down with
+		# the player and the face's ground never loaded (y -361426 once)
+		player.global_position = hold
+		player.set("velocity", Vector3.ZERO)
 		await physics_frame
 	await _settle(10)
 	print("ground at the face ready after %d ms; face at %s, player at %s, a 10 m ray in hits %s" % [

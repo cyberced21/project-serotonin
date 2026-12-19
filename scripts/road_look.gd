@@ -93,6 +93,8 @@ func _shown(id: StringName) -> int:
 
 
 func _refresh() -> void:
+	if not is_inside_tree():  # (called deferred, it can come after the world's gone: quitting midway)
+		return
 	_terrain = get_tree().get_first_node_in_group("terrain") as Terrain3D
 	if _terrain == null or _terrain.data == null:
 		return
