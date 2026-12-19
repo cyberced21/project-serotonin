@@ -86,7 +86,6 @@ var _viewer: VoxelViewer
 var _player: Node3D
 var _held := true  # the player waits in the air until the ground under the spawn has collision
 var _stone_dug: Dictionary[int, float] = {}  # rock of each kind dug toward its next drop (0.5 m voxels' worth, per bite size)
-var _ring_sounds: Dictionary[String, SoundLayers] = {}
 var _gravel: Crumble.Gravel
 var _aim: Decal
 var _aim_frame := -100
@@ -956,16 +955,14 @@ func _ring(at: Vector3, layer: int) -> void:
 		return
 	last_ring = 1.0 - d / reach
 	last_ring_ore = int(near.y)
-	var sound := _ring_sound(String(LAYERS[last_ring_ore]["sound"]))
-	if sound:
-		Sfx.play_at(sound, at, 1.25 + last_ring * 0.35, lerpf(-16.0, -3.0, last_ring))
+	# a chime on top of the pick (audio/mining/vein): not a second pick hit, which sounded like
+	# someone digging under you; the ore's own pitch, higher the nearer
+	Sfx.play_at(VEIN_CHIME, at, ore_pitch(last_ring_ore) * (1.0 + last_ring * 0.15), lerpf(-16.0, -4.0, last_ring))
 
 
-func _ring_sound(id: String) -> SoundLayers:
-	if not _ring_sounds.has(id):
-		var path := "res://audio/mining/%s/pickaxe_hit.tres" % id
-		_ring_sounds[id] = load(path) as SoundLayers if ResourceLoader.exists(path) else null
-	return _ring_sounds[id]
+## Each ore's pitch for its chime and hum: coal lowest, crystal highest.
+static func ore_pitch(ore: int) -> float:
+	return 0.85 + 0.07 * float(maxi(ore - FIRST_ORE, 0))
 
 
 func _drop(item: StringName, at: Vector3, info: HitInfo, i: int, ore := -1) -> void:
@@ -1497,7 +1494,10 @@ var gems := 0
 var dug_cells: Dictionary[Vector2i, bool] = {}
 var _veins: Array = []
 var _sense_in := 0.0
-var _hum_in := 0.0
+## The ore hum (vein sense): one looping player that sits on the nearest vein, louder nearer.
+var _hum: AudioStreamPlayer3D
+const VEIN_CHIME := preload("res://audio/mining/vein/chime.tres")
+const VEIN_HUM := preload("res://audio/mining/vein/hum.mp3")
 var _vein_lines: MeshInstance3D
 var _glints: Array[Node3D] = []
 var _glint_t := 0.0
@@ -1658,7 +1658,6 @@ func _sense_veins(delta: float) -> void:
 	if _player == null or not Skills.talents.has(&"vein_sense"):
 		return
 	_sense_in -= delta
-	_hum_in -= delta
 	if _sense_in > 0.0:
 		return
 	_sense_in = 0.4
@@ -1683,13 +1682,34 @@ func _sense_veins(delta: float) -> void:
 			best_ore = int(v[3])
 		if d < SENSE_SHOW:
 			near.append(v)
-	if best < SENSE_HUM and best_ore >= FIRST_ORE and _hum_in <= 0.0:
-		var close := 1.0 - clampf(best / SENSE_HUM, 0.0, 1.0)
-		_hum_in = lerpf(2.2, 0.9, close)
-		var sound := _ring_sound(String(LAYERS[best_ore]["sound"]))
-		if sound:
-			Sfx.play_at(sound, to_global(best_at), 0.55 + close * 0.15, lerpf(-30.0, -14.0, close))
+	_hum_follow(best < SENSE_HUM and best_ore >= FIRST_ORE, to_global(best_at), best_ore,
+		1.0 - clampf(best / SENSE_HUM, 0.0, 1.0))
 	_draw_veins(near)
+
+
+## The ore hum: a soft crystal loop from the nearest vein in the rock (audio/mining/vein), its
+## pitch the ore's, louder the nearer (`close` 0..1); fades away when there's none in reach.
+func _hum_follow(on: bool, at: Vector3, ore: int, close: float) -> void:
+	if _hum == null:
+		var loop := VEIN_HUM.duplicate() as AudioStreamMP3
+		loop.loop = true
+		_hum = AudioStreamPlayer3D.new()
+		_hum.name = "VeinHum"
+		_hum.stream = loop
+		_hum.bus = &"Effects"
+		_hum.unit_size = 4.0
+		_hum.max_distance = SENSE_HUM * 2.0
+		_hum.volume_db = -60.0
+		add_child(_hum)
+	var target := lerpf(-28.0, -12.0, close) if on else -60.0
+	if on:
+		_hum.global_position = at
+		_hum.pitch_scale = ore_pitch(ore) * 0.9
+		if not _hum.playing:
+			_hum.play(randf() * 4.0)
+	create_tween().tween_property(_hum, "volume_db", target, 0.4)
+	if not on and _hum.playing and _hum.volume_db < -55.0:
+		_hum.stop()
 
 
 func _draw_veins(near: Array) -> void:
