@@ -135,8 +135,29 @@ func _canyon() -> void:
 	if basin == null:
 		return
 	var gen: Object = basin.get("_gen")
-	var mid := Vector2(20, 200) + OFF
+	var mid := Vector2(38, 200) + OFF  # (its middle: the walls step in and out by several metres)
 	_check(float(gen.call("height", mid.x, mid.y)) < -3.0, "its floor is down in the canyon (%.1f)" % float(gen.call("height", mid.x, mid.y)))
+	# the walls' bays keep clear of the mesas: a way past each, 4 m of floor at least, east or west
+	var floor_y := float(gen.get("FLOOR_Y"))
+	var shut := PackedStringArray()
+	for m: Vector4 in gen.get("MESAS"):
+		var best := 0.0
+		for dir in [-1.0, 1.0]:
+			var run := 0.0
+			var most := 0.0
+			var x := m.z + 2.0
+			while x < m.z + 40.0:
+				var y := float(gen.call("height", m.x + dir * x, m.y))
+				if y < floor_y + 1.5:
+					run += 0.5
+					most = maxf(most, run)
+				elif run > 0.0:
+					break
+				x += 0.5
+			best = maxf(best, most)
+		if best < 4.0:
+			shut.append("(%.0f, %.0f): %.1f m" % [m.x - OFF.x, m.y - OFF.y, best])
+	_check(shut.is_empty(), "a way past every mesa (%s)" % ", ".join(shut))
 	_check(is_nan(float(data.call("get_height", Vector3(mid.x, 0, mid.y)))), "with the land's hole over it")
 	var ramp: Array = gen.get("RAMP")
 	var top: Vector2 = ramp[0]

@@ -161,6 +161,17 @@ and its land hash is unchanged.
   chapel's 9.3 m. Made by tools/blender/clock_tower.py (`export stone`), an added building
   (catalog `clock_tower`, anchor in tools/valley/make_layout.py ADDED): Hearthvale is untouched.
   Placed where it moves no other building and clears every walk. test_valley checks it.
+- **Polish (2026-12-19):**
+  - **The canyon's walls** stepped in and out only ±2 m along 100 m straight runs. Now they step in
+    up to 6 m more, in bays and buttresses about 75 m apart, with a jag in the face, and are a sheer
+    cliff in places and a steep slope in others (`BasinGenerator.ROUGH`, the map's `canyon`
+    `rough`; 0, as straight as before, for Hearthvale). Only inward, so the rim, the lane's end and
+    the land outside stay put. It fades out by the mesas and the ramp: test_valley checks there's
+    4 m of floor past every mesa. `tools/canyon_map.gd` draws the canyon from above, headless.
+  - **The haven path** went straight up the wooded ridge's ~32 degree flank: 18 m at 34% on
+    average, 37% at its steepest. Now it's a switchback, south along the ridge's foot, one hairpin,
+    then a long traverse back up: 63 m at 10% on average, 19% at its steepest. (The road router,
+    `route: true`, didn't help: on its 4 m grid it went nearly straight.)
 - **Not done yet:** the pick for smoke and lit windows (needs in-game day and dusk shots). Playing it
   again.
 

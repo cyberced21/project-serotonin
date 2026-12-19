@@ -28,6 +28,10 @@ const HEARTH_MESAS: Array[Vector4] = [
 	Vector4(-145.0, 430.0, 32.0, 22.0),
 ]
 const MESA_SIDE := 5.0
+## How far the wall may step in from its line in bays and buttresses (m, 0: as straight as its
+## outline, Hearthvale's), from the map's `canyon` `rough`. Faded out near the mesas and the ramp, so
+## the ways past them stay open. With it the wall is steeper in places and gentler in others.
+static var ROUGH := 0.0
 ## The ramp down the east wall: its line (x, z m) from the quarry road's end on the rim down to the
 ## floor, its half-width (m) and how far (m) its edges blend into the wall and the drop.
 const HEARTH_RAMP: Array[Vector2] = [Vector2(-66.0, 61.0), Vector2(-74.5, 76.0), Vector2(-74.5, 330.0), Vector2(-92.0, 344.0)]
@@ -70,6 +74,7 @@ static var BASIN_CAVE_FLOOR: Array[Vector4] = _cave_at(HEARTH_CAVE, -15.0)
 ## floor_y, mesas [[x, z, r, top]], ramp [[x, z]], cave [[x, y over the floor, z, r]].
 static func configure(spec: Dictionary) -> void:
 	FLOOR_Y = float(spec.get("floor_y", -15.0))
+	ROUGH = clampf(float(spec.get("rough", 0.0)), 0.0, 7.0)  # (the wall must still reach the floor inside NEAR)
 	MESAS = HEARTH_MESAS.duplicate()
 	if spec.has("mesas"):
 		MESAS.clear()
@@ -232,7 +237,16 @@ func canyon(x: float, z: float, d: float, hm: float) -> float:
 	var nz := _noise.get_noise_2d(x, z)
 	var floor_y := FLOOR_Y + nz * FLOOR_VARY
 	var wall0 := LIP + (nz * 0.5 + 0.5) * WALL_WANDER
-	var t := clampf((d - wall0) / WALL_W, 0.0, 1.0)
+	var wall_w := WALL_W
+	if ROUGH > 0.0:
+		var room := _bay_room(x, z)
+		# bays and buttresses (~75 m apart), a jag in the rock face (~8 m), and a wall that's a sheer
+		# cliff in one place and a steep slope in the next
+		var bay := clampf(_noise.get_noise_2d(x * 0.45 + 900.0, z * 0.45 - 300.0) * 1.8 + 0.35, 0.0, 1.0)
+		var jag := _noise.get_noise_2d(x * 4.0 - 700.0, z * 4.0 + 150.0) * 0.5 + 0.5
+		wall0 += (bay * ROUGH + jag * 1.2) * room
+		wall_w *= 1.0 + 0.35 * _noise.get_noise_2d(x * 0.3 - 1200.0, z * 0.3 + 500.0) * 2.0 * room
+	var t := clampf((d - wall0) / wall_w, 0.0, 1.0)
 	# a steep drop with two narrow ledges partway down (the rock's bedding)
 	var drop := smoothstep(0.0, 1.0, t)
 	drop = drop + 0.05 * sin(drop * TAU * 2.0)
@@ -247,6 +261,16 @@ func canyon(x: float, z: float, d: float, hm: float) -> float:
 	if rd.x < RAMP_HALF + RAMP_EDGE:
 		h = lerpf(rd.y, h, smoothstep(RAMP_HALF, RAMP_HALF + RAMP_EDGE, rd.x))
 	return h
+
+
+## 1 where the wall may step in freely, easing to 0 by a mesa (the way past it stays as wide) and by
+## the ramp (it stays cut into the wall, not into a buttress).
+func _bay_room(x: float, z: float) -> float:
+	var room := smoothstep(6.0, 16.0, ramp_at(x, z).x)
+	for m in MESAS:
+		var dist := Vector2(x, z).distance_to(Vector2(m.x, m.y))
+		room = minf(room, smoothstep(m.z + MESA_SIDE + 6.0, m.z + MESA_SIDE + 24.0, dist))
+	return room
 
 
 ## How far (x, z) is from the ramp's middle line (m) and the ramp's height there: Vector2(m, y).

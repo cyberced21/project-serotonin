@@ -78,6 +78,7 @@ CANYON = [(4, 96), (66, 100), (72, 200), (68, 330), (52, 392), (6, 396)]
 # the canyon inside it (BasinGenerator.configure): its floor's height, the mesas (x, z, radius,
 # top), the ramp from the gap down the east wall, and the cave into mesa 1 (x, over the floor, z, r)
 CANYON_FLOOR = -6.0
+CANYON_ROUGH = 6.0             # how far its walls step in, in bays and buttresses (m: no long straight walls)
 # (the mesas stand well clear of the east wall: a real way past each, not a slot)
 MESAS = [(26, 366, 9, 5.0), (30, 150, 12, 9.0), (28, 248, 10, 8.0), (40, 302, 7, 6.0)]
 # (the ramp hugs the east wall, its inner side cut into the rim, and comes down gently northwards:
@@ -280,7 +281,7 @@ def main():
     lake_level = round(floor_at(LAKE[1]) - 0.4, 2)
     terrain = [
         {"id": "mining_half", "name": "The canyon", "type": "mining", "shape": "polygon", "points": [w(p) for p in CANYON],
-         "canyon": {"floor_y": CANYON_FLOOR, "mesas": [w(m[:2]) + [m[2], m[3]] for m in MESAS], "ramp": [w(p) for p in RAMP],
+         "canyon": {"floor_y": CANYON_FLOOR, "rough": CANYON_ROUGH, "mesas": [w(m[:2]) + [m[2], m[3]] for m in MESAS], "ramp": [w(p) for p in RAMP],
                     "cave": [[round(c[0] + OFF[0], 2), c[1], round(c[2] + OFF[1], 2), c[3]] for c in CAVE]}},
         {"id": "lake", "area": "lake", "name": "Stillwater (the lake)", "type": "pond", "shape": "circle", "center": w(LAKE[:2]),
          "radius": LAKE[2], "depth": LAKE[3], "level": lake_level, "fish": ["trout", "trout", "perch", "char", "char"],
@@ -301,7 +302,10 @@ def main():
         ("lane_east", "The lane to the Pinewood", "road", LANES["lane_east"] + [(226, 212)]),
         ("lane_north", "The lane to the lake", "road", LANES["lane_north"]),
         ("lake_path", "The path to Stillwater", "path", [(140, 150), (144, 134), (150, 124)]),
-        ("haven_path", "The path to the haven", "path", [(226, 212), (234, 206), (240, 200)]),
+        # up the wooded ridge's steep flank (~32 degrees) by a switchback: south along its foot, one
+        # hairpin, then a long traverse back up to the haven (62 m for 6 m: ~10%; straight up was 49%)
+        ("haven_path", "The path to the haven", "path",
+         [(226, 212), (228, 226), (231, 236), (236, 226), (240, 214), (241, 204), (240, 200)]),
         ("mill_path", "The path to the mill", "path", [(170, 214), (184, 248), (190, 272)]),
     ]
     for rid, name, kind, pts in roads:
