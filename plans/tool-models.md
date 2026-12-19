@@ -42,6 +42,6 @@ Brand-new 3D models for every tier of every forged tool, replacing the palette-s
   New `tools/test_tool_models.gd` checks every tier's model (placement, hand, rod sections) and the
   swap on forging; it passes with test_fishing, test_swim, test_logging, test_ore_wall.
   `tools/blender/render_tools.py` draws the look-page stills (Workbench), including rough in-hand
-  views from the viewmodel's grip numbers. Not yet seen in a game window.
+  views from the viewmodel's grip numbers. In-game stills: `tools/tool_shots.gd` (windowed) → `docs/images/tools/`, checked 2026-12-18.
 - To rebuild: `blender -b -P tools/blender/make_tools.py -- models art/palette.json [tool ...]`.
   `make_models.py tool_tiers` (the old look) now only runs when named, so a full rebuild keeps these.
