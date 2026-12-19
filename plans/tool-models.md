@@ -33,3 +33,15 @@ Brand-new 3D models for every tier of every forged tool, replacing the palette-s
 1. Style candidates for the pickaxe, all four tiers, on a page; the user picks.
 2. All 18 in the picked style (`tools/blender/make_tools.py`), icons re-rendered.
 3. Check headless + tests (fishing, swim, logging, ore_wall), stills of every tool in hand on a page.
+
+## Status
+
+- 2026-12-18: look **A, chunky storybook** picked (of A / B / C on the look page). All 18 built by
+  `tools/blender/make_tools.py` into `models/tools/`, icons re-rendered (`render_icons.py` +
+  `outline_icons.py`). Same grips, head heights, spear reach and rod rig as before: no code changes.
+  New `tools/test_tool_models.gd` checks every tier's model (placement, hand, rod sections) and the
+  swap on forging; it passes with test_fishing, test_swim, test_logging, test_ore_wall.
+  `tools/blender/render_tools.py` draws the look-page stills (Workbench), including rough in-hand
+  views from the viewmodel's grip numbers. Not yet seen in a game window.
+- To rebuild: `blender -b -P tools/blender/make_tools.py -- models art/palette.json [tool ...]`.
+  `make_models.py tool_tiers` (the old look) now only runs when named, so a full rebuild keeps these.

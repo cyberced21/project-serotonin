@@ -18,6 +18,12 @@ MODELS, PALETTE, OUT = argv[0], argv[1], argv[2]
 VIEWS = {"side": (1.0, -0.12, 0.1), "three": (0.75, -0.75, 0.35), "long": (1.0, 0.0, 0.25),
          "back": (-0.8, -0.6, 0.3)}
 W, H = 700, 700
+# How the viewmodel holds each kind of tool at rest: (position, rotation) steps, Godot space.
+HOLDS = {
+    "hand": [((0.4, -0.5, -0.78), (0, 1.0, 0.22)), ((0, 0, 0), (-0.3, 0, 0))],  # player.tscn Grip, ToolPivot rest
+    "spearhand": [((0.24, -0.3, -0.2), (0.2, 0.17, 0))],  # player.tscn SpearGrip
+    "rodhand": [((0.27, -0.36, -0.34), (0, 0.1, -0.06)), ((0, 0, 0), (0.5, 0, 0))],  # RodFishing grip, ROD_REST
+}
 
 
 def render(name, view="side", scale=0.0, hand=False, w=W, h=H):
@@ -55,11 +61,13 @@ def render(name, view="side", scale=0.0, hand=False, w=W, h=H):
     for o in meshes:
         o.data.materials.clear()
         o.data.materials.append(mat)
-    if view == "hand":  # as the game's viewmodel camera holds it at rest (scenes/player.tscn Grip)
+    if view in HOLDS:  # as the game's viewmodel camera holds it at rest (Godot space, Euler YXZ)
         from mathutils import Matrix
         to_blender = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
-        grip = (Matrix.Translation((0.4, -0.5, -0.78)) @ Matrix.Rotation(1.0, 4, "Y") @ Matrix.Rotation(0.22, 4, "Z")
-                @ Matrix.Rotation(-0.3, 4, "X"))
+        grip = Matrix.Identity(4)
+        for pos, rot in HOLDS[view]:
+            grip = (grip @ Matrix.Translation(pos) @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X")
+                    @ Matrix.Rotation(rot[2], 4, "Z"))
         held = to_blender @ grip @ to_blender.inverted()
         for o in scene.objects:
             if o.parent is None:
