@@ -317,7 +317,7 @@ def main():
                         "radius": r, "inner": 0, "count": 5, "spacing": 2.5, "ground": [], "items": items, "seed": 7200 + i})
 
     areas = [
-        {"id": "village", "type": "village", "at": w(GREEN)},
+        {"id": "village", "type": "village", "at": w(GREEN), "pond": False},  # (a well on the green, no pond)
         {"id": "lake", "type": "lake", "at": w(LAKE[:2]), "radius": LAKE[2]},
         {"id": "frostpeak", "type": "frostpeak", "at": w(PEAK[:2]), "radius": PEAK[2]},
         {"id": "goldmeadow", "type": "goldmeadow", "at": w(FIELD[:2]), "radius": FIELD[2]},

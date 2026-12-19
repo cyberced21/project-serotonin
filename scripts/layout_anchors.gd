@@ -222,6 +222,10 @@ static func apply_areas(main: Node) -> void:
 				var n := main.get_node_or_null(NodePath(path)) as Node3D
 				if n:
 					_move(n, area_frame(type))
+	if not WorldMap.village_pond():  # (a village without its pond: the green's water and fish stay out)
+		var pond := main.get_node_or_null("Village/Green/VillagePond")
+		if pond:
+			keep_out(pond)
 	if WorldMap.road(&"east_road").is_empty() and Maps.current() != Maps.DEFAULT:
 		for path in ["Landslide", "Trader"]:
 			var n := main.get_node_or_null(NodePath(path))

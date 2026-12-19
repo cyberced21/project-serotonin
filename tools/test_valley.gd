@@ -104,7 +104,7 @@ func _village() -> void:
 			if (pads[i][1] as Vector2).distance_to(pads[j][1]) < float(pads[i][2]) + float(pads[j][2]):
 				overlaps.append("%s/%s" % [pads[i][0], pads[j][0]])
 	_check(overlaps.is_empty(), "no two buildings' ground overlaps (%s)" % ", ".join(overlaps))
-	for path in ["Places/ShepherdsHill", "Village/Fixtures/Dovecote", "Village/Fixtures/RuinedCottage", "Village/Fixtures/EmptyCottage4"]:
+	for path in ["Places/ShepherdsHill", "Village/Fixtures/Dovecote", "Village/Fixtures/RuinedCottage", "Village/Fixtures/EmptyCottage4", "Village/Green/VillagePond"]:
 		var n := main.get_node_or_null(path) as Node3D
 		_check(n == null or not n.visible, "%s is left out" % path)
 	var green := Vector2(140, 214) + OFF

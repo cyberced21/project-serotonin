@@ -442,7 +442,7 @@ func _setup() -> void:
 					if p.has("level"):  # (a lake up the valley: its water isn't at WATER_LEVEL)
 						_ponds[k]["level"] = p["level"]
 		_ponds = _ponds.filter(func(p: Dictionary) -> bool:  # (a built-in pond goes with its area)
-			return p.has("outline") or WorldMap.has_area(POND_AREA[p["id"]]))
+			return p.has("outline") or (WorldMap.has_area(POND_AREA[p["id"]]) and (p["id"] != "village_pond" or WorldMap.village_pond())))
 		for s in _layout_terrain:
 			if s.get("type", "") in ["road", "path"] and s.get("points", []).size() >= 2:
 				var spec := WorldMap.road_spec(s)
