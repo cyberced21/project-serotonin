@@ -2899,7 +2899,8 @@ def rod_tier(tier):
 
 
 def tool_tiers():
-    """Every tier of the forged tools, into models/tools/."""
+    """Every tier of the forged tools, into models/tools/. Superseded by tools/blender/make_tools.py
+    (plans/tool-models.md): only runs when named, so a full rebuild keeps the new models."""
     os.makedirs(os.path.join(OUT_DIR, "tools"), exist_ok=True)
     for tier in range(4):
         pickaxe_tier(tier)
@@ -3698,11 +3699,11 @@ if __name__ == "__main__":  # make_village.py imports the helpers above without 
     builds = (rock, iron_rock, tree, oak, pickaxe, axe, spear, perch, trout, pike, log_item, ore_item,
               oak_item, iron_item, reeds, lily_pad, lily_flower, shore_stone, scenery, ruins,
               coal_rock, gold_rock, birch, pine, more_items, arctic_char, forest, quarry, farming, road,
-              rod, fishing_float, grayling, salmon, tool_tiers)
+              rod, fishing_float, grayling, salmon)
     only = argv[2:]  # optional: names of the builders to run (e.g. `forest`), instead of all of them
     for build in builds:
         if not only or build.__name__ in only:
             build()
-    for build in (designs, tree_designs, variants, ore_variants, tree_variants, ore_walls):  # only when asked for by name: not the game's own models
+    for build in (designs, tree_designs, variants, ore_variants, tree_variants, ore_walls, tool_tiers):  # only when asked for by name: not the game's own models
         if build.__name__ in only:
             build()
