@@ -31,8 +31,7 @@ overwhelming, and main now has 26 items (logs, ores, crops, seed, fish).
 
 ## Phases
 
-1. **Icon look pick.** Candidates in three looks (plus a CC0-model set if the user wants it) on a
-   pick page. Stop until the user picks. ⏸
+1. **Icon look pick.** ✅ Candidates in three looks on a pick page ("Satchel icon looks" artifact).
 2. **Item facts.** `Items.DEFS` gains `kind` (shelf), `looks` and `where` (the two description
    lines) and `hint` (for a silhouette). `found` is saved per world (`Satchel` keeps it).
    Test: every item has a kind, both lines, and an icon; found survives save and load.
@@ -49,4 +48,4 @@ overwhelming, and main now has 26 items (logs, ores, crops, seed, fish).
 
 ## Picks
 
-- Icon look: *(waiting)*
+- Icon look: **C, engraved field guide** (2026-12-20): watercolour wash, ink lines, hatching. No CC0 set (not approved). Models polished in phase 6.
