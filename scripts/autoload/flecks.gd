@@ -5,8 +5,7 @@ extends Node
 ## points about a metre apart) at the current's pace, wobbling a little across it and turning
 ## slowly; past you or too far off, one starts again upstream of you. Drawn as two MultiMeshes.
 ##
-## Looks for the pick page (`-- --flecks=a|b|c`): a, sparse foam; b, foam and the odd leaf;
-## c, more foam, in little clumps.
+## Foam and the odd leaf: picked on the motion page (2026-12-19).
 
 ## Rivers within this far of you (m) carry flecks; a fleck farther than FAR is started again.
 const REACH := 30.0
@@ -16,8 +15,10 @@ const SPEED := Vector2(0.55, 0.95)
 const ACROSS := 0.7
 ## How far upstream of you a fleck may start (points, about a metre each).
 const UPSTREAM := 28
-## By look: [foam flecks, leaves, foam in clumps of this many].
-const LOOKS := {"a": [24, 0, 1], "b": [22, 6, 1], "c": [45, 0, 3]}
+## How many foam flecks and leaves ride at once, and foam in clumps of this many (1: alone).
+const FOAM := 22
+const LEAVES := 6
+const CLUMP := 1
 
 var foam: MultiMeshInstance3D
 var leaves: MultiMeshInstance3D
@@ -33,22 +34,14 @@ var active := 0  # flecks on the water now (tests)
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_rng.seed = 2207
-	var spec: Array = LOOKS[look()]
-	foam = _make(int(spec[0]), _foam_mesh(), Color(0.96, 0.97, 0.95))
+	foam = _make(FOAM, _foam_mesh(), Color(0.96, 0.97, 0.95))
 	foam.name = "Foam"
 	add_child(foam)
-	leaves = _make(int(spec[1]), Airborne._leaf_mesh(0.12), Color(0.78, 0.66, 0.26))
+	leaves = _make(LEAVES, Airborne._leaf_mesh(0.12), Color(0.78, 0.66, 0.26))
 	leaves.name = "RiverLeaves"
 	add_child(leaves)
-	for i in int(spec[0]) + int(spec[1]):
+	for i in FOAM + LEAVES:
 		_flecks.append([-1, 0.0, 0.0, 0.0, 0.0, 0.0])
-
-
-static func look() -> String:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--flecks=") and a.get_slice("=", 1) in ["a", "b", "c"]:
-			return a.get_slice("=", 1)
-	return "a"
 
 
 func _process(delta: float) -> void:
@@ -71,7 +64,7 @@ func _process(delta: float) -> void:
 		active = 0
 		return
 	var n_foam: int = foam.multimesh.instance_count
-	var clump: int = LOOKS[look()][2]
+	var clump := CLUMP
 	active = 0
 	for i in _flecks.size():
 		var f: Array = _flecks[i]

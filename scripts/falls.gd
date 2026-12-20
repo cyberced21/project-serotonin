@@ -44,18 +44,6 @@ var _muffle := 0.0
 ## (plans/motion.md, phase 6: spray carried off downwind on the living wind).
 var _spray_pm: ParticleProcessMaterial
 var _drift_pm: ParticleProcessMaterial
-## The pick page's look (`-- --spray=a|b|c`): a, the spray leaning with the wind; b, a veil of fine
-## spray drifting off downwind too; c, a bigger veil and thicker mist.
-static var _look := ""
-
-
-static func spray_look() -> String:
-	if _look == "":
-		_look = "a"
-		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--spray=") and a.get_slice("=", 1) in ["a", "b", "c"]:
-				_look = a.get_slice("=", 1)
-	return _look
 
 
 func _ready() -> void:
@@ -67,8 +55,7 @@ func _ready() -> void:
 	_push_churn()
 	if drop >= TALL:
 		_build_mist()
-		if spray_look() != "a":
-			_build_drift()
+		_build_drift()  # (picked on the motion page, 2026-12-19: the drifting veil)
 	_build_sound()
 
 
@@ -211,10 +198,9 @@ func _build_spray() -> void:
 ## A tall fall's drifting veil: big soft puffs of fine spray lifting off the pool and carried away
 ## downwind (Wind), thinning as they go.
 func _build_drift() -> void:
-	var big := spray_look() == "c"
 	var drift := GPUParticles3D.new()
 	drift.name = "Drift"
-	drift.amount = 28 if big else 18
+	drift.amount = 18
 	drift.lifetime = 7.0
 	drift.position = forward * reach() + Vector3.DOWN * (drop - 0.6)
 	var pm := ParticleProcessMaterial.new()
@@ -242,7 +228,7 @@ func _build_drift() -> void:
 	drift.process_material = pm
 	_drift_pm = pm
 	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * (3.2 if big else 2.2)
+	quad.size = Vector2.ONE * 2.2
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -272,7 +258,7 @@ func _build_mist() -> void:
 	mist.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
 	mist.size = Vector3(width + drop * 0.9, drop * 0.7, width + drop * 0.9)
 	var mat := FogMaterial.new()
-	mat.density = 0.55 if spray_look() == "c" else 0.35
+	mat.density = 0.35
 	mat.albedo = Color(0.95, 0.97, 1.0)
 	mat.height_falloff = 0.6
 	mat.edge_fade = 0.8

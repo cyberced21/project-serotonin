@@ -1,13 +1,12 @@
 extends Node
 ## Things drifting in the air near you (plans/motion.md, phases 3-5), riding the one wind (Wind):
-## leaves falling from the broadleaf trees round you, more in a gust. (Pollen and snow join it.)
+## leaves falling from the broadleaf trees round you (more in a gust), seed fluff drifting over the
+## meadows by day, and snow flurries up Frostpeak and round the tarn.
 ## Everything is near you only, so it costs the same wherever you are: one emitter per kind,
 ## pointed at what's near and moved along with you.
 ##
-## Looks for the pick page, from the command line: `-- --leaves=a|b|c` (a: fresh green, b: an
-## autumn mix, c: big lazy leaves), `-- --pollen=a|b|c` (a: glinting specks, b: specks and
-## dandelion fluff, c: fluff only), `-- --snow=a|b|c` (a: a few soft flakes, b: more, swirling,
-## c: a fine glittering flurry).
+## The looks were picked on the motion page (2026-12-19): an autumn mix of leaves, seed fluff only
+## (no glinting specks), a few soft flakes of snow.
 
 ## Trees that shed leaves are looked for within this far of you (m), this often (s).
 const LEAF_REACH := 24.0
@@ -19,24 +18,20 @@ const CROWN_SPREAD := 1.6
 const POINTS_PER_TREE := 6
 const MAX_TREES := 24
 
-## The looks: [how many in the air at once, lifetime (s), leaf length (m), how fast they sink,
-## the colours they come in].
-const LEAF_LOOKS := {
-	"a": [80, 10.0, 0.15, 0.9, [Color(0.42, 0.62, 0.2), Color(0.55, 0.7, 0.22), Color(0.72, 0.74, 0.3)]],
-	"b": [90, 10.0, 0.16, 0.9, [Color(0.5, 0.66, 0.22), Color(0.86, 0.74, 0.25), Color(0.9, 0.52, 0.18), Color(0.72, 0.3, 0.14)]],
-	"c": [46, 14.0, 0.24, 0.55, [Color(0.5, 0.66, 0.24), Color(0.8, 0.72, 0.3), Color(0.66, 0.6, 0.22)]],
-}
+## The leaves: [how many in the air at once, lifetime (s), leaf length (m), how fast they sink,
+## the colours they come in: greens, yellows, oranges and a few reds].
+const LEAVES := [90, 10.0, 0.16, 0.9, [Color(0.5, 0.66, 0.22), Color(0.86, 0.74, 0.25), Color(0.9, 0.52, 0.18), Color(0.72, 0.3, 0.14)]]
 
-## Pollen and seed fluff (phase 4): by day, over meadow, grass and crops near you. [specks in the
-## air at once, fluff in the air at once] by look.
-const POLLEN_LOOKS := {"a": [140, 0], "b": [100, 18], "c": [0, 34]}
+## Seed fluff (phase 4): by day, over meadow, grass and crops near you: how many in the air at
+## once, how big (m), how long each drifts (s).
+const FLUFF := [34, 0.14, 14.0]
 ## The box round you they float in (m), and the hours they're about.
 const POLLEN_BOX := Vector3(18.0, 3.0, 18.0)
 const POLLEN_HOURS := Vector2(8.0, 19.5)
 
 ## Snow flurries (phase 5): up Frostpeak (above SNOW_FROM m) and round the tarn (within SNOW_TARN
-## m of it). By look: [flakes, flake size (m), how fast they fall, swirl].
-const SNOW_LOOKS := {"a": [90, 0.1, 0.8, 0.0], "b": [170, 0.1, 0.9, 1.2], "c": [300, 0.05, 0.6, 0.5]}
+## m of it): [flakes, flake size (m), how fast they fall].
+const SNOW := [90, 0.1, 0.8]
 const SNOW_FROM := 30.0
 const SNOW_TARN := 34.0
 const SNOW_BOX := Vector3(18.0, 8.0, 18.0)
@@ -47,55 +42,34 @@ var snow_gust: CPUParticles3D
 ## Whether you're where it snows now.
 var snowy := false
 var _tarn := Vector3.INF
+## The seed fluff.
 var pollen: CPUParticles3D
-var fluff: CPUParticles3D
-## Whether the ground under you is open grass, meadow or crops (pollen floats there).
+## Whether the ground under you is open grass, meadow or crops (the fluff floats there).
 var on_meadow := false
 ## More leaves while a gust passes you (CPUParticles3D can't change its count on the fly).
 var leaves_gust: CPUParticles3D
 var leaf_trees := 0  # how many trees are shedding now (tests)
 var _look_in := 0.0
-var _looks := {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
-	var spec: Array = LEAF_LOOKS[look("leaves")]
-	leaves = _make_leaves(spec, 1.0)
+	leaves = _make_leaves(LEAVES, 1.0)
 	add_child(leaves)
-	leaves_gust = _make_leaves(spec, 0.8)
+	leaves_gust = _make_leaves(LEAVES, 0.8)
 	leaves_gust.name = "LeavesGust"
 	add_child(leaves_gust)
-	var pl: Array = POLLEN_LOOKS[look("pollen")]
-	pollen = _make_pollen(int(pl[0]), 0.07, Color(1.0, 0.9, 0.55), 9.0, true)
-	pollen.name = "Pollen"
+	pollen = _make_pollen(int(FLUFF[0]), float(FLUFF[1]), Color(0.98, 0.98, 0.95), float(FLUFF[2]), false)
+	pollen.name = "Fluff"
 	add_child(pollen)
-	fluff = _make_pollen(int(pl[1]), 0.14, Color(0.98, 0.98, 0.95), 14.0, false)
-	fluff.name = "Fluff"
-	add_child(fluff)
-	var sl: Array = SNOW_LOOKS[look("snow")]
-	snow = _make_pollen(int(sl[0]), float(sl[1]), Color(0.97, 0.98, 1.0), 9.0, look("snow") == "c")
+	snow = _make_pollen(int(SNOW[0]), float(SNOW[1]), Color(0.97, 0.98, 1.0), 9.0, false)
 	snow.name = "Snow"
 	snow.emission_box_extents = SNOW_BOX * 0.5
-	snow.tangential_accel_min = -float(sl[3])
-	snow.tangential_accel_max = float(sl[3])
 	add_child(snow)
-	snow_gust = _make_pollen(int(int(sl[0]) * 0.8), float(sl[1]), Color(0.97, 0.98, 1.0), 6.0, look("snow") == "c")
+	snow_gust = _make_pollen(int(int(SNOW[0]) * 0.8), float(SNOW[1]), Color(0.97, 0.98, 1.0), 6.0, false)
 	snow_gust.name = "SnowGust"
 	snow_gust.emission_box_extents = SNOW_BOX * 0.5
 	add_child(snow_gust)
-
-
-## The pick page's look for `kind` (a unless the command line says).
-func look(kind: String) -> String:
-	if _looks.is_empty():
-		_looks["_"] = true
-		for a in OS.get_cmdline_user_args():
-			for k in ["leaves", "pollen", "snow"]:
-				if a.begins_with("--%s=" % k):
-					_looks[k] = a.get_slice("=", 1)
-	var l := String(_looks.get(kind, "a"))
-	return l if l in ["a", "b", "c"] else "a"
 
 
 func _process(delta: float) -> void:
@@ -104,7 +78,6 @@ func _process(delta: float) -> void:
 		leaves.emitting = false
 		leaves_gust.emitting = false
 		pollen.emitting = false
-		fluff.emitting = false
 		snow.emitting = false
 		snow_gust.emitting = false
 		return
@@ -116,7 +89,7 @@ func _process(delta: float) -> void:
 		_find_trees(player.global_position)
 	# on the wind: they sink slowly and drift with it, and a gust shakes more of them loose
 	var w: Vector3 = Wind.at(player.global_position)
-	var sink: float = LEAF_LOOKS[look("leaves")][3]
+	var sink: float = LEAVES[3]
 	leaves.gravity = Vector3(w.x * 1.4, -sink, w.z * 1.4)
 	leaves_gust.gravity = leaves.gravity
 	var gust: float = Wind.gust_at(player.global_position) / Wind.GUST_AMOUNT
@@ -186,7 +159,7 @@ func _pollen(at: Vector3) -> void:
 					and not is_nan(float(data.call("get_height", at))) and at.y < 30.0  # (not the canyon's hole, not up the peak)
 	var on := on_meadow and hour > POLLEN_HOURS.x and hour < POLLEN_HOURS.y
 	var w: Vector3 = Wind.at(at)
-	for p: CPUParticles3D in [pollen, fluff]:
+	for p: CPUParticles3D in [pollen]:
 		p.global_position = at + Vector3(0, POLLEN_BOX.y * 0.5 - 0.3, 0)
 		p.emitting = on and p.amount > 1
 		p.gravity = Vector3(w.x * 0.5, 0.02, w.z * 0.5)
@@ -202,7 +175,7 @@ func _snow(at: Vector3) -> void:
 				_tarn = Vector3(c.x, float(pond.get("level", 0.0)), c.y)
 	snowy = at.y > SNOW_FROM or Vector2(at.x - _tarn.x, at.z - _tarn.z).length() < SNOW_TARN
 	var w: Vector3 = Wind.at(at)
-	var fall: float = SNOW_LOOKS[look("snow")][2]
+	var fall: float = SNOW[2]
 	var gust: float = Wind.gust_at(at) / Wind.GUST_AMOUNT
 	for p: CPUParticles3D in [snow, snow_gust]:
 		p.global_position = at + Vector3(0, SNOW_BOX.y * 0.35, 0)
