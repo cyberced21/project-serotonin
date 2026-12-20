@@ -81,6 +81,10 @@ func _run() -> void:
 	settings.call("set_value", "game", "hints", true)
 	var shown: Array[StringName] = []
 	tut.connect("hint_shown", func(id: StringName) -> void: shown.append(id))
+	(tut.get("_card_queue") as Array).clear()  # (the satchel hint may be up from the pickups above)
+	var earlier: Node = tut.get("_card")
+	if is_instance_valid(earlier):
+		earlier.free()
 	root.get_node("DayNight").emit_signal("night_fell")
 	_check(shown == [&"night"], "nightfall shows the lantern hint")
 	await process_frame

@@ -53,6 +53,7 @@ const HINTS := {
 	&"canyon": "The canyon: dig into its walls anywhere with the pickaxe. R digs carefully.",
 	&"level": "A level up! K shows your skills, and the talents to pick.",
 	&"map": "Lost? M opens the map of the valley.",
+	&"satchel": "Your satchel's on I: all you've gathered, where to find more, and what to pin.",
 }
 ## How long a hint card stays, and how far up from the bottom of the screen (above the XP bar).
 const HINT_TIME := 7.0
@@ -91,6 +92,10 @@ func _ready() -> void:
 	DayNight.night_fell.connect(hint.bind(&"night"))
 	Projects.completed.connect(func(_id: StringName) -> void: hint(&"project"))
 	Skills.leveled_up.connect(func(_skill: StringName, _level: int) -> void: hint(&"level"))
+	# the satchel (plans/satchel.md), once a few kinds of thing are in it
+	Satchel.found_new.connect(func(_item: StringName) -> void:
+		if Satchel.found.size() >= 3:
+			hint(&"satchel"))
 	Biome.changed.connect(func(id: StringName) -> void:
 		if id == &"quarry":
 			hint(&"canyon"))

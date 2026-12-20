@@ -30,7 +30,7 @@ v0.34, one commit per phase. Built alongside the satchel (plans/satchel.md, bran
 **Hints** (once each, a small card at the bottom of the screen, gone after a few seconds or when done):
 first evening, first night (the lantern on L), first tool too weak ("needs a better axe"), first
 full noticeboard project, first time in the canyon (digging), first level up (K for skills),
-the map (M), and once the satchel is merged, first pickup (I for the satchel).
+the map (M), and the satchel (I) once three kinds of thing are found.
 
 ## Terms
 
