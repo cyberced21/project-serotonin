@@ -19,6 +19,8 @@ const BINDINGS := {
 	"cycle_seed": [KEY_R],
 	# the Skills page (levels, XP, perks, talents), straight from play
 	"skills": [KEY_K],
+	# the satchel: every resource, found or not, and the HUD pins (plans/satchel.md)
+	"satchel": [KEY_I],
 	# the world map (scripts/map)
 	"map": [KEY_M],
 	# the lantern you carry: light it / put it out, hold to raise it (scripts/lantern.gd)

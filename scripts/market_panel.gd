@@ -132,6 +132,7 @@ func _refresh() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.icon = Items.icon(item)
 		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", 44)  # (the icons are 256 px: plans/satchel.md)
 		b.text = "  Give %d %s   (you have %d)" % [n, Items.display_name(item), have]
 		b.disabled = have < n
 		b.add_theme_font_override("font", MapView.map_font(false))

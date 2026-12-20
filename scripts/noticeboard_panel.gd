@@ -338,7 +338,7 @@ func _strip(p: Dictionary) -> Control:
 	cost.size_flags_stretch_ratio = 0.38
 	cost.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(cost)
-	row.add_child(_pay(p))
+	row.add_child(_actions(p))
 	return note
 
 
@@ -375,7 +375,7 @@ func _road_card(road: Dictionary) -> Control:
 		if _locked(p):
 			row.add_child(_label("Town hall tier %d" % p["hall"], 14, Color(INK, 0.6)))
 		else:
-			row.add_child(_pay(p))
+			row.add_child(_actions(p))
 	return note
 
 
@@ -420,6 +420,29 @@ func _cost(cost: Dictionary) -> Control:
 		cell.add_child(_label("%d/%d" % [mini(have, need), need], 15, HAVE if have >= need else NEED))
 		row.add_child(cell)
 	return row
+
+
+## Pay, and under it Track (plans/satchel.md): a tracked project's needs stay pinned on the HUD
+## (have / need) until it's paid. One at a time; Track again stops.
+func _actions(p: Dictionary) -> Control:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	col.add_child(_pay(p))
+	var id: StringName = p["id"]
+	var track := Button.new()
+	track.flat = true
+	track.focus_mode = Control.FOCUS_NONE
+	track.text = "Tracking ✓" if Satchel.tracked == id else "Track"
+	track.tooltip_text = "Keep what it needs on the screen while you gather"
+	track.add_theme_font_size_override("font_size", 14)
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		track.add_theme_color_override(c, Color(INK, 0.8) if Satchel.tracked != id else HAVE)
+	track.pressed.connect(func() -> void:
+		Satchel.track(id)
+		_refresh())
+	col.add_child(track)
+	return col
 
 
 func _pay(p: Dictionary) -> Button:
