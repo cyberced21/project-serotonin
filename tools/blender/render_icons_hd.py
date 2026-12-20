@@ -491,7 +491,7 @@ def build_grain(kind):
     bm = bmesh.new()
     rng = random.Random(9 if kind == "wheat" else 21)
     tie = Vector((0, 0, 0.55))
-    count = 40
+    count = 55
     for i in range(count):
         a = rng.uniform(0, 2 * math.pi)
         r = math.sqrt(rng.random())
@@ -604,26 +604,28 @@ def build_carrot():
 
 
 SEEDS = {  # sack colour, seed colour, seed size
-    "wheat_seed": ((0.82, 0.72, 0.55), (0.86, 0.66, 0.3), (0.035, 0.022, 0.022)),
-    "barley_seed": ((0.74, 0.7, 0.55), (0.88, 0.8, 0.5), (0.04, 0.022, 0.022)),
-    "carrot_seed": ((0.7, 0.62, 0.5), (0.45, 0.32, 0.18), (0.022, 0.014, 0.01)),
+    "wheat_seed": ((0.72, 0.6, 0.42), (0.86, 0.66, 0.3), (0.035, 0.022, 0.022)),
+    "barley_seed": ((0.66, 0.6, 0.44), (0.88, 0.8, 0.5), (0.04, 0.022, 0.022)),
+    "carrot_seed": ((0.62, 0.52, 0.4), (0.45, 0.32, 0.18), (0.022, 0.014, 0.01)),
 }
 
 
 def build_seed(kind):
     sack_c, seed_c, seed_r = SEEDS[kind]
     s = Nodes("Sack")
-    weave = s.math("MULTIPLY", s.wave(60.0, "BANDS", "X"), s.wave(60.0, "BANDS", "Z"))
-    col = s.mix(s.math("MULTIPLY", weave, 0.4), sack_c, (0.4, 0.32, 0.22))
-    s.bump(weave, 0.35, 0.01)
+    weave = s.math("MULTIPLY", s.wave(110.0, "BANDS", "X"), s.wave(110.0, "BANDS", "Z"))
+    col = s.mix(s.math("MULTIPLY", weave, 0.55), sack_c, (0.36, 0.27, 0.17))
+    col = s.mix(s.math("MULTIPLY", s.noise(5.0), 0.5), col, (0.5, 0.4, 0.28))
+    s.bump(weave, 0.6, 0.01)
     sack = s.finish(col, 0.95)
     seed = veg_material("Seed", seed_c, tuple(c * 0.6 for c in seed_c), 30.0, 0.3, 0.5)
     twine = Nodes("Twine").finish((0.45, 0.3, 0.18), 0.9)
     bm = bmesh.new()
-    lumpy(bm, Vector((0, 0, 0.27)), (0.36, 0.33, 0.29), 7, 0.16, 0)  # the sack's belly, slumped
-    tube(bm, (0, 0, 0.55), (0, 0, 0.72), 0.12, 20, 0.2, 0, caps=False)  # its gathered neck, open
-    tube(bm, (0, 0, 0.6), (0, 0, 0.64), 0.135, 20, 0.135, 2)  # the tie
-    ellipsoid(bm, Vector((0, 0, 0.7)), (0.18, 0.18, 0.04), Matrix(), 1, 16, 6)  # seed showing at the top
+    lumpy(bm, Vector((0, 0, 0.26)), (0.4, 0.37, 0.27), 7, 0.14, 0)  # the sack's belly, slumped and wide
+    tube(bm, (0, 0, 0.42), (0, 0, 0.6), 0.24, 20, 0.085, 0, caps=False)  # drawn in to the neck
+    tube(bm, (0, 0, 0.6), (0, 0, 0.76), 0.085, 20, 0.19, 0, caps=False)  # the cloth flaring out above the tie
+    tube(bm, (0, 0, 0.59), (0, 0, 0.635), 0.1, 20, 0.1, 2)  # the tie
+    ellipsoid(bm, Vector((0, 0, 0.74)), (0.16, 0.16, 0.035), Matrix(), 1, 16, 6)  # seed showing at the top
     rng = random.Random(2)
     for i in range(40):  # a little heap spilled in front, against the sack
         a = rng.gauss(-1.0, 0.45)
@@ -674,6 +676,11 @@ def fish_material(kind):
         spots = s.math("SUBTRACT", 1.0, s.step(s.voronoi(18.0 if mark == "pale_spots" else 24.0),
                                                 0.16 if mark == "pale_spots" else 0.12, 0.02))
         colour = s.mix(s.math("MULTIPLY", spots, upper), colour, mark_c)
+    # the gill cover's edge: a dark curve behind the head
+    gill_x = length / 2 - 0.2
+    curve = s.math("ADD", s.math("SUBTRACT", x, gill_x), s.math("MULTIPLY", s.math("MULTIPLY", zn, zn), 0.05))
+    gill = s.math("SUBTRACT", 1.0, s.step(s.math("ABSOLUTE", curve), 0.007, 0.004))
+    colour = s.mix(s.math("MULTIPLY", gill, 0.55), colour, (0.1, 0.08, 0.06))
     # a wet sheen in the scales
     scales = s.voronoi(110.0, "DISTANCE_TO_EDGE", s.scaled(1.0, 1.0, 1.6))
     s.bump(s.step(scales, 0.05, 0.05), 0.12, 0.01)
@@ -709,7 +716,8 @@ def build_fish(kind):
     sections = []
     for i in range(n_len + 1):
         u = i / n_len  # 0 tail stalk .. 1 nose
-        prof = 0.16 + 0.84 * math.sin(math.pi * (0.04 + 0.86 * u)) ** 0.6
+        # deepest a little ahead of the middle, a slim tail stalk, a blunt head
+        prof = 0.13 + 0.87 * math.sin(math.pi * (0.03 + 0.9 * u) ** 1.25) ** 0.65
         if u > 0.9:  # a rounded head, not a needle
             prof *= math.sqrt(max(0.0, 1.0 - ((u - 0.9) / 0.1) ** 2)) * 0.7 + 0.3
         h, w = depth / 2 * prof, width / 2 * prof

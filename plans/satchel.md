@@ -32,19 +32,20 @@ overwhelming, and main now has 26 items (logs, ores, crops, seed, fish).
 ## Phases
 
 1. **Icon look pick.** ✅ Candidates in three looks on a pick page ("Satchel icon looks" artifact).
-2. **Item facts.** `Items.DEFS` gains `kind` (shelf), `looks` and `where` (the two description
+2. **Item facts.** ✅ `Items.DEFS` gains `kind` (shelf), `looks` and `where` (the two description
    lines) and `hint` (for a silhouette). `found` is saved per world (`Satchel` keeps it).
    Test: every item has a kind, both lines, and an icon; found survives save and load.
-3. **The satchel screen.** `SatchelScreen` (shelves, tiles, detail pane, silhouettes), with I and
+3. **The satchel screen.** ✅ `SatchelScreen` (shelves, tiles, detail pane, silhouettes), with I and
    the pause-menu button. Test: it opens and closes on I; it shows held, found-but-empty and unfound
    tiles correctly; selecting a tile fills the detail.
-4. **The calm HUD.** The old rows go. In their place: pickup toasts (merging while you gather) and
+4. **The calm HUD.** ✅ The old rows go. In their place: pickup toasts (merging while you gather) and
    up to five pins. Pin and unpin from the satchel. Test: a pickup toast appears and fades; pins
    persist through save and load and are capped at five.
-5. **Tracked project.** A Track toggle on the noticeboard. Its needs pin as "have / need" and clear
+5. **Tracked project.** ✅ A Track toggle on the noticeboard. Its needs pin as "have / need" and clear
    when it's paid. Test: tracking pins the needs, and paying clears them.
-6. **New icons in.** Render every item in the picked look into `art/icons/` (the old 128 px icons
-   are replaced). Screenshots of the satchel and the HUD checked. Full suite.
+6. **New icons in.** ✅ Every item in the picked look in `art/icons/` (256 px; the old 128 px ones
+   replaced; the six farm items had none). Fish, seed sacks and grain polished. The market's offer
+   buttons cap the icon at 44 px. Full suite. Screenshots in a game window: waiting for the user's OK.
 
 ## Picks
 
