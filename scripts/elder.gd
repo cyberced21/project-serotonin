@@ -8,10 +8,44 @@ extends AnimatableBody3D
 ## On a map without one of those things the elder waits where they are and still says the line.
 ## E on the elder says the current line again.
 
-## The look: which villager model, and the elder's own bits. (The name is Tutorial.ELDER_NAME.)
-const MODEL := preload("res://models/village/villager_mayor.glb")
+## The looks (plans/tutorial.md, picked on a page): a villager model, the parts it hides (hats,
+## props), parts recoloured, and boxes added on the Head (the toy villagers are boxes; positions in
+## the Head's space, where the face is +Z and the crown y 0.36). The name is Tutorial.ELDER_NAME.
+const LOOKS := {
+	&"shepherd": {"model": "woodcutter", "hide": ["Hat", "HatBand", "PropBlade", "PropHandle"],
+		"recolor": {"Beard": "d9d4cc"},
+		"boxes": [["Hair", Vector3(0.40, 0.08, 0.38), Vector3(0, 0.38, -0.01), "d9d4cc"],
+			["HairBack", Vector3(0.40, 0.26, 0.07), Vector3(0, 0.22, -0.19), "d9d4cc"],
+			["BeardLong", Vector3(0.28, 0.16, 0.07), Vector3(0, -0.06, 0.21), "d9d4cc"],
+			["Brow", Vector3(0.26, 0.03, 0.03), Vector3(0, 0.29, 0.19), "d9d4cc"]]},
+	&"woolly_cap": {"model": "mayor", "hide": ["HatBand", "HatBrim", "HatCrown", "PropScroll"],
+		"recolor": {"Moustache": "d9d4cc"},
+		"boxes": [["Cap", Vector3(0.42, 0.14, 0.40), Vector3(0, 0.42, 0), "c9902e"],
+			["CapFold", Vector3(0.44, 0.05, 0.42), Vector3(0, 0.35, 0), "a8741f"],
+			["Bobble", Vector3(0.10, 0.10, 0.10), Vector3(0, 0.53, 0), "e8dcc0"],
+			["Beard", Vector3(0.30, 0.18, 0.07), Vector3(0, 0.02, 0.2), "d9d4cc"],
+			["SideL", Vector3(0.04, 0.16, 0.20), Vector3(-0.2, 0.22, -0.04), "d9d4cc"],
+			["SideR", Vector3(0.04, 0.16, 0.20), Vector3(0.2, 0.22, -0.04), "d9d4cc"]]},
+	&"straw_hat": {"model": "fisher", "hide": ["PropReel", "PropRod"],
+		"recolor": {"HatBrim": "d8b86a", "HatCrown": "d8b86a", "HatBand": "7a3b2e"},
+		"boxes": [["Beard", Vector3(0.34, 0.22, 0.07), Vector3(0, 0.0, 0.2), "d9d4cc"],
+			["Moustache", Vector3(0.24, 0.05, 0.05), Vector3(0, 0.1, 0.22), "e8e4dc"],
+			["SideL", Vector3(0.04, 0.14, 0.22), Vector3(-0.2, 0.26, -0.04), "d9d4cc"],
+			["SideR", Vector3(0.04, 0.14, 0.22), Vector3(0.2, 0.26, -0.04), "d9d4cc"]]},
+	&"shawl": {"model": "stallkeeper", "hide": [],
+		"recolor": {"Scarf": "6f7f5a", "Knot": "6f7f5a", "Apron": "8c6a4a"},
+		"boxes": [["Hair", Vector3(0.36, 0.06, 0.34), Vector3(0, 0.39, -0.01), "e0dcd4"],
+			["Bun", Vector3(0.14, 0.12, 0.12), Vector3(0, 0.34, -0.24), "e0dcd4"],
+			["Shawl", Vector3(0.56, 0.12, 0.36), Vector3(0, -0.08, 0), "6f7f5a"],
+			["Glasses", Vector3(0.24, 0.03, 0.02), Vector3(0, 0.23, 0.205), "3a3028"]]},
+}
+## The look in use (the pick page's shots set it before the elder is made).
+static var look: StringName = &"shepherd"
+
+
+static func set_look(id: StringName) -> void:
+	look = id
 const PALETTE := preload("res://materials/node_palette.tres")
-const HAIR_COLOR := Color("d9d4cc")
 const STICK_COLOR := Color("6b4a2e")
 
 const NPC_LAYER := 1 << 6
@@ -331,7 +365,8 @@ func _ground_height(p: Vector3) -> float:
 # --- model ------------------------------------------------------------------------------------
 
 func _build_model() -> void:
-	_model = MODEL.instantiate() as Node3D
+	var def: Dictionary = LOOKS.get(look, LOOKS[&"shepherd"])
+	_model = (load("res://models/village/villager_%s.glb" % def["model"]) as PackedScene).instantiate() as Node3D
 	_model.name = "Model"
 	add_child(_model)
 	for m in _model.find_children("*", "MeshInstance3D", true, false):
@@ -342,7 +377,7 @@ func _build_model() -> void:
 		if n:
 			_parts[part] = n
 			_rest[part] = n.transform
-	_add_hair()
+	_dress(def)
 	_add_stick()
 
 
@@ -370,30 +405,29 @@ func _plain(color: Color) -> StandardMaterial3D:
 	return mat
 
 
-## Grey hair over the head and a short beard, both on the Head so they move with it.
-func _add_hair() -> void:
+## The look's own bits: hats and props hidden, parts recoloured, boxes added on the head.
+func _dress(def: Dictionary) -> void:
+	for part_name in def["hide"]:
+		var n := _model.find_child(part_name, true, false) as Node3D
+		if n:
+			n.visible = false
+	for part_name in def["recolor"]:
+		var m := _model.find_child(part_name, true, false) as MeshInstance3D
+		if m:
+			m.material_override = _plain(Color(def["recolor"][part_name]))
 	var head: Node3D = _parts.get(&"Head")
 	if head == null:
 		return
-	var box := _part_box(&"Head")
-	var w := maxf(box.size.x, box.size.z)
-	var to_head := head.global_transform.affine_inverse() * global_transform
-	var hair := MeshInstance3D.new()
-	var cap := SphereMesh.new()
-	cap.radius = w * 0.56
-	cap.height = w * 0.62
-	hair.mesh = cap
-	hair.material_override = _plain(HAIR_COLOR)
-	head.add_child(hair)
-	hair.position = to_head * (box.get_center() + Vector3(0, box.size.y * 0.32, -w * 0.06))
-	var beard := MeshInstance3D.new()
-	var b := SphereMesh.new()
-	b.radius = w * 0.3
-	b.height = w * 0.5
-	beard.mesh = b
-	beard.material_override = _plain(HAIR_COLOR)
-	head.add_child(beard)
-	beard.position = to_head * (box.get_center() + Vector3(0, -box.size.y * 0.3, w * 0.42))
+	for b in def["boxes"]:
+		var box := MeshInstance3D.new()
+		box.name = "Elder" + String(b[0])
+		var mesh := BoxMesh.new()
+		mesh.size = b[1]
+		box.mesh = mesh
+		box.material_override = _plain(Color(b[3]))
+		box.position = b[2]
+		head.add_child(box)
+		_surfaces.append(box)
 
 
 ## A walking stick by the right hand, from the ground to just above it.
