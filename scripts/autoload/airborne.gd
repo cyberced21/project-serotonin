@@ -6,7 +6,8 @@ extends Node
 ##
 ## Looks for the pick page, from the command line: `-- --leaves=a|b|c` (a: fresh green, b: an
 ## autumn mix, c: big lazy leaves), `-- --pollen=a|b|c` (a: glinting specks, b: specks and
-## dandelion fluff, c: fluff only).
+## dandelion fluff, c: fluff only), `-- --snow=a|b|c` (a: a few soft flakes, b: more, swirling,
+## c: a fine glittering flurry).
 
 ## Trees that shed leaves are looked for within this far of you (m), this often (s).
 const LEAF_REACH := 32.0
@@ -33,7 +34,19 @@ const POLLEN_LOOKS := {"a": [70, 0], "b": [50, 10], "c": [0, 18]}
 const POLLEN_BOX := Vector3(34.0, 3.0, 34.0)
 const POLLEN_HOURS := Vector2(8.0, 19.5)
 
+## Snow flurries (phase 5): up Frostpeak (above SNOW_FROM m) and round the tarn (within SNOW_TARN
+## m of it). By look: [flakes, flake size (m), how fast they fall, swirl].
+const SNOW_LOOKS := {"a": [45, 0.06, 0.8, 0.0], "b": [90, 0.06, 0.9, 1.2], "c": [160, 0.03, 0.6, 0.5]}
+const SNOW_FROM := 30.0
+const SNOW_TARN := 34.0
+const SNOW_BOX := Vector3(28.0, 10.0, 28.0)
+
 var leaves: CPUParticles3D
+var snow: CPUParticles3D
+var snow_gust: CPUParticles3D
+## Whether you're where it snows now.
+var snowy := false
+var _tarn := Vector3.INF
 var pollen: CPUParticles3D
 var fluff: CPUParticles3D
 ## Whether the ground under you is open grass, meadow or crops (pollen floats there).
@@ -60,6 +73,17 @@ func _ready() -> void:
 	fluff = _make_pollen(int(pl[1]), 0.07, Color(0.98, 0.98, 0.95), 14.0, false)
 	fluff.name = "Fluff"
 	add_child(fluff)
+	var sl: Array = SNOW_LOOKS[look("snow")]
+	snow = _make_pollen(int(sl[0]), float(sl[1]), Color(0.97, 0.98, 1.0), 9.0, look("snow") == "c")
+	snow.name = "Snow"
+	snow.emission_box_extents = SNOW_BOX * 0.5
+	snow.tangential_accel_min = -float(sl[3])
+	snow.tangential_accel_max = float(sl[3])
+	add_child(snow)
+	snow_gust = _make_pollen(int(int(sl[0]) * 0.8), float(sl[1]), Color(0.97, 0.98, 1.0), 6.0, look("snow") == "c")
+	snow_gust.name = "SnowGust"
+	snow_gust.emission_box_extents = SNOW_BOX * 0.5
+	add_child(snow_gust)
 
 
 ## The pick page's look for `kind` (a unless the command line says).
@@ -81,8 +105,11 @@ func _process(delta: float) -> void:
 		leaves_gust.emitting = false
 		pollen.emitting = false
 		fluff.emitting = false
+		snow.emitting = false
+		snow_gust.emitting = false
 		return
 	_pollen(player.global_position)
+	_snow(player.global_position)
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = LEAF_LOOK_EVERY
@@ -163,6 +190,25 @@ func _pollen(at: Vector3) -> void:
 		p.global_position = at + Vector3(0, POLLEN_BOX.y * 0.5 - 0.3, 0)
 		p.emitting = on and p.amount > 1
 		p.gravity = Vector3(w.x * 0.5, 0.02, w.z * 0.5)
+
+
+## Snow: up the peak and round the tarn, falling and blowing hard on the wind, thicker in a gust.
+func _snow(at: Vector3) -> void:
+	if _tarn == Vector3.INF:
+		_tarn = Vector3(0, -1000, 0)
+		for pond in LayoutWater.ponds():
+			if String(pond.get("id", "")) == "snowcup_tarn":
+				var c: Vector2 = pond["centre"]
+				_tarn = Vector3(c.x, float(pond.get("level", 0.0)), c.y)
+	snowy = at.y > SNOW_FROM or Vector2(at.x - _tarn.x, at.z - _tarn.z).length() < SNOW_TARN
+	var w: Vector3 = Wind.at(at)
+	var fall: float = SNOW_LOOKS[look("snow")][2]
+	var gust: float = Wind.gust_at(at) / Wind.GUST_AMOUNT
+	for p: CPUParticles3D in [snow, snow_gust]:
+		p.global_position = at + Vector3(0, SNOW_BOX.y * 0.35, 0)
+		p.gravity = Vector3(w.x * 2.2, -fall, w.z * 2.2)
+	snow.emitting = snowy
+	snow_gust.emitting = snowy and gust > 0.3
 
 
 func _make_pollen(amount: int, size: float, colour: Color, life: float, glint: bool) -> CPUParticles3D:

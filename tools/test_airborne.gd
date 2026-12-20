@@ -61,6 +61,14 @@ func _run() -> void:
 	_check(not pollen.emitting, "...and not at night")
 	day_night.set("time", vd.call("time_at", 13.0))
 
+	# snow: round the tarn up on Frostpeak's shoulder (design (113, 56)), not down on the green
+	var snow: CPUParticles3D = air.get("snow")
+	await _stand(Vector3(113, 0, 56) + OFF)
+	_check(bool(air.get("snowy")) and snow.emitting, "flakes blow round the tarn (snowy %s)" % air.get("snowy"))
+	_check(snow.gravity.y < 0.0, "...falling (%s)" % snow.gravity)
+	await _stand(Vector3(140, 0, 230) + OFF)
+	_check(not snow.emitting, "...and none on the green")
+
 	# out on the canyon floor (design (40, 210)): no trees, no leaves, no pollen
 	await _stand(Vector3(40, 0, 210) + OFF, -6.0)
 	_check(not leaves.emitting and int(air.get("leaf_trees")) == 0, "on the canyon floor, with no trees, none fall (%d)" % int(air.get("leaf_trees")))
