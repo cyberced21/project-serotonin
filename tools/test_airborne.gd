@@ -81,10 +81,25 @@ func _run() -> void:
 		_check(pm != null and Vector2(pm.gravity.x, pm.gravity.z).length() > 0.1 and tall.get_node_or_null("Mist") != null,
 				"...its spray leans downwind (%s), its mist over the pool" % (pm.gravity if pm else Vector3.ZERO))
 
+	# flecks down the river, below the bridge (design (208, 250)): on the water, going downstream
+	var flecks := root.get_node_or_null("Flecks")
+	_check(flecks != null, "there's Flecks")
+	if flecks:
+		await _stand(Vector3(196, 0, 252) + OFF)
+		_check(int(flecks.get("active")) > 10, "by the river, flecks ride it (%d)" % int(flecks.get("active")))
+		var f: Array = (flecks.get("_flecks") as Array)[0]
+		var s0: float = f[1]
+		var river0: int = f[0]
+		await _frames(30)
+		var f1: Array = (flecks.get("_flecks") as Array)[0]
+		_check(f1[0] != river0 or float(f1[1]) > s0, "...downstream (%.1f -> %.1f)" % [s0, float(f1[1])])
+
 	# out on the canyon floor (design (40, 210)): no trees, no leaves, no pollen
 	await _stand(Vector3(40, 0, 210) + OFF, -6.0)
 	_check(not leaves.emitting and int(air.get("leaf_trees")) == 0, "on the canyon floor, with no trees, none fall (%d)" % int(air.get("leaf_trees")))
 	_check(not pollen.emitting, "...and no pollen down there")
+	if flecks:
+		_check(int(flecks.get("active")) == 0, "...nor flecks (%d)" % int(flecks.get("active")))
 	_finish()
 
 

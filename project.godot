@@ -43,6 +43,7 @@ Companion="*res://scripts/autoload/companion.gd"
 Waves="*res://scripts/autoload/waves.gd"
 Wind="*res://scripts/autoload/wind.gd"
 Airborne="*res://scripts/autoload/airborne.gd"
+Flecks="*res://scripts/autoload/flecks.gd"
 
 [display]
 
