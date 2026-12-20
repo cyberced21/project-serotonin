@@ -23,6 +23,7 @@ func _run() -> void:
 		root.get_node(autoload).set("persist", false)  # never write the player's settings.cfg
 	var only := ""
 	var fps := true
+	var frames := 0  # (`--frames=16`: after each motion view's still, a clip of that many frames)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=")
@@ -30,6 +31,8 @@ func _run() -> void:
 			out = a.trim_prefix("--out=")
 		elif a == "--no-fps":
 			fps = false
+		elif a.begins_with("--frames="):
+			frames = int(a.trim_prefix("--frames="))
 	if out == "":
 		out = ProjectSettings.globalize_path("user://valley_shots")
 	DirAccess.make_dir_recursive_absolute(out)
@@ -109,6 +112,14 @@ func _run() -> void:
 		["seam_coal", Vector3(46, -3.2, 252), Vector3(68, 0, 252)],
 		["seam_gold", Vector3(34, -3.2, 124), Vector3(34, 0, 100)],
 		["groves_air", Vector3(150, 90, 470), Vector3(160, 0, 250)],
+		# motion and atmosphere (plans/motion.md): each waits for its things to fill the air; m_gust
+		# starts a gust coming over you first
+		["m_leaves", Vector3(217, 0, 121), Vector3(211, 3.5, 112)],
+		["m_pollen", Vector3(104, 0.4, 262), Vector3(140, 1.5, 236)],
+		["m_snow", Vector3(116, 0, 60), Vector3(88, 22, 40)],
+		["m_falls", Vector3(156, 0, 140), Vector3(138, 8, 70)],
+		["m_flecks", Vector3(198, 2.5, 248), Vector3(206, 0, 258)],
+		["m_gust", Vector3(104, 1.2, 262), Vector3(132, 1, 292)],
 	]
 	if "--survey" in OS.get_cmdline_user_args():  # (the whole valley, a look down from 22 m every 40 m: s_<x>_<z>)
 		views = []
@@ -120,8 +131,15 @@ func _run() -> void:
 		views = views.filter(func(v: Array) -> bool: return v[0] in only.split(","))
 	for v in views:
 		_view(v[1], v[2])
-		await _wait(6.0 if String(v[0]).begins_with("seam") else 1.5)  # (a seam's crystals grow once its ground loads)
+		if v[0] == "m_gust":
+			root.get_node("Wind").call("gust_now", 26.0)
+		# (a seam's crystals grow once its ground loads; the motion views fill the air first)
+		await _wait(6.0 if String(v[0]).begins_with("seam") else 1.9 if v[0] == "m_gust" else 8.0 if String(v[0]).begins_with("m_") else 1.5)
 		await _shot(v[0])
+		if frames > 1 and String(v[0]).begins_with("m_"):  # (a clip: frames a twelfth of a second apart)
+			for k in frames:
+				await create_timer(1.0 / 12.0).timeout
+				await _shot("%s_%03d" % [v[0], k], true)
 	if fps:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
@@ -163,7 +181,7 @@ func _h(p: Vector3) -> float:
 	return 0.0 if is_nan(h) else h
 
 
-func _shot(name: String) -> void:
+func _shot(name: String, quiet := false) -> void:
 	var hidden: Array[CanvasLayer] = []
 	for layer in root.find_children("*", "CanvasLayer", true, false):
 		if layer.visible:
@@ -172,7 +190,8 @@ func _shot(name: String) -> void:
 	await process_frame
 	await process_frame
 	root.get_texture().get_image().save_jpg("%s/%s.jpg" % [out, name], 0.85)
-	print("SHOT ", name)
+	if not quiet:
+		print("SHOT ", name)
 	for layer in hidden:
 		layer.visible = true
 

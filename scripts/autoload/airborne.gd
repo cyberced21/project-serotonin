@@ -10,7 +10,7 @@ extends Node
 ## c: a fine glittering flurry).
 
 ## Trees that shed leaves are looked for within this far of you (m), this often (s).
-const LEAF_REACH := 32.0
+const LEAF_REACH := 24.0
 const LEAF_LOOK_EVERY := 1.0
 ## Crowns: how high a tree's leaves start over its foot (m) [min, max], and how wide (m).
 const CROWN_HEIGHT := Vector2(3.2, 5.6)
@@ -22,24 +22,24 @@ const MAX_TREES := 24
 ## The looks: [how many in the air at once, lifetime (s), leaf length (m), how fast they sink,
 ## the colours they come in].
 const LEAF_LOOKS := {
-	"a": [40, 10.0, 0.11, 0.9, [Color(0.42, 0.62, 0.2), Color(0.55, 0.7, 0.22), Color(0.72, 0.74, 0.3)]],
-	"b": [44, 10.0, 0.12, 0.9, [Color(0.5, 0.66, 0.22), Color(0.86, 0.74, 0.25), Color(0.9, 0.52, 0.18), Color(0.72, 0.3, 0.14)]],
-	"c": [24, 14.0, 0.19, 0.55, [Color(0.5, 0.66, 0.24), Color(0.8, 0.72, 0.3), Color(0.66, 0.6, 0.22)]],
+	"a": [80, 10.0, 0.15, 0.9, [Color(0.42, 0.62, 0.2), Color(0.55, 0.7, 0.22), Color(0.72, 0.74, 0.3)]],
+	"b": [90, 10.0, 0.16, 0.9, [Color(0.5, 0.66, 0.22), Color(0.86, 0.74, 0.25), Color(0.9, 0.52, 0.18), Color(0.72, 0.3, 0.14)]],
+	"c": [46, 14.0, 0.24, 0.55, [Color(0.5, 0.66, 0.24), Color(0.8, 0.72, 0.3), Color(0.66, 0.6, 0.22)]],
 }
 
 ## Pollen and seed fluff (phase 4): by day, over meadow, grass and crops near you. [specks in the
 ## air at once, fluff in the air at once] by look.
-const POLLEN_LOOKS := {"a": [70, 0], "b": [50, 10], "c": [0, 18]}
+const POLLEN_LOOKS := {"a": [140, 0], "b": [100, 18], "c": [0, 34]}
 ## The box round you they float in (m), and the hours they're about.
-const POLLEN_BOX := Vector3(34.0, 3.0, 34.0)
+const POLLEN_BOX := Vector3(18.0, 3.0, 18.0)
 const POLLEN_HOURS := Vector2(8.0, 19.5)
 
 ## Snow flurries (phase 5): up Frostpeak (above SNOW_FROM m) and round the tarn (within SNOW_TARN
 ## m of it). By look: [flakes, flake size (m), how fast they fall, swirl].
-const SNOW_LOOKS := {"a": [45, 0.06, 0.8, 0.0], "b": [90, 0.06, 0.9, 1.2], "c": [160, 0.03, 0.6, 0.5]}
+const SNOW_LOOKS := {"a": [90, 0.1, 0.8, 0.0], "b": [170, 0.1, 0.9, 1.2], "c": [300, 0.05, 0.6, 0.5]}
 const SNOW_FROM := 30.0
 const SNOW_TARN := 34.0
-const SNOW_BOX := Vector3(28.0, 10.0, 28.0)
+const SNOW_BOX := Vector3(18.0, 8.0, 18.0)
 
 var leaves: CPUParticles3D
 var snow: CPUParticles3D
@@ -67,10 +67,10 @@ func _ready() -> void:
 	leaves_gust.name = "LeavesGust"
 	add_child(leaves_gust)
 	var pl: Array = POLLEN_LOOKS[look("pollen")]
-	pollen = _make_pollen(int(pl[0]), 0.035, Color(1.0, 0.9, 0.55), 9.0, true)
+	pollen = _make_pollen(int(pl[0]), 0.07, Color(1.0, 0.9, 0.55), 9.0, true)
 	pollen.name = "Pollen"
 	add_child(pollen)
-	fluff = _make_pollen(int(pl[1]), 0.07, Color(0.98, 0.98, 0.95), 14.0, false)
+	fluff = _make_pollen(int(pl[1]), 0.14, Color(0.98, 0.98, 0.95), 14.0, false)
 	fluff.name = "Fluff"
 	add_child(fluff)
 	var sl: Array = SNOW_LOOKS[look("snow")]
@@ -233,6 +233,7 @@ func _make_pollen(amount: int, size: float, colour: Color, life: float, glint: b
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _soft_dot()  # (round and soft, not a square)
 	if glint:  # (a warm speck catching the sun: a soft round glow)
 		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	q.material = mat
@@ -244,6 +245,21 @@ func _make_pollen(amount: int, size: float, colour: Color, life: float, glint: b
 	p.color_ramp = fade
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
+
+
+## A soft round dot: white in the middle fading to nothing at the edge (pollen, fluff, flakes).
+static func _soft_dot() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 32
+	t.height = 32
+	return t
 
 
 static func _broadleaf(path: String) -> bool:
