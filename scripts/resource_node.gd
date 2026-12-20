@@ -1307,14 +1307,17 @@ func _pop_layers(info: HitInfo, push: Vector3) -> void:
 	_popped.clear()
 
 
-## A layer of wood breaking out of the notch: a flat slab as wide as the notch's mouth, as thick as
-## the layer, in its colour.
+## A layer of wood breaking out of the V (plans/v-cut.md): a wedge as tall as the V's mouth and as
+## deep as the layer, pointed where the faces meet, in the layer's colour; bigger off a clean stroke.
 func _throw_slab(info: HitInfo, push: Vector3, k: int) -> void:
 	var slab := MeshInstance3D.new()
 	var wedge := PrismMesh.new()
-	wedge.left_to_right = 0.0
-	var thick := clampf(_carve.layer_thickness(k) * 1.3, 0.015, 0.05)
-	wedge.size = Vector3(randf_range(0.15, 0.22), thick, randf_range(0.1, 0.14))
+	wedge.left_to_right = 0.5
+	var lips := _carve.lips(_pop_dir)
+	var mouth := clampf(lips["upper"] - lips["lower"], 0.06, 0.35)
+	var thick := clampf(_carve.layer_thickness(k) * (1.6 if _clean else 1.2), 0.02, 0.07)
+	# a prism's point is +Y: lying on its side, the point into the trunk, the base the mouth
+	wedge.size = Vector3(mouth * (1.0 if _clean else 0.7), thick, randf_range(0.12, 0.18) * (1.3 if _clean else 1.0))
 	slab.mesh = wedge
 	slab.material_override = NODE_SURFACE
 	var colour: Color = TrunkCarve.LAYERS[mini(k, TrunkCarve.LAYERS.size() - 1)][2]

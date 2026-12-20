@@ -66,8 +66,10 @@ const SPREAD := 1.6
 ## The core is never carved thinner than this share of the trunk's radius.
 const CORE := 0.12
 ## How far up and down from the ring one hit strips the bark (m), and the most it ever reaches.
-const BLAZE_STEP := 0.21
+const BLAZE_STEP := 0.025
 const BLAZE_MAX := 0.5
+## How far past the V's lips the bark tears (m).
+const BLAZE_MARGIN := 0.025
 ## How far round the trunk the stripping reaches (like SPREAD): an oval blaze on the side struck.
 const BLAZE_SPREAD := 3.5
 ## A face this far off its original direction is cut wood rather than bark (dot of normals).
@@ -81,6 +83,12 @@ const CUT_UV := Vector2(0.9375, 0.3125)  # wood.7
 ## edge of the bark round it (its inner layer).
 const SAPWOOD_UV := Vector2(0.8125, 0.3125)  # wood.6
 const BARK_EDGE_UV := Vector2(0.5625, 0.3125)  # wood.4
+## The V's upper face (facing down) a swatch darker than the layer it's cut into (plans/v-cut.md).
+const SHADE := {
+	Vector2(0.9375, 0.3125): Vector2(0.8125, 0.3125),  # wood.7 -> wood.6
+	Vector2(0.8125, 0.3125): Vector2(0.6875, 0.3125),  # wood.6 -> wood.5
+	Vector2(0.6875, 0.3125): Vector2(0.5625, 0.3125),  # wood.5 -> wood.4
+}
 const GRAIN := [
 	[1.0, Vector2(0.6875, 0.3125)],  # wood.5
 	[0.86, Vector2(0.9375, 0.3125)],  # wood.7
@@ -241,8 +249,11 @@ func hit(y: float, dir: Vector3, cuts: float, finish := false) -> PackedInt32Arr
 		_update_bin(b)
 		# the bark comes away round it, a little further each hit, and clear of the notch where
 		# that's cut deeper than the bark (its shallow wings just tear through it)
+		# the bark tears just round the V's mouth (plans/v-cut.md): its upper lip and a little more,
+		# so the V reads, not a big blaze
 		var reach := pow(maxf(cos(off), 0.0), BLAZE_SPREAD)
-		blaze[b] = minf(maxf(blaze[b] + BLAZE_STEP * reach, depth[b] / SLOPE_UP + 0.03 if depth[b] > bark else 0.0),
+		var mouth := maxf(depth_up[b] / SLOPE_UP, depth_low[b] / SLOPE_DOWN)
+		blaze[b] = minf(maxf(blaze[b] + BLAZE_STEP * reach, mouth + BLAZE_MARGIN if maxf(depth_up[b], depth_low[b]) > bark else 0.0),
 				BLAZE_MAX)
 	var out := PackedInt32Array()
 	for k in range(before, layers_through(centre)):
@@ -630,7 +641,7 @@ func _build(verts: PackedVector3Array, index: PackedInt32Array, cap := PackedVec
 		var bare := _stripped[index[i]] + _stripped[index[i + 1]] + _stripped[index[i + 2]]
 		var edge := bare > 0 and bare < 3  # the step from the bark down to the wood
 		var cut := not edge and n.dot(was) < CUT_FACE
-		var uv := BARK_EDGE_UV if edge else _cut_uv(index, i, verts) if cut else SAPWOOD_UV if bare == 3 else Vector2(-1, -1)
+		var uv := BARK_EDGE_UV if edge else _cut_uv(index, i, verts, n.y < -0.05) if cut else SAPWOOD_UV if bare == 3 else Vector2(-1, -1)
 		for k in 3:
 			# the bark keeps the model's smooth normals (flat ones would facet the whole trunk on
 			# the first hit), and so does the wood bared under it; the notch and the bark's torn
@@ -670,14 +681,17 @@ func _build(verts: PackedVector3Array, index: PackedInt32Array, cap := PackedVec
 
 ## The swatch for a cut face (the triangle at `index[i]`): the colour of the layer it's cut into,
 ## by how deep its corners were carved, so the notch shows the trunk's rings.
-func _cut_uv(index: PackedInt32Array, i: int, verts: PackedVector3Array) -> Vector2:
+func _cut_uv(index: PackedInt32Array, i: int, verts: PackedVector3Array, under := false) -> Vector2:
 	if _radius.is_empty():
-		return CUT_UV
+		return SHADE.get(CUT_UV, CUT_UV) if under else CUT_UV
 	var d := (_push[index[i]] + _push[index[i + 1]] + _push[index[i + 2]]) / 3.0
 	var mid := verts[index[i]] + verts[index[i + 1]] + verts[index[i + 2]]
 	var b := roundi(fposmod(atan2(mid.z, mid.x), TAU) / TAU * BINS) % BINS
 	var uv: Vector2 = LAYERS[mini(_layer_at(d, b), LAYERS.size() - 1)][1]
-	return _bark_uv if uv.x < 0.0 else uv
+	if uv.x < 0.0:
+		return _bark_uv
+	# the V's upper face looks down, in its own shade: a swatch darker, so the two faces read
+	return SHADE.get(uv, uv) if under else uv
 
 
 ## A triangle wound to face `up`, whichever way round the points come.
