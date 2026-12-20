@@ -3,6 +3,8 @@ extends "res://scripts/voxel_hill/voxel_hill.gd"
 ## without loading the valley. Loads in seconds and is always fresh: nothing you dig is kept.
 ##
 ##   west:   where you start, facing east
+##   centre-north: the V cut's test grove (plans/v-cut.md): a row per feel to try, each with a
+##           birch, an oak and a pine, a sign naming it; they grow back in seconds
 ##   north:  a row of every tree and rock as they are today; then the gathering skill yard
 ##           (plans/fundamentals.md): a column per weak-spot style (WeakSpot.STYLES), each with
 ##           two trees and two rocks. They grow back in seconds. F6 turns the rhythm off and on.
@@ -43,6 +45,20 @@ const YARD_STEP := 11.0
 const YARD_TREES := ["res://scenes/tree.tscn", "res://scenes/tree.tscn"]
 const YARD_ROCKS := ["res://scenes/rock.tscn", "res://scenes/rock.tscn"]
 const YARD_REGROW := 4.0
+## The V cut's test grove (plans/v-cut.md): rows going south from GROVE_AT, GROVE_ROW apart; in
+## each, a birch, an oak and a pine, GROVE_STEP apart going east, cut with that row's feel.
+const GROVE_AT := Vector3(-16.0, 0.0, -22.0)
+const GROVE_ROW := 6.0
+const GROVE_STEP := 5.0
+const GROVE_TREES := ["res://scenes/birch_tree.tscn", "res://scenes/oak_tree.tscn", "res://scenes/pine_tree.tscn"]
+const GROVE_REGROW := 5.0
+## The feels to try: a name for the sign, a line on what to notice, and the knobs (ResourceNode.set_v_feel).
+const V_FEELS := [
+	{"name": "A  As built", "line": "lip strokes in turn: a birch in ~9", "feel": {}},
+	{"name": "B  Big bites", "line": "fewer, chunkier strokes: a birch in ~7", "feel": {"stroke_bite": 3.6}},
+	{"name": "C  Neat pays", "line": "a clean V is quick, a sloppy one slow", "feel": {"clean_v_bite": 0.9, "messy_credit": 0.43, "clean_balance": 0.78}},
+	{"name": "D  Rhythm", "line": "the beat matters more (tap as the axe settles)", "feel": {"v_beat_step": 0.45, "v_beat_max": 3}},
+]
 ## Ways to dig, to compare: the voxels' size (m), a bite's radius (m) with the pick a layer needs
 ## and how much more a tier above, and its shape (VoxelHill.bite_shape).
 const DIG_STYLES := [
@@ -157,6 +173,7 @@ func _build_course() -> void:
 		_put(kinds[i], Vector3(-40.0 + i * 5.0, 0.0, -44.0))
 	_sign("Every kind, as today", Vector3(-44.0, 2.4, -44.0))
 	_build_yard()
+	_build_grove()
 	_sign("Dig anywhere", Vector3(10.0, 3.0, -16.0))
 	_sign("Digging: %s  (F7: next)" % DIG_STYLES[dig_style]["name"], START + Vector3(4.0, 2.4, -2.0))
 	var below := 0.0
@@ -217,6 +234,19 @@ func _build_yard() -> void:
 			_put(YARD_TREES[i], at + Vector3(i * 4.0, 0.0, 0.0), style)
 		for i in YARD_ROCKS.size():
 			_put(YARD_ROCKS[i], at + Vector3(i * 4.0, 0.0, 7.0), style)
+
+
+## The V cut's test grove (plans/v-cut.md): a row per feel, a sign at its head.
+func _build_grove() -> void:
+	_sign("The V cut: aim at the top or bottom lip of the V, in turn", GROVE_AT + Vector3(4.0, 4.4, -4.0))
+	for r in V_FEELS.size():
+		var row: Vector3 = GROVE_AT + Vector3(0.0, 0.0, r * GROVE_ROW)
+		_sign("%s\n%s" % [V_FEELS[r]["name"], V_FEELS[r]["line"]], row + Vector3(-4.0, 2.6, 0.0))
+		for i in GROVE_TREES.size():
+			var t := _put(GROVE_TREES[i], row + Vector3(i * GROVE_STEP, 0.0, 0.0))
+			t.set("respawn_time", GROVE_REGROW)
+			t.call("set_v_feel", V_FEELS[r]["feel"])
+			t.set_meta("v_feel", V_FEELS[r]["name"])
 
 
 func _put(path: String, at: Vector3, style := &"") -> Node3D:

@@ -35,6 +35,14 @@ func _run() -> void:
 		if (n is CanvasLayer and n.name != "PauseMenu") or (sc and sc.resource_path.ends_with("viewmodel.gd")):
 			n.set("visible", false)
 	var player := get_first_node_in_group("player") as Node3D
+	# the test grove from its south-west corner, looking up the rows
+	var grove: Vector3 = load("res://scripts/playground/playground.gd").get("GROVE_AT")
+	player.call("teleport", grove + Vector3(-9.0, 0.2, 24.0), grove + Vector3(5.0, 1.5, 6.0))
+	await _wait(1.5)
+	_hide_overlays()
+	await _shot("grove")
+	player.call("teleport", p.global_position, p.global_position + Vector3(10, 0, 0))
+	await _wait(0.5)
 	await _cut(player, "res://scenes/birch_tree.tscn", "birch", [0.09, -0.09], [2, 4, 6])
 	await _cut(player, "res://scenes/oak_tree.tscn", "oak", [0.09, -0.09], [3, 6, 9])
 	await _cut(player, "res://scenes/birch_tree.tscn", "birch_lopsided", [0.09], [4, 8])

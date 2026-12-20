@@ -47,6 +47,7 @@ func _run() -> void:
 	_check(down["swings"] < plain["swings"] and up["swings"] > plain["swings"],
 			"a V cut down the lean falls sooner (%d), against it later (%d; none %d)" % [down["swings"], up["swings"], plain["swings"]])
 	await _check_cue()
+	await _check_grove()
 	print("test_vcut_world: %s" % ("all passed" if _fails == 0 else "%d FAILED" % _fails))
 	quit(1 if _fails > 0 else 0)
 
@@ -78,8 +79,10 @@ func _ring_y(tree: Node3D) -> float:
 
 ## Swings on a fresh tree, the first at 1 m, then at `ys` off the ring in turn; with `beat`, each a
 ## run growing from 1. {swings, cleans, max}
-func _fell(path: String, ys: Array, beat: int, lean := Vector3.ZERO) -> Dictionary:
+func _fell(path: String, ys: Array, beat: int, lean := Vector3.ZERO, feel := {}) -> Dictionary:
 	var tree := await _plant(path)
+	if not feel.is_empty():
+		tree.call("set_v_feel", feel)
 	if lean != Vector3.ZERO:  # (world dir -> trunk space; a full lean)
 		var local := (tree.get("_trunk") as Node3D).global_basis.inverse() * lean
 		(tree.get("_carve") as RefCounted).call("grow_lean", atan2(local.z, local.x), 1.0, false)
@@ -119,3 +122,21 @@ func _check_cue() -> void:
 	tree.call("beat_cue")
 	_check(tree.get_child_count() == before + 2, "the beat's cue glints both lips of a started V")
 	tree.queue_free()
+
+
+## The test grove (plans/v-cut.md): a row per feel, each a birch, an oak and a pine with its feel;
+## a feel changes how fast lip strokes fell, but middle swings still take the plain count.
+func _check_grove() -> void:
+	var feels: Array = load("res://scripts/playground/playground.gd").get("V_FEELS")
+	var grove := {}
+	for c in (current_scene.get_node("Playground").get("course") as Node3D).get_children():
+		if c.has_meta("v_feel"):
+			grove[c.get_meta("v_feel")] = grove.get(c.get_meta("v_feel"), 0) + 1
+	_check(grove.size() == feels.size() and grove.values().all(func(n: int) -> bool: return n == 3),
+			"the grove has a row of three trees per feel (%s)" % [grove])
+	var a := await _fell(BIRCH, [LIP, -LIP], 0, Vector3.ZERO, feels[0]["feel"])
+	var b := await _fell(BIRCH, [LIP, -LIP], 0, Vector3.ZERO, feels[1]["feel"])
+	_check(b["swings"] < a["swings"], "Big bites fells sooner (%d swings, as built %d)" % [b["swings"], a["swings"]])
+	for f in feels:
+		var plain := await _fell(BIRCH, [0.0], 0, Vector3.ZERO, f["feel"])
+		_check(absi(plain["swings"] - plain["max"]) <= 1, "%s: middle swings still take about the plain count (%d of %d)" % [f["name"], plain["swings"], plain["max"]])

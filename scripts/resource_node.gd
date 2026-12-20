@@ -360,6 +360,11 @@ var _ghost: Node3D
 var _ghost_outline: ShaderMaterial
 var _carve: TrunkCarve  # carve_notch: the notch in the trunk
 var _plain := PackedFloat32Array()  # ... the stability after each cut of a plain chop (0 cuts first)
+## The V's feel (plans/v-cut.md): V_BEAT_STEP, V_BEAT_MAX and CLEAN_V_BITE unless a variant (the
+## Playground's test grove: set_v_feel()) sets them.
+var v_beat_step := V_BEAT_STEP
+var v_beat_max := V_BEAT_MAX
+var clean_v_bite := CLEAN_V_BITE
 var _lean_quat := Quaternion.IDENTITY  # the tree's lean, shown (plans/v-cut.md)
 var _fell_bonus := 0  # logs a clean (+1) or messy (-1) V adds at the fall
 var _fall_at := 0.0  # ... the stability it falls at: between a plain chop's last two cuts
@@ -571,7 +576,7 @@ func hit(info: HitInfo) -> bool:
 	# a better tool than the node needs bites deeper (+1 cut per tier above); under-levelled, every
 	# hit bites less (the fraction carries over to the next hit)
 	# (a tree's V takes the beat lighter: plans/v-cut.md, a small bonus, never the whole story)
-	var beat := GatherSkill.beat_scale(info.beat) if not _carve else 1.0 + V_BEAT_STEP * mini(info.beat, V_BEAT_MAX)
+	var beat := GatherSkill.beat_scale(info.beat) if not _carve else 1.0 + v_beat_step * mini(info.beat, v_beat_max)
 	_cut += (1.0 + Tools.tiers_above(tool_type, tool_tier)) * _power_scale() \
 		* beat / (OLD_GROWTH_TOUGH if _old_growth_active() else 1.0)
 	var cuts := int(_cut)
@@ -605,7 +610,7 @@ func hit(info: HitInfo) -> bool:
 		_weak_hit_feedback(info)
 	if _carve:
 		# (a clean V stroke bites a little deeper, not double: plans/v-cut.md)
-		_carve_hit(info, took - (clean_cut_extra_hits if _clean else 0) + (CLEAN_V_BITE if _clean else 0.0))
+		_carve_hit(info, took - (clean_cut_extra_hits if _clean else 0) + (clean_v_bite if _clean else 0.0))
 		hits_left = _hits_from_stability()  # (the notch decides when a tree goes, not the count)
 		_tree_reacts(info, 1.0 - float(hits_left) / max_hits)
 	SaveGame.mark_dirty()
@@ -3226,6 +3231,25 @@ func _grow_knot() -> void:
 	# and its lean and grain (plans/v-cut.md)
 	_carve.grow_lean(randf() * TAU, pow(randf(), 1.5), randf() < TWISTED_CHANCE)
 	_show_lean()
+
+
+## A variant of the V's feel (plans/v-cut.md, the Playground's test grove): any of stroke_bite,
+## middle_bite, messy_credit, clean_balance (on the trunk), v_beat_step, v_beat_max, clean_v_bite
+## (on the node). Re-measures the plain chop, so middle swings still fell on max_hits.
+func set_v_feel(feel: Dictionary) -> void:
+	for k in ["v_beat_step", "v_beat_max", "clean_v_bite"]:
+		if feel.has(k):
+			set(k, feel[k])
+	if not _carve:
+		return
+	for k in ["stroke_bite", "middle_bite", "messy_credit"]:
+		if feel.has(k):
+			_carve.set(k, feel[k])
+	if feel.has("clean_balance"):
+		_carve.straight_balance = feel["clean_balance"]
+		_carve.grow_lean(_carve.lean_angle if not is_nan(_carve.lean_angle) else 0.0, _carve.lean, _carve.twisted)
+	_plain = _carve.plain_chop((notch_band.x + notch_band.y) * 0.5, Vector3.RIGHT, max_hits)
+	_fall_at = (_plain[max_hits - 1] + _plain[max_hits]) * 0.5
 
 
 ## The V at the fall (plans/v-cut.md): a clean one gives a log more and half again the XP, with

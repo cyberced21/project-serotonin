@@ -36,19 +36,19 @@ how you cut, and it should still be fun on the hundredth tree.
 
 ## Phases
 
-1. **The V's shape.** `TrunkCarve` keeps an upper and a lower face (depth and angle) instead of work
+1. **The V's shape.** ✅ `TrunkCarve` keeps an upper and a lower face (depth and angle) instead of work
    per direction; a stroke deepens the face it hits; aim at the lip picks the face. Clean / messy
    from the faces' balance. Hinge = wood left behind the meeting line. Save keeps both faces (an older
    save's notch turns into an even V). Test: strokes deepen the right face; a balanced V is clean;
    the tree goes when the hinge is thin; save and load.
-2. **The real wedge.** The trunk mesh cut by the two faces (fresh wood, rings, bark edge), chips
+2. **The real wedge.** ✅ The trunk mesh cut by the two faces (fresh wood, rings, bark edge), chips
    flying off each face, the whole wedge popping out on a clean meet. Screenshots.
-3. **Bite and timing.** Full draw and the rhythm beat (tock, glint on the lip), each a light bonus;
+3. **Bite and timing.** ✅ Full draw and the rhythm beat (tock, glint on the lip), each a light bonus;
    pace retuned to ~8–12 good swings for a birch. Test: on-beat and full-draw swings bite deeper;
    mashing still fells.
-4. **Every tree different.** Lean (V on the lean side is quicker, the fall prefers it), thickness,
+4. **Every tree different.** ✅ Lean (V on the lean side is quicker, the fall prefers it), thickness,
    grain; the knot kept. Clean-V payouts: faster fall, extra log, XP; messy: a log splinters.
-5. **The test grove.** In the Playground: rows of trees, a signpost per row naming its variant,
+5. **The test grove.** ✅ (built; waiting on the user's play) In the Playground: rows of trees, a signpost per row naming its variant,
    regrowing quickly. Variants switchable live in the debug menu too. **Stop for the user to play.**
 6. **Lock in.** The picked variant becomes the game's; talents (Back cut, Dominoes, Chain cut)
    reworked for the V; talent_model and tests; sounds wanted go on a pick page.
@@ -56,3 +56,29 @@ how you cut, and it should still be fun on the hundredth tree.
 ## Picks
 
 - The variant: *(after phase 5, by playing)*
+
+## As built (2026-12-20, phases 1–5)
+
+- **The V**: `TrunkCarve` keeps an upper and a lower face (`work_up/low`, `depth_up/low`). A swing
+  more than `MIDDLE` (2.5 cm) above the ring is an upper stroke, below it a lower one; between, both
+  faces half each. Lip strokes bite `STROKE_BITE` 2.9, middle swings `MIDDLE_BITE` 2.0 (so mashing
+  still fells on max_hits). Layers come out on the lesser face's work: wedges pop only from an even
+  V. The tree stands on the meet plus `MESSY_CREDIT` 0.48 of the deeper face's lead (one face only:
+  ~17 swings on a birch, slower than mashing).
+- **Clean cut** now means a lip stroke that pops the wedge from an even V (`would_pop_wedge`),
+  +`CLEAN_V_BITE` 0.35 cut. The old "aim into the mouth" clean cut is gone.
+- **Look**: the bark tears only just past the lips; the upper face is a swatch darker (`SHADE`);
+  a popped wedge is the mouth's height, pointed.
+- **Timing**: GatherSkill's beat (on in the Playground only, as before) bites `V_BEAT_STEP` 25% more
+  per step, up to 2; at the ready moment a notched tree glints both lips with a faint tock
+  (`beat_cue`). Full draw stays the Power swing talent.
+- **Pace** (birch, bare trunk in the Playground): mashing 15, lips in turn 9, on the beat 7.
+- **Every tree**: a lean (shown, ≤ 2.5°; `LEAN_FALL` 0.04 stability sooner/later), 20% twisted grain
+  (clean standard 0.82). A clean V at the fall: +1 log, ×1.5 XP, "Clean V!"; balance under 0.35:
+  −1 log, "Splintered". Thickness wasn't varied (the species already differ).
+- **Grove**: Playground, rows south from (−16, 0, −22): A As built, B Big bites (stroke 3.6),
+  C Neat pays (clean bite 0.9, messy credit 0.43, clean 0.78), D Rhythm (beat 0.45 ×3). Regrow 5 s.
+  `ResourceNode.set_v_feel()` applies a row's knobs and re-measures the plain chop.
+- Tests: `tools/test_vcut.gd` (unit), `tools/test_vcut_world.gd` (Playground); test_logging_world,
+  test_farm and test_forest_stand now swing at the ring. Shots: `tools/vcut_shots.gd`.
+- Not done: the debug-menu switch (the grove covers it); talents for the V (phase 6); sounds.

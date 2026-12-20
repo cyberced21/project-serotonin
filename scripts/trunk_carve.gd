@@ -130,6 +130,13 @@ var twisted := false
 ## A V is clean while its shallower face is at least this share of the deeper (CLEAN_BALANCE, or
 ## stricter on twisted grain).
 var clean_balance := CLEAN_BALANCE
+## The feel's knobs (plans/v-cut.md), per tree so the Playground's test grove can try variants side
+## by side: STROKE_BITE, MIDDLE_BITE, MESSY_CREDIT unless a variant sets them.
+var stroke_bite := STROKE_BITE
+var middle_bite := MIDDLE_BITE
+var messy_credit := MESSY_CREDIT
+## The clean standard on straight grain (CLEAN_BALANCE unless a variant sets it).
+var straight_balance := CLEAN_BALANCE
 ## How far up and down from the ring the bark is stripped, per direction (bins as `depth`; 0 = whole).
 var blaze := PackedFloat32Array()
 ## How thick the bark is (m).
@@ -236,7 +243,7 @@ func hit(y: float, dir: Vector3, cuts: float, finish := false) -> PackedInt32Arr
 	last_stroke = stroke_at(y)
 	var upper := last_stroke == STROKE_UPPER
 	var both := first or last_stroke == STROKE_MIDDLE
-	var amount := cuts * pace * (STROKE_BITE if last_stroke != STROKE_MIDDLE else MIDDLE_BITE)
+	var amount := cuts * pace * (stroke_bite if last_stroke != STROKE_MIDDLE else middle_bite)
 	# (the spread is scaled so the bin nearest the hit takes it whole, wherever it lands between bins)
 	var w_centre := pow(cos(angle_difference(at, _bin_angle(centre))), SPREAD)
 	# a clean cut (into the V's mouth) finishes the layer on both faces: the wedge comes out
@@ -284,7 +291,7 @@ func _update_bin(b: int) -> void:
 	depth_up[b] = _depth_of(work_up[b], b)
 	depth_low[b] = _depth_of(work_low[b], b)
 	var meet := minf(depth_up[b], depth_low[b])
-	depth[b] = meet + MESSY_CREDIT * (maxf(depth_up[b], depth_low[b]) - meet)
+	depth[b] = meet + messy_credit * (maxf(depth_up[b], depth_low[b]) - meet)
 
 
 ## Whether a swing at `y` from `dir` worth `cuts` would be a clean V stroke (plans/v-cut.md): a lip
@@ -297,7 +304,7 @@ func would_pop_wedge(y: float, dir: Vector3, cuts: float) -> bool:
 	if stroke == STROKE_MIDDLE:
 		return false
 	var b := roundi(fposmod(atan2(dir.z, dir.x), TAU) / TAU * BINS) % BINS
-	var amount := cuts * pace * STROKE_BITE
+	var amount := cuts * pace * stroke_bite
 	var up := work_up[b] + (amount if stroke == STROKE_UPPER else 0.0)
 	var low := work_low[b] + (amount if stroke == STROKE_LOWER else 0.0)
 	if _layers_in(minf(up, low)) <= _layers_in(work[b]):
@@ -376,6 +383,8 @@ func stability() -> float:
 func plain_chop(y: float, dir: Vector3, cuts: int) -> PackedFloat32Array:
 	var scratch := TrunkCarve.new(original, _band, bark, fall_share, 1)
 	scratch.pace = pace
+	scratch.middle_bite = middle_bite  # (the fall point follows the variant's plain chop)
+	scratch.messy_credit = messy_credit
 	var out := PackedFloat32Array([1.0])
 	for i in cuts:
 		scratch.hit(y, dir, 1.0)
@@ -432,7 +441,7 @@ func grow_lean(angle: float, amount: float, twist: bool) -> void:
 	lean_angle = angle
 	lean = clampf(amount, 0.0, 1.0)
 	twisted = twist
-	clean_balance = TWISTED_BALANCE if twist else CLEAN_BALANCE
+	clean_balance = maxf(TWISTED_BALANCE, straight_balance) if twist else straight_balance
 
 
 ## Which way the tree leans (mesh space, horizontal), or zero for none.
