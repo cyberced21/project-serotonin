@@ -18,6 +18,12 @@ signal respawned(node: ResourceNode)
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 const NODE_SURFACE := preload("res://materials/node_surface.tres")
 const NODE_PALETTE := preload("res://materials/node_palette.tres")
+## The V cut's sounds (plans/v-cut.md, audio/gathering/wood/v/SOURCES.md): the upper and lower
+## strokes, a wedge popping out, the hinge's fibres tearing.
+const V_UPPER := preload("res://audio/woodcutting/v/stroke_upper.tres")
+const V_LOWER := preload("res://audio/woodcutting/v/stroke_lower.tres")
+const V_THUNK := preload("res://audio/woodcutting/v/wedge_thunk.tres")
+const V_FIBRES := preload("res://audio/woodcutting/v/fibres_tear.tres")
 ## Object-name prefixes in a model (.glb) and where those meshes go.
 const MODEL_PARTS := {"body_": "Visual/Body", "chunk_": "Visual/Chunks", "rubble_": "Rubble"}
 const NOTCH_COLOR := Color(0.08, 0.06, 0.05, 0.85)
@@ -716,8 +722,14 @@ func pull(info: HitInfo) -> void:
 ## quietly, its tip splitting, or the piece splitting off. (tools/measure_mix.py mirrors this.)
 func _hit_sounds(info: HitInfo, pitch: float, double: bool, split: bool) -> void:
 	var duck := HIT_DUCK_SPLIT if split or hits_left == 0 else HIT_DUCK_TIP if _crack_sound == CRACK_TIP or _clean else 0.0
-	if hit_layers:
-		Sfx.play_at(hit_layers, info.position, pitch, duck + (2.0 if double else 0.0) + TIER_DB * _tool_tier())
+	# the V (plans/v-cut.md): an upper and a lower stroke sound different; a middle swing, the old chop
+	var stroke_sound := hit_layers
+	if _carve and _carve.last_stroke == TrunkCarve.STROKE_UPPER:
+		stroke_sound = V_UPPER
+	elif _carve and _carve.last_stroke == TrunkCarve.STROKE_LOWER:
+		stroke_sound = V_LOWER
+	if stroke_sound:
+		Sfx.play_at(stroke_sound, info.position, pitch, duck + (2.0 if double else 0.0) + TIER_DB * _tool_tier())
 	else:
 		_play(audio, hit_sfx, pitch)
 	if split:
@@ -1213,9 +1225,8 @@ func _lean_on_hinge(felled: RigidBody3D, away: Vector3, hinge: float) -> void:
 ## The hinge's last fibres tearing as a felled tree leans (plans/v-cut.md): a crack, a groan, and
 ## splinters flying off the hinge (at `pivot`, the tree going toward `away`).
 func _fibres_tear(pivot: Vector3, away: Vector3) -> void:
-	if clean_layers:
-		Sfx.play_at(clean_layers, pivot, 0.7, 2.0)
-	_groan(pivot, 0.7, 0.0)
+	Sfx.play_at(V_FIBRES, pivot, randf_range(0.95, 1.05), 1.0)
+	_groan(pivot, 0.7, -4.0)
 	Juice.shake(shake_land * 0.25)
 	for i in FIBRE_SPLINTERS:
 		var sliver := MeshInstance3D.new()
@@ -1380,8 +1391,9 @@ func _pop_layers(info: HitInfo, push: Vector3) -> void:
 			wood = true
 	if wood:  # (the rings out on one stroke come out together: one chunky wedge)
 		_throw_slab(info, push, rings_out)
-	if wood and not _clean and clean_layers:
-		Sfx.play_at(clean_layers, info.position, randf_range(1.15, 1.3), LAYER_POP_DB)
+	if wood:  # the wedge's thunk (plans/v-cut.md), fuller off a clean stroke
+		Sfx.play_at(V_THUNK, info.position, randf_range(0.95, 1.05) if _clean else randf_range(1.1, 1.2),
+			0.0 if _clean else LAYER_POP_DB)
 	_popped.clear()
 
 

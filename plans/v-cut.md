@@ -102,3 +102,8 @@ how you cut, and it should still be fun on the hundredth tree.
   the hinge's fibres tear with a crack, a groan and splinters, then over; a heavier landing: more
   earth puffs and twigs, ×1.4 shake). Sounds: CC0 candidates on the "V cut sounds" page
   (E:\Godot\downloads\vcut_sounds), waiting for the pick.
+- **Sounds picked** (2026-12-20): upper stroke D (JesterWhoo), lower stroke E (ElSchorscho), wedge
+  thunk B (EugeneEverett), creak D (Kinoton). Cut automatically at their strongest clean hits (the
+  user gave no moments), levelled to the old chop: `audio/gathering/wood/v/` (SOURCES.md),
+  stacks in `audio/woodcutting/v/`, cut by `tools/cut_vcut_sounds.py`. A middle swing keeps the old
+  chop; a popped wedge thunks (fuller off a clean stroke); the hinge tearing plays the creak.
