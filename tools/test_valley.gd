@@ -166,6 +166,32 @@ func _canyon() -> void:
 	_check(drop > 5.0, "the ramp comes down from the gap to the floor (%.1f m)" % drop)
 	var cave: Array = gen.get("BASIN_CAVE_FLOOR")
 	_check(cave.size() > 3, "the cave runs into a mesa")
+	# the marked seams (picked 2026-12-19): each shows on its wall as the ore it says, richer inside
+	var faces: Array = gen.get("seam_faces")
+	var seams: Array = gen.get("SEAMS")
+	var bad := PackedStringArray()
+	for i in faces.size():
+		var rows: Array = faces[i]
+		if rows.is_empty():
+			bad.append("%d: no face found" % i)
+			continue
+		var a: Vector3 = rows[0][0]
+		var b: Vector3 = rows[0][1]
+		var near: Vector2 = gen.call("nearest_vein", a.lerp(b, 0.5))
+		if near.x > 0.0 or int(near.y) != int(seams[i][1]):
+			bad.append("%d: %s" % [i, near])
+	_check(faces.size() == 8 and bad.is_empty(), "eight marked seams, each its ore on the wall (%s)" % ", ".join(bad))
+	var lines: Dictionary = load("res://data/maps/valley/roads.gd").LINES
+	var laid := []
+	for id in [&"lookout_path", &"rim_walk_south", &"rim_walk_north", &"shoulder_path"]:
+		if lines.has(id):
+			laid.append(id)
+	_check(laid.size() == 4, "the paths up the ridges are laid (%s)" % [laid])
+	var benches := []
+	for id in ["LookoutBench", "RimBenchSouth", "RimBenchNorth", "TarnBench"]:
+		if current_scene.find_child(id, true, false):
+			benches.append(id)
+	_check(benches.size() == 4, "a bench at the end of each (%s)" % [benches])
 
 
 func _water_and_wood() -> void:

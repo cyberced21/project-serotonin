@@ -197,6 +197,56 @@
 			"canyon": {
 				"floor_y": -6.0,
 				"rough": 6.0,
+				"seams": [
+					[
+						-18.0,
+						42.0,
+						"coal",
+						10
+					],
+					[
+						-79.0,
+						22.0,
+						"coal",
+						9
+					],
+					[
+						-18.0,
+						86.0,
+						"copper",
+						10
+					],
+					[
+						-79.0,
+						-24.0,
+						"copper",
+						10
+					],
+					[
+						-79.0,
+						90.0,
+						"iron",
+						9
+					],
+					[
+						-27.0,
+						148.0,
+						"iron",
+						9
+					],
+					[
+						-52.0,
+						-109.0,
+						"gold",
+						8
+					],
+					[
+						-58.0,
+						182.0,
+						"gold",
+						8
+					]
+				],
 				"mesas": [
 					[
 						-60.0,
@@ -802,6 +852,142 @@
 			]
 		},
 		{
+			"id": "lookout_path",
+			"name": "The path up to the lookout",
+			"type": "path",
+			"points": [
+				[
+					158.0,
+					-20.0
+				],
+				[
+					160.0,
+					-44.0
+				],
+				[
+					160.0,
+					-66.0
+				],
+				[
+					161.0,
+					-82.0
+				],
+				[
+					166.0,
+					-88.0
+				],
+				[
+					170.0,
+					-74.0
+				],
+				[
+					172.0,
+					-46.0
+				],
+				[
+					174.0,
+					-18.0
+				]
+			]
+		},
+		{
+			"id": "rim_walk_south",
+			"name": "The canyon rim walk",
+			"type": "path",
+			"points": [
+				[
+					0.0,
+					6.0
+				],
+				[
+					-1.0,
+					34.0
+				],
+				[
+					-1.0,
+					70.0
+				],
+				[
+					-2.0,
+					100.0
+				],
+				[
+					-4.0,
+					140.0
+				],
+				[
+					-6.0,
+					170.0
+				]
+			]
+		},
+		{
+			"id": "rim_walk_north",
+			"name": "The canyon rim walk north",
+			"type": "path",
+			"points": [
+				[
+					0.0,
+					2.0
+				],
+				[
+					-1.0,
+					-26.0
+				],
+				[
+					0.0,
+					-58.0
+				],
+				[
+					-2.0,
+					-84.0
+				],
+				[
+					-2.0,
+					-102.0
+				]
+			]
+		},
+		{
+			"id": "shoulder_path",
+			"name": "The path up to the tarn",
+			"type": "path",
+			"points": [
+				[
+					70.0,
+					-98.0
+				],
+				[
+					74.0,
+					-126.0
+				],
+				[
+					78.0,
+					-152.0
+				],
+				[
+					74.0,
+					-174.0
+				],
+				[
+					62.0,
+					-188.0
+				],
+				[
+					44.0,
+					-188.0
+				],
+				[
+					30.0,
+					-178.0
+				],
+				[
+					26.0,
+					-160.0
+				]
+			]
+		},
+		{
 			"id": "village_flat",
 			"name": "The village's ground",
 			"type": "flat",
@@ -1284,6 +1470,86 @@
 		},
 		{
 			"biome": "country",
+			"id": "grove_river_north",
+			"name": "Grove river north",
+			"shape": "circle",
+			"center": [
+				120.0,
+				-72.0
+			],
+			"radius": 8,
+			"inner": 0,
+			"count": 5,
+			"spacing": 4,
+			"ground": [],
+			"items": {
+				"birch": 3,
+				"oak": 2
+			},
+			"seed": 7104
+		},
+		{
+			"biome": "country",
+			"id": "grove_east_mid",
+			"name": "Grove east mid",
+			"shape": "circle",
+			"center": [
+				130.0,
+				-34.0
+			],
+			"radius": 8,
+			"inner": 0,
+			"count": 5,
+			"spacing": 4,
+			"ground": [],
+			"items": {
+				"oak": 3,
+				"birch": 2
+			},
+			"seed": 7105
+		},
+		{
+			"biome": "country",
+			"id": "grove_field_west",
+			"name": "Grove field west",
+			"shape": "circle",
+			"center": [
+				14.0,
+				108.0
+			],
+			"radius": 8,
+			"inner": 0,
+			"count": 5,
+			"spacing": 4,
+			"ground": [],
+			"items": {
+				"oak": 3,
+				"birch": 2
+			},
+			"seed": 7106
+		},
+		{
+			"biome": "country",
+			"id": "grove_river_south",
+			"name": "Grove river south",
+			"shape": "circle",
+			"center": [
+				128.0,
+				120.0
+			],
+			"radius": 9,
+			"inner": 0,
+			"count": 6,
+			"spacing": 4,
+			"ground": [],
+			"items": {
+				"birch": 3,
+				"oak": 3
+			},
+			"seed": 7107
+		},
+		{
+			"biome": "country",
 			"id": "outcrop_ridge",
 			"name": "Outcrop ridge",
 			"shape": "circle",
@@ -1340,6 +1606,293 @@
 				"rock": 4
 			},
 			"seed": 7202
+		},
+		{
+			"biome": "country",
+			"id": "outcrop_north",
+			"name": "Outcrop north",
+			"shape": "circle",
+			"center": [
+				14.0,
+				-126.0
+			],
+			"radius": 6,
+			"inner": 0,
+			"count": 5,
+			"spacing": 2.5,
+			"ground": [],
+			"items": {
+				"rock": 4,
+				"coal": 1
+			},
+			"seed": 7203
+		},
+		{
+			"biome": "country",
+			"id": "outcrop_ridge_east",
+			"name": "Outcrop ridge east",
+			"shape": "circle",
+			"center": [
+				144.0,
+				90.0
+			],
+			"radius": 6,
+			"inner": 0,
+			"count": 5,
+			"spacing": 2.5,
+			"ground": [],
+			"items": {
+				"rock": 3,
+				"coal": 1
+			},
+			"seed": 7204
+		},
+		{
+			"biome": "country",
+			"id": "outcrop_river_bend",
+			"name": "Outcrop river bend",
+			"shape": "circle",
+			"center": [
+				88.0,
+				108.0
+			],
+			"radius": 5,
+			"inner": 0,
+			"count": 5,
+			"spacing": 2.5,
+			"ground": [],
+			"items": {
+				"rock": 3
+			},
+			"seed": 7205
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_00",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				89.8,
+				-65.5
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"oak": 1
+			},
+			"seed": 7300
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_01",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				122.5,
+				-33.7
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"birch": 1
+			},
+			"seed": 7301
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_02",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				133.5,
+				24.1
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"oak": 1
+			},
+			"seed": 7302
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_03",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				111.9,
+				49.7
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"birch": 1
+			},
+			"seed": 7303
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_04",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				122.1,
+				80.6
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"oak": 1
+			},
+			"seed": 7304
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_05",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				96.7,
+				102.2
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"birch": 1
+			},
+			"seed": 7305
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_06",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				107.2,
+				131.2
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"oak": 1
+			},
+			"seed": 7306
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_07",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				90.8,
+				160.2
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"birch": 1
+			},
+			"seed": 7307
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_08",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				46.0,
+				94.0
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"oak": 1
+			},
+			"seed": 7308
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_09",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				62.0,
+				94.0
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"birch": 1
+			},
+			"seed": 7309
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_10",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				46.0,
+				-58.0
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"birch": 1
+			},
+			"seed": 7310
+		},
+		{
+			"biome": "country",
+			"id": "lone_tree_11",
+			"name": "Lone tree",
+			"shape": "circle",
+			"center": [
+				62.0,
+				-58.0
+			],
+			"radius": 1.5,
+			"inner": 0,
+			"count": 1,
+			"spacing": 3,
+			"ground": [],
+			"items": {
+				"oak": 1
+			},
+			"seed": 7311
 		}
 	],
 	"lines": [
@@ -1480,7 +2033,44 @@
 			]
 		}
 	],
-	"points": [],
+	"points": [
+		{
+			"id": "lookout_bench",
+			"type": "bench",
+			"at": [
+				175.0,
+				-14.0
+			],
+			"yaw": -90
+		},
+		{
+			"id": "rim_bench_south",
+			"type": "bench",
+			"at": [
+				-8.0,
+				142.0
+			],
+			"yaw": -90
+		},
+		{
+			"id": "rim_bench_north",
+			"type": "bench",
+			"at": [
+				-5.0,
+				-100.0
+			],
+			"yaw": -90
+		},
+		{
+			"id": "tarn_bench",
+			"type": "bench",
+			"at": [
+				27.0,
+				-154.0
+			],
+			"yaw": 0
+		}
+	],
 	"spots": [],
 	"anchors": [
 		{

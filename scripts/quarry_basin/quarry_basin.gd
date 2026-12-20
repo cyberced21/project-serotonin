@@ -119,12 +119,46 @@ func need_met(need: StringName) -> bool:
 func to_dict() -> Dictionary:
 	var d := super.to_dict()
 	d["cave_found"] = cave_found
+	d["seams_grown"] = _seams_grown.keys()
 	return d
 
 
 func from_dict(d: Dictionary) -> void:
 	super.from_dict(d)
 	cave_found = bool(d.get("cave_found", false))
+	_seams_grown.clear()
+	for i in d.get("seams_grown", []):
+		_seams_grown[int(i)] = true
+
+
+## Which marked seams have had their crystals grown (once each, when their ground first loads).
+var _seams_grown := {}
+
+
+## Crystals along each marked seam's face, so it glints from across the canyon: once its ground is
+## loaded (then they're in the save, like the cave's).
+func _grow_seams() -> void:
+	var faces: Array = _gen.get("seam_faces")
+	for i in faces.size():
+		if _seams_grown.has(i) or (faces[i] as Array).is_empty():
+			continue
+		var box := AABB()
+		var first := true
+		for row: Array in faces[i]:
+			for p: Vector3 in row:
+				box = AABB(p, Vector3.ZERO) if first else box.expand(p)
+				first = false
+		box = box.grow(1.5)
+		var local := AABB(to_local(box.position), box.size)
+		if not _tool.is_area_editable(AABB((local.position / voxel).floor(), (local.size / voxel).ceil())):
+			continue
+		for row: Array in faces[i]:
+			var a: Vector3 = row[0]
+			var b: Vector3 = row[1]
+			var steps := maxi(ceili(a.distance_to(b) / 0.6), 1)
+			for k in steps + 1:
+				_grow_clusters(to_local(a.lerp(b, float(k) / steps)), 0.9)
+		_seams_grown[i] = true
 
 
 func _exit_tree() -> void:
@@ -259,6 +293,8 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if _player == null or _held:
 		return
+	if _gen and Engine.get_physics_frames() % 30 == 7:
+		_grow_seams()
 	var p := _player.global_position
 	if not cave_found:
 		var c: Vector4 = BASIN_GENERATOR.BASIN_CAVE_FLOOR[2]

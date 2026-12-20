@@ -32,6 +32,13 @@ const MESA_SIDE := 5.0
 ## outline, Hearthvale's), from the map's `canyon` `rough`. Faded out near the mesas and the ramp, so
 ## the ways past them stay open. With it the wall is steeper in places and gentler in others.
 static var ROUGH := 0.0
+## Marked seam faces (plans/valley.md, "Rich digging spots", picked 2026-12-19): a band of ore
+## showing on the canyon wall, richer the deeper you dig in. Each: [Vector2 (x, z) near the wall,
+## ore index, length along the wall (m)], from the map's `canyon` `seams`. Hearthvale has none.
+static var SEAMS: Array = []
+const SEAM_ORES := {"coal": COAL, "copper": COPPER, "iron": IRON, "gold": GOLD}
+## Each seam's rows of ore on the face (where its crystals grow): [[a, b], ...] per seam.
+var seam_faces: Array = []
 ## The ramp down the east wall: its line (x, z m) from the quarry road's end on the rim down to the
 ## floor, its half-width (m) and how far (m) its edges blend into the wall and the drop.
 const HEARTH_RAMP: Array[Vector2] = [Vector2(-66.0, 61.0), Vector2(-74.5, 76.0), Vector2(-74.5, 330.0), Vector2(-92.0, 344.0)]
@@ -75,6 +82,9 @@ static var BASIN_CAVE_FLOOR: Array[Vector4] = _cave_at(HEARTH_CAVE, -15.0)
 static func configure(spec: Dictionary) -> void:
 	FLOOR_Y = float(spec.get("floor_y", -15.0))
 	ROUGH = clampf(float(spec.get("rough", 0.0)), 0.0, 7.0)  # (the wall must still reach the floor inside NEAR)
+	SEAMS = []
+	for sm: Array in spec.get("seams", []):
+		SEAMS.append([Vector2(float(sm[0]), float(sm[1])), int(SEAM_ORES.get(String(sm[2]), COAL)), float(sm[3])])
 	MESAS = HEARTH_MESAS.duplicate()
 	if spec.has("mesas"):
 		MESAS.clear()
@@ -141,6 +151,7 @@ func setup(seed_: int) -> void:
 	if grid_h.size() != heights_size.x * heights_size.y:
 		_make_grids()
 	super.setup(seed_)
+	_lay_seams()
 	_bin_veins()
 
 
@@ -290,6 +301,47 @@ func ramp_at(x: float, z: float) -> Vector2:
 			best = Vector2(dist, lerpf(_ramp_top, FLOOR_Y, smoothstep(0.0, 1.0, s) * 0.3 + s * 0.7))
 		walked += ab.length()
 	return best
+
+
+## The seams' veins: for each, three rows along the wall a metre and a bit apart, mid-height on
+## it: just behind the face (thin: the band you see), then 2.5 m and 5 m further into the rock
+## (thicker: richer as you dig in).
+func _lay_seams() -> void:
+	seam_faces.clear()
+	for sm: Array in SEAMS:
+		var at: Vector2 = sm[0]
+		var ore: int = sm[1]
+		var half: float = float(sm[2]) * 0.5
+		var e := 1.0  # the way into the canyon (up the distance grid), and along the wall
+		var inward := Vector2(edge_d(at.x + e, at.y) - edge_d(at.x - e, at.y), edge_d(at.x, at.y + e) - edge_d(at.x, at.y - e))
+		if inward.length() < 0.01:
+			seam_faces.append([])
+			continue
+		inward = inward.normalized()
+		var along := Vector2(-inward.y, inward.x)
+		var rim := height(at.x - inward.x * 4.0, at.y - inward.y * 4.0)
+		var mid := lerpf(FLOOR_Y, rim, 0.45)
+		var faces := []
+		for row in 3:
+			var y := mid + (row - 1) * 1.3
+			var face := Vector2.INF  # where the wall is at this height, walking in from the rim
+			for k in 160:
+				var q := at + inward * (-8.0 + k * 0.25)
+				if height(q.x, q.y) <= y:
+					face = q
+					break
+			if face == Vector2.INF:
+				continue
+			for step: Array in [[0.35, 0.36], [2.5, 0.5], [5.0, 0.66]]:
+				var c := face - inward * float(step[0])
+				var a := Vector3(c.x - along.x * half, y, c.y - along.y * half)
+				var b := Vector3(c.x + along.x * half, y, c.y + along.y * half)
+				_seg_a.append(a)
+				_seg_b.append(b)
+				_seg_info.append(Vector2(float(step[1]), float(ore)))
+				if step[0] == 0.35:
+					faces.append([a, b])
+		seam_faces.append(faces)
 
 
 func _bin_veins() -> void:

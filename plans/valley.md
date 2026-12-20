@@ -59,12 +59,22 @@ lined by its own trade, so what you're doing tells you which way to walk.
 - **Left out:** the dovecote, the ruined cottage, and three of the six empty cottages. That makes
   21 buildings (was 28).
 
-## Still open
+## Decided (2026-12-19, the open questions)
 
-- How tall the ridges and the canyon walls are.
-- Where the rich digging spots and the mesas go.
-- Where the groves and outcrops go on the valley floor.
-- The paths up onto the ridges for the views.
+- **Ridges:** kept as built: the wooded east ridge 22–30 m over the village, the canyon ridge
+  12–16 m, the canyon floor 6 m under the village (walls about 18–22 m).
+- **Rich digging spots: marked seam faces.** Eight bands of ore on the canyon walls, each a seam's
+  thin row just behind the face (what you see, crystals growing on it once its ground loads), then
+  thicker rows 2.5 m and 5 m further in (richer as you dig). Coal and copper by the gap, iron
+  further out, gold at the two far ends (`SEAMS` in tools/valley/make_layout.py, the canyon's
+  `seams`, BasinGenerator._lay_seams, QuarryBasin._grow_seams). The random veins stay too.
+- **Groves and outcrops: more, scattered.** Eight groves (was four), six outcrops (was three), and
+  lone trees along the river (every ~28 m, either bank by turns) and at the south and north lanes'
+  ends. (No copper rock on the surface: copper's in the canyon.)
+- **Paths up the ridges, each to a bench:** the lookout path from the haven up the wooded ridge
+  (142 m, ~7%, a hairpin), the canyon rim walk from the gap south and north along the ridge
+  (164 m and 104 m, ~5-10%), and the shoulder path round the falls' east side up to the tarn
+  (150 m, ~11%). Steepest 4 m: 15-25%, where a path meets its start.
 
 ## How it gets built
 

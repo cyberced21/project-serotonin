@@ -79,6 +79,15 @@ CANYON = [(4, 96), (66, 100), (72, 200), (68, 330), (52, 392), (6, 396)]
 # top), the ramp from the gap down the east wall, and the cave into mesa 1 (x, over the floor, z, r)
 CANYON_FLOOR = -6.0
 CANYON_ROUGH = 6.0             # how far its walls step in, in bays and buttresses (m: no long straight walls)
+# marked seam faces (picked 2026-12-19): a band of ore on the wall, richer the deeper you dig in.
+# (x, z) just inside the canyon's outline, the ore, its length along the wall (m). Coal and copper
+# by the gap, iron further out, gold at the two far ends: the farther you go, the richer.
+SEAMS = [
+    ((68, 252), "coal", 10), ((7, 232), "coal", 9),
+    ((68, 296), "copper", 10), ((7, 186), "copper", 10),
+    ((7, 300), "iron", 9), ((59, 358), "iron", 9),
+    ((34, 101), "gold", 8), ((28, 392), "gold", 8),
+]
 # (the mesas stand well clear of the east wall: a real way past each, not a slot)
 MESAS = [(26, 366, 9, 5.0), (30, 150, 12, 9.0), (28, 248, 10, 8.0), (40, 302, 7, 6.0)]
 # (the ramp hugs the east wall, its inner side cut into the rim, and comes down gently northwards:
@@ -99,12 +108,63 @@ GROVES = [  # id, centre, radius, count, items
     ("grove_mill", (220, 284), 10, 5, {"birch": 3, "oak": 2}),
     ("grove_ridge", (106, 112), 10, 5, {"pine": 3, "birch": 2}),
     ("grove_pass", (206, 412), 12, 6, {"oak": 3, "birch": 3}),
+    # more, scattered (picked 2026-12-19): less empty between places
+    ("grove_river_north", (206, 138), 8, 5, {"birch": 3, "oak": 2}),
+    ("grove_east_mid", (216, 176), 8, 5, {"oak": 3, "birch": 2}),
+    ("grove_field_west", (100, 318), 8, 5, {"oak": 3, "birch": 2}),
+    ("grove_river_south", (214, 330), 9, 6, {"birch": 3, "oak": 3}),
 ]
 OUTCROPS = [  # id, centre, radius, items
     ("outcrop_ridge", (96, 150), 7, {"rock": 4, "coal": 1}),
     ("outcrop_pass", (130, 418), 8, {"rock": 4, "iron": 1}),
     ("outcrop_east", (232, 262), 6, {"rock": 4}),
+    ("outcrop_north", (100, 84), 6, {"rock": 4, "coal": 1}),
+    ("outcrop_ridge_east", (230, 300), 6, {"rock": 3, "coal": 1}),
+    ("outcrop_river_bend", (174, 318), 5, {"rock": 3}),
 ]
+# lone trees (picked 2026-12-19) along the river, either bank by turns, and at the lanes' outer
+# ends: (x, z, kind). The river's are worked out from it in lone_trees().
+LANE_END_TREES = [(132, 304, "oak"), (148, 304, "birch"),
+                  (132, 152, "birch"), (148, 152, "oak")]
+# paths up onto the ridges, for the views (picked 2026-12-19), each ending at a bench
+RIDGE_PATHS = [
+    # up the wooded ridge from the haven: north along the flank, a hairpin, back up to a lookout
+    # over the whole valley and the clock tower
+    ("lookout_path", "The path up to the lookout", [(244, 190), (246, 166), (246, 144), (247, 128), (252, 122), (256, 136), (258, 164), (260, 192)]),
+    # along the canyon ridge's top from the gap, either way: the canyon on one side, the valley on the other
+    # (from the lane at the gap, x 86: clear of the smithy's and the prospector's ground)
+    ("rim_walk_south", "The canyon rim walk", [(86, 216), (85, 244), (85, 280), (84, 310), (82, 350), (80, 380)]),
+    ("rim_walk_north", "The canyon rim walk north", [(86, 212), (85, 184), (86, 152), (84, 126), (84, 108)]),
+    # round the falls' east side and up Frostpeak's shoulder to the tarn, looking back to the pass
+    ("shoulder_path", "The path up to the tarn", [(156, 112), (160, 84), (164, 58), (160, 36), (148, 22), (130, 22), (116, 32), (112, 50)]),
+]
+# a bench at each path's end, facing its view: (id, x, z, yaw: 0 faces south, -90 west)
+# (a few metres past the path's end, toward the view: off the path itself)
+LOOKOUT_BENCHES = [("lookout_bench", 261, 196, -90), ("rim_bench_south", 78, 352, -90), ("rim_bench_north", 81, 110, -90),
+                   ("tarn_bench", 113, 56, 0)]
+
+
+def lone_trees():
+    """Lone trees along the river, every ~28 m, 9 m off its middle on either bank by turns, clear of
+    the bridge, the mill and the lake; then the lanes' end trees."""
+    out = []
+    side = 1
+    walked = 0.0
+    for (ax, az), (bx, bz) in zip(RIVER, RIVER[1:]):
+        seg = math.hypot(bx - ax, bz - az)
+        t = (28.0 - walked % 28.0) if walked else 14.0
+        while t < seg:
+            x, z = ax + (bx - ax) * t / seg, az + (bz - az) * t / seg
+            nx, nz = -(bz - az) / seg, (bx - ax) / seg
+            p = (round(x + nx * 9 * side, 1), round(z + nz * 9 * side, 1))
+            clear = math.hypot(p[0] - 212, p[1] - 214) > 16 and math.hypot(p[0] - 196, p[1] - 278) > 14 \
+                and math.hypot(p[0] - LAKE[0], p[1] - LAKE[1]) > LAKE[2] + 6
+            if clear:
+                out.append((p[0], p[1], "birch" if len(out) % 2 else "oak"))
+            side = -side
+            t += 28.0
+        walked += seg
+    return out + LANE_END_TREES
 
 
 def w(p):
@@ -281,7 +341,8 @@ def main():
     lake_level = round(floor_at(LAKE[1]) - 0.4, 2)
     terrain = [
         {"id": "mining_half", "name": "The canyon", "type": "mining", "shape": "polygon", "points": [w(p) for p in CANYON],
-         "canyon": {"floor_y": CANYON_FLOOR, "rough": CANYON_ROUGH, "mesas": [w(m[:2]) + [m[2], m[3]] for m in MESAS], "ramp": [w(p) for p in RAMP],
+         "canyon": {"floor_y": CANYON_FLOOR, "rough": CANYON_ROUGH,
+                    "seams": [w(c) + [ore, n] for c, ore, n in SEAMS], "mesas": [w(m[:2]) + [m[2], m[3]] for m in MESAS], "ramp": [w(p) for p in RAMP],
                     "cave": [[round(c[0] + OFF[0], 2), c[1], round(c[2] + OFF[1], 2), c[3]] for c in CAVE]}},
         {"id": "lake", "area": "lake", "name": "Stillwater (the lake)", "type": "pond", "shape": "circle", "center": w(LAKE[:2]),
          "radius": LAKE[2], "depth": LAKE[3], "level": lake_level, "fish": ["trout", "trout", "perch", "char", "char"],
@@ -310,6 +371,8 @@ def main():
     ]
     for rid, name, kind, pts in roads:
         terrain.append({"id": rid, "name": name, "type": kind, "points": [w(p) for p in pts]})
+    for rid, name, pts in RIDGE_PATHS:
+        terrain.append({"id": rid, "name": name, "type": "path", "points": [w(p) for p in pts]})
     terrain.append({"id": "village_flat", "name": "The village's ground", "type": "flat", "shape": "circle",
                     "center": w(GREEN), "radius": 58, "height": floor_at(GREEN[1]), "soft": 18})
 
@@ -335,6 +398,9 @@ def main():
     for i, (oid, c, r, items) in enumerate(OUTCROPS):
         patches.append({"biome": "country", "id": oid, "name": oid.replace("_", " ").capitalize(), "shape": "circle", "center": w(c),
                         "radius": r, "inner": 0, "count": 5, "spacing": 2.5, "ground": [], "items": items, "seed": 7200 + i})
+    for i, (x, z, kind) in enumerate(lone_trees()):
+        patches.append({"biome": "country", "id": "lone_tree_%02d" % i, "name": "Lone tree", "shape": "circle", "center": w((x, z)),
+                        "radius": 1.5, "inner": 0, "count": 1, "spacing": 3, "ground": [], "items": {kind: 1}, "seed": 7300 + i})
 
     areas = [
         {"id": "village", "type": "village", "at": w(GREEN), "pond": False},  # (a well on the green, no pond)
@@ -345,7 +411,8 @@ def main():
     ]
     layout = {
         "version": 1, "world": WORLD, "valley": spec, "areas": areas, "terrain": terrain, "caves": [cave],
-        "patches": patches, "lines": walkways, "points": [], "spots": [], "anchors": anchors, "labels": [],
+        "patches": patches, "lines": walkways,
+        "points": [{"id": bid, "type": "bench", "at": w((x, z)), "yaw": yaw} for bid, x, z, yaw in LOOKOUT_BENCHES], "spots": [], "anchors": anchors, "labels": [],
     }
     os.makedirs(OUT_DIR, exist_ok=True)
     with open(os.path.join(OUT_DIR, "layout.json"), "w", encoding="utf-8", newline="\n") as f:

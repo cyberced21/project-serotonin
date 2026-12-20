@@ -186,7 +186,8 @@ work digging builds on).
         branch `clock-tower`); chimney smoke and lit windows (done 2026-12-19: a thin tall wisp, warm
         bright windows lit from dusk, branch `smoke-windows`).
      3. Optional valley polish: rough up the canyon's straight walls, the haven path's 49% climb
-        (both done 2026-12-19, branch `valley-polish`),
+        (both done 2026-12-19, branch `valley-polish`); the open questions decided and built
+        2026-12-19 (branch `valley-design`: seams, more groves, three ridge paths),
         the design's open questions (ridge heights, rich digging spots, groves and outcrops,
         paths up the ridges for the views).
      4. Loose ends (done 2026-12-19, branch `loose-ends`):
