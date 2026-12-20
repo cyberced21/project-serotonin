@@ -143,6 +143,7 @@ func _spring() -> void:
 	var way := Vector3(pool.x - lip.x, 0, pool.z - lip.z).normalized()
 	fall.forward = way
 	fall.sheet = true
+	fall.sound = &"spring"  # (a soft trickle, not the cascades' babble: audio/ambience/spring.mp3)
 	fall.position = to_local(Vector3(lip.x, _ground_at(lip) + SPRING_LIP.y, lip.z))  # (placed before it's added: Falls marks where it churns the water then)
 	add_child(fall)
 

@@ -37,3 +37,5 @@ cut to their first minute where longer (`python tools/mp3_cut.py`, whole MP3 fra
 | waterfall.mp3 | [Small waterfall](https://freesound.org/people/Alayan/sounds/395377/) | Alayan | 40.7 s of 40.7 s |
 | wind_grass.mp3 | [Wind gusts grass](https://freesound.org/people/fran_marenco/sounds/853991/) | fran_marenco | 60.0 s of 358.2 s |
 | wood_pigeon.mp3 | [Wood Pigeon Call](https://freesound.org/people/D4XX/sounds/607224/) | D4XX | 3.1 s of 3.1 s |
+| rustle.mp3 | [Scuttling in the Bushes](https://freesound.org/people/FairhavenCollection/sounds/874461/) | FairhavenCollection | 10.5 s of 10.5 s (the Pinewood, plans/pinewood-alive.md) |
+| woodpecker.mp3 | [Great Spotted Woodpecker](https://freesound.org/people/naturenotesuk/sounds/428146/) | naturenotesuk | 36.0 s of 36.0 s (the Pinewood) |

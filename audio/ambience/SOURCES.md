@@ -26,5 +26,6 @@ level fix is `Ambience.TRIM`, its place in the mix `Ambience.MIX`.
 | falls.mp3 | Frostveil Falls' roar (Falls; muffled in the Veiled Hollow) | Waterfall | nsmusic | https://freesound.org/people/nsmusic/sounds/321886/ |
 | cascade.mp3 | Veilwater's cascades, at each step down (River) | Stream River Water Up Close | jackthemurray | https://freesound.org/people/jackthemurray/sounds/433589/ |
 | hollow.mp3 | the Veiled Hollow, always (its BiomeMood) | Cornish Seacave | plantmonkey | https://freesound.org/people/plantmonkey/sounds/376710/ |
+| spring.mp3 | the haven's spring, trickling into its pool (Falls.sound) | Trickling Water 5 | Yoyodaman234 | https://freesound.org/people/Yoyodaman234/sounds/349076/ |
 
 These replace the synthesized field / forest / quarry loops; `tools/synth_ambience.py` is history.

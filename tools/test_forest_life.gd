@@ -61,6 +61,9 @@ func _run() -> void:
 	await _frames(60)
 	var off1 := Vector2(s["head"].x - player.global_position.x, s["head"].z - player.global_position.z).length()
 	_check(bool(s["flee"]) and off1 > off0, "step up to a snake and it slips away (%.1f -> %.1f m)" % [off0, off1])
+	life.set("_knock_in", 0.0)
+	await _frames(5)
+	_check(int(life.get("knocks")) > 0, "by day a woodpecker drums somewhere in the crowns")
 	var owl: Dictionary = life.get("owl")
 	_check(not (owl["node"] as Node3D).visible, "...no owl by day")
 

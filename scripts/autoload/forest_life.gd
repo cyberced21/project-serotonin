@@ -27,6 +27,14 @@ const FOX_HOURS := [Vector2(18.5, 21.5), Vector2(4.5, 7.0)]
 const FOX_SPEED := 1.4
 const SQUIRREL_CALL := preload("res://audio/country/squirrel.mp3")
 const OWL_CALL := preload("res://audio/country/tawny_owl.mp3")
+## The woodpecker, by day, from a crown near you now and then: one burst of its drumming (the
+## recording's bursts start at these seconds), every KNOCK_GAP seconds or so.
+const WOODPECKER := preload("res://audio/country/woodpecker.mp3")
+const KNOCKS := [2.1, 8.1, 17.1, 23.9, 29.6]
+const KNOCK_GAP := Vector2(18.0, 45.0)
+## Something slipping off through the undergrowth (a snake fleeing you): a moment of rustle.
+const RUSTLE := preload("res://audio/country/rustle.mp3")
+const RUSTLES := [0.9, 3.9, 5.4, 7.6]
 
 var in_forest := false
 var snakes: Array = []    # each {root, segs: [Node3D], trail: PackedVector3Array, head, dir, t, flee}
@@ -34,6 +42,8 @@ var squirrels: Array = []  # each {node, at, dir, hop, climb: Vector3 (trunk) or
 var birds: Array = []      # each {node, from, to, t, dur}
 var owl: Dictionary = {}
 var fox: Dictionary = {}
+var knocks := 0  # (how many times the woodpecker's drummed: for the test)
+var _knock_in := 8.0
 var _check_in := 0.0
 var _rng := RandomNumberGenerator.new()
 var _terrain: Node
@@ -71,6 +81,12 @@ func _process(delta: float) -> void:
 		_squirrel(q, delta, at, night)
 	for b in birds:
 		_bird(b, delta, at, night)
+	_knock_in -= delta
+	if _knock_in <= 0.0:
+		_knock_in = _rng.randf_range(KNOCK_GAP.x, KNOCK_GAP.y)
+		if not night:
+			knocks += 1
+			_call(WOODPECKER, _crown(at), -8.0, KNOCKS[_rng.randi() % KNOCKS.size()], 2.2)
 	_owl(delta, at, night)
 	var dusk := false
 	for h: Vector2 in FOX_HOURS:
@@ -90,6 +106,7 @@ func _snake(s: Dictionary, delta: float, at: Vector3, night: bool) -> void:
 	if to_you.length() < SNAKE_SHY and not s["flee"]:
 		s["flee"] = true  # off into the ferns, away from you
 		s["dir"] = -to_you.normalized()
+		_call(RUSTLE, head, -20.0, RUSTLES[_rng.randi() % RUSTLES.size()], 1.4)
 	if to_you.length() > NEAR or float(s["t"]) > 40.0:
 		_place_snake(s, at)
 		return
@@ -464,7 +481,8 @@ func _h(p: Vector3) -> float:
 	return p.y
 
 
-func _call(stream: AudioStream, at: Vector3, db: float) -> void:
+## A moment of `stream` at `at`: `length` s from `from`, or 3 s from somewhere in it (from < 0).
+func _call(stream: AudioStream, at: Vector3, db: float, from := -1.0, length := 3.0) -> void:
 	var a := AudioStreamPlayer3D.new()
 	a.stream = stream
 	a.volume_db = db
@@ -473,5 +491,5 @@ func _call(stream: AudioStream, at: Vector3, db: float) -> void:
 	a.bus = &"Ambience"
 	add_child(a)
 	a.global_position = at
-	a.play(_rng.randf_range(0.0, maxf(stream.get_length() - 3.0, 0.0)))
-	get_tree().create_timer(3.0).timeout.connect(a.queue_free)
+	a.play(from if from >= 0.0 else _rng.randf_range(0.0, maxf(stream.get_length() - length, 0.0)))
+	get_tree().create_timer(length).timeout.connect(a.queue_free)

@@ -20,6 +20,8 @@ const TALL := 5.0
 
 ## Its sound (plans/frostveil.md, phase 6): a waterfall roars (audio/ambience/falls.mp3), heard far
 ## and muffled through the rock in the Veiled Hollow; a cascade babbles (cascade.mp3) close by.
+## Another water bed in place of the roar or babble (the haven's spring trickles: &"spring").
+@export var sound := &""
 const ROAR_UNIT := 9.0
 const ROAR_REACH := 75.0
 const BABBLE_UNIT := 2.0
@@ -61,7 +63,7 @@ func _ready() -> void:
 
 func _build_sound() -> void:
 	var tall := drop >= TALL
-	_bed = Ambience.water_bed(&"falls" if tall else &"cascade", ROAR_UNIT if tall else BABBLE_UNIT,
+	_bed = Ambience.water_bed(sound if sound != &"" else &"falls" if tall else &"cascade", ROAR_UNIT if tall else BABBLE_UNIT,
 			ROAR_REACH if tall else BABBLE_REACH)
 	add_child(_bed)
 	_bed.position = forward * reach() + Vector3.DOWN * drop * 0.6  # (where the water lands, a bit up)

@@ -96,3 +96,8 @@ woodpecker, undergrowth rustle), phase 9 (frame rate in the wood and at its hear
 - Floor density: not picked from shots (the grass hides the difference); tuned after a walk through.
 - Sounds: spring trickle, woodpecker knock, undergrowth rustle on a listening page (four CC0
   Freesound candidates each); waiting for the picks.
+- Sounds picked: A for all three (the user may change their mind later: the other candidates are
+  kept in E:\Godot\downloads\pinewood_sounds; swapping is copying one file over). The spring
+  trickles (audio/ambience/spring.mp3, Falls.sound); the woodpecker drums from a crown near you
+  every 18-45 s by day (one burst of audio/country/woodpecker.mp3); a snake slipping off rustles
+  (audio/country/rustle.mp3).
