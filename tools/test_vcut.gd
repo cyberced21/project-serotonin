@@ -91,6 +91,16 @@ func _test_tree(path: String, bark: float, max_hits: int) -> void:
 			"%s: alternating lip strokes fell it in %d swings (a plain chop: %d)" % [name, n_alt, max_hits])
 	_check(alt.is_clean(dir) and alt.balance(dir) > 0.8, "%s: ...and the V is clean (balance %.2f)" % [name, alt.balance(dir)])
 
+	# twisted grain: the same V, held to a neater standard
+	var even := _new(mesh, bark, max_hits)
+	even.hit(RING_Y, dir, 1.0)
+	even.depth_up.fill(0.1)
+	even.depth_low.fill(0.078)  # (balance 0.78: between the two standards)
+	even.grow_lean(0.0, 0.0, false)
+	var plain_ok: bool = even.is_clean(dir)
+	even.grow_lean(0.0, 0.0, true)
+	_check(plain_ok and not even.is_clean(dir), "%s: a V clean on straight grain (balance %.2f) isn't on twisted grain" % [name, even.balance(dir)])
+
 	# one face only: messy, and slower than alternating
 	var one: RefCounted = _new(mesh, bark, max_hits)
 	var n_one := _swings_to_fall(one, dir, [LIP], fall_at, max_hits * 3)

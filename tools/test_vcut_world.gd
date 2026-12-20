@@ -38,6 +38,14 @@ func _run() -> void:
 	_check(v["cleans"] >= 3, "...popping clean wedges as they go (%d)" % v["cleans"])
 	var beat := await _fell(BIRCH, [LIP, -LIP], 1)
 	_check(beat["swings"] < v["swings"] and beat["swings"] >= 6, "on the beat it falls sooner (%d swings, off it %d)" % [beat["swings"], v["swings"]])
+	_check(v["bonus"] == 1, "a clean V at the fall gives a log more")
+	var one := await _fell(BIRCH, [LIP], 0)
+	_check(one["bonus"] == -1, "a one-sided V splinters a log away")
+	# every tree different: a lean down the V's side lets it go sooner, against it later
+	var down := await _fell(BIRCH, [0.0], 0, Vector3(-1, 0, 0))
+	var up := await _fell(BIRCH, [0.0], 0, Vector3(1, 0, 0))
+	_check(down["swings"] < plain["swings"] and up["swings"] > plain["swings"],
+			"a V cut down the lean falls sooner (%d), against it later (%d; none %d)" % [down["swings"], up["swings"], plain["swings"]])
 	await _check_cue()
 	print("test_vcut_world: %s" % ("all passed" if _fails == 0 else "%d FAILED" % _fails))
 	quit(1 if _fails > 0 else 0)
@@ -59,6 +67,7 @@ func _plant(path: String) -> Node3D:
 	(root.get_node("Tools").get("tiers") as Dictionary)[&"axe"] = tree.get("tool_tier")
 	await physics_frame
 	(tree.get("_knot") as Node3D).visible = false
+	(tree.get("_carve") as RefCounted).call("grow_lean", 0.0, 0.0, false)  # (no lean or twist: measured apart)
 	return tree
 
 
@@ -69,8 +78,11 @@ func _ring_y(tree: Node3D) -> float:
 
 ## Swings on a fresh tree, the first at 1 m, then at `ys` off the ring in turn; with `beat`, each a
 ## run growing from 1. {swings, cleans, max}
-func _fell(path: String, ys: Array, beat: int) -> Dictionary:
+func _fell(path: String, ys: Array, beat: int, lean := Vector3.ZERO) -> Dictionary:
 	var tree := await _plant(path)
+	if lean != Vector3.ZERO:  # (world dir -> trunk space; a full lean)
+		var local := (tree.get("_trunk") as Node3D).global_basis.inverse() * lean
+		(tree.get("_carve") as RefCounted).call("grow_lean", atan2(local.z, local.x), 1.0, false)
 	var dir := Vector3(-1, 0, 0)
 	var max_hits: int = tree.get("max_hits")
 	var swings := 0
@@ -86,8 +98,9 @@ func _fell(path: String, ys: Array, beat: int) -> Dictionary:
 			cleans += 1
 		if int(tree.get("hits_left")) > 0:
 			tree.call("pull", info)
+	var bonus: int = tree.get("_fell_bonus")
 	tree.queue_free()
-	return {"swings": swings, "cleans": cleans, "max": max_hits}
+	return {"swings": swings, "cleans": cleans, "max": max_hits, "bonus": bonus}
 
 
 func _check_cue() -> void:

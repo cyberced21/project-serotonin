@@ -57,8 +57,10 @@ const MIDDLE_BITE := 2.0
 const MIDDLE := 0.025
 ## How much of the deeper face's lead over the other counts toward the depth the tree stands on.
 const MESSY_CREDIT := 0.48
-## A V is clean while its shallower face is at least this share of the deeper one.
+## A V is clean while its shallower face is at least this share of the deeper one (twisted grain:
+## TWISTED_BALANCE).
 const CLEAN_BALANCE := 0.7
+const TWISTED_BALANCE := 0.82
 ## The strokes.
 enum { STROKE_MIDDLE, STROKE_UPPER, STROKE_LOWER }
 ## How far round the trunk one hit carves: the weight is cos(angle off the hit)^SPREAD.
@@ -120,6 +122,14 @@ var pace := 1.0
 var knot_angle := NAN
 var knot_y := 0.0
 var knot_gone := false
+## Every tree different (plans/v-cut.md): which way it leans (radians, as the bins; NAN: none grown),
+## how much (0..1), and whether its grain is twisted (its V must be neater to count as clean).
+var lean_angle := NAN
+var lean := 0.0
+var twisted := false
+## A V is clean while its shallower face is at least this share of the deeper (CLEAN_BALANCE, or
+## stricter on twisted grain).
+var clean_balance := CLEAN_BALANCE
 ## How far up and down from the ring the bark is stripped, per direction (bins as `depth`; 0 = whole).
 var blaze := PackedFloat32Array()
 ## How thick the bark is (m).
@@ -294,7 +304,7 @@ func would_pop_wedge(y: float, dir: Vector3, cuts: float) -> bool:
 		return false
 	var du := _depth_of(up, b)
 	var dl := _depth_of(low, b)
-	return minf(du, dl) >= CLEAN_BALANCE * maxf(du, dl)
+	return minf(du, dl) >= clean_balance * maxf(du, dl)
 
 
 func _layers_in(amount: float) -> int:
@@ -310,7 +320,7 @@ func _layers_in(amount: float) -> int:
 func is_clean(dir: Vector3) -> bool:
 	var up := _toward(depth_up, dir)
 	var low := _toward(depth_low, dir)
-	return minf(up, low) > bark and minf(up, low) >= CLEAN_BALANCE * maxf(up, low)
+	return minf(up, low) > bark and minf(up, low) >= clean_balance * maxf(up, low)
 
 
 ## How even the V is toward `dir`: the shallower face over the deeper (1 = even, 0 = one face only).
@@ -379,6 +389,8 @@ func to_dict() -> Dictionary:
 		"up": Array(work_up).map(snap), "low": Array(work_low).map(snap), "blaze": Array(blaze).map(snap)}
 	if not is_nan(knot_angle):
 		d["knot"] = [snappedf(knot_angle, 0.001), snappedf(knot_y, 0.001), knot_gone]
+	if not is_nan(lean_angle):
+		d["lean"] = [snappedf(lean_angle, 0.001), snappedf(lean, 0.001), twisted]
 	return d
 
 
@@ -388,6 +400,8 @@ func from_dict(d: Dictionary) -> void:
 		knot_angle = float(d["knot"][0])
 		knot_y = float(d["knot"][1])
 		knot_gone = bool(d["knot"][2])
+	if d.get("lean") is Array and d["lean"].size() >= 3:
+		grow_lean(float(d["lean"][0]), float(d["lean"][1]), bool(d["lean"][2]))
 	if not d.has("ring") or not d.has("depth"):
 		return
 	_set_ring(_nearest_ring(float(d["ring"])))  # (snapped back onto a ring, in case the model changed)
@@ -411,6 +425,26 @@ func grow_knot(angle: float, y: float) -> void:
 	knot_angle = angle
 	knot_y = y
 	knot_gone = false
+
+
+## A fresh tree's lean and grain (plans/v-cut.md).
+func grow_lean(angle: float, amount: float, twist: bool) -> void:
+	lean_angle = angle
+	lean = clampf(amount, 0.0, 1.0)
+	twisted = twist
+	clean_balance = TWISTED_BALANCE if twist else CLEAN_BALANCE
+
+
+## Which way the tree leans (mesh space, horizontal), or zero for none.
+func lean_dir() -> Vector3:
+	return Vector3.ZERO if is_nan(lean_angle) else Vector3(cos(lean_angle), 0.0, sin(lean_angle))
+
+
+## How much the lean helps a V cut toward `dir` (mesh space): +lean straight down the lean, -lean
+## against it.
+func lean_help(dir: Vector3) -> float:
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	return 0.0 if is_nan(lean_angle) or flat.length_squared() < 0.0001 else lean * flat.normalized().dot(lean_dir())
 
 
 ## Which way the knot is (mesh space, horizontal) and where on the bark it sits.

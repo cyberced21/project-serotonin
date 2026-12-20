@@ -355,7 +355,7 @@ func _swing(tree: Node3D) -> void:
 	dir.y = 0.0
 	dir = -dir.normalized()
 	var carve: RefCounted = tree.get("_carve")
-	var at := tree.global_position + Vector3.UP * (1.3 if carve.call("is_started") else 1.0) + dir * 0.3
+	var at := tree.global_position + Vector3.UP * (((tree.get("_trunk") as Node3D).global_transform * Vector3(0.0, float(carve.get("ring")), 0.0)).y - tree.global_position.y if carve.call("is_started") else 1.0) + dir * 0.3
 	tree.call("hit", load("res://scripts/hit_info.gd").new(at, dir, tree, at + dir * 1.4))
 
 

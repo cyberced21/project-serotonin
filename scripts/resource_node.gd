@@ -56,6 +56,14 @@ const BACK_CUT_TIMES := 4
 const V_BEAT_STEP := 0.25
 ## A clean V stroke (popping its wedge) bites this much more (in cuts).
 const CLEAN_V_BITE := 0.35
+## Every tree different (plans/v-cut.md): how far a tree can lean (degrees, shown), how much sooner
+## (in stability) a V cut down its lean lets it go (later, against it), and how often grain is
+## twisted.
+const LEAN_MAX_DEG := 2.5
+const LEAN_FALL := 0.04
+const TWISTED_CHANCE := 0.2
+## A V this lopsided at the fall (balance under it) splinters a log away; a clean one gives one more.
+const MESSY_FELL := 0.35
 const V_BEAT_MAX := 2
 ## The beat's cue on a V: a glint along its lip, this long.
 const BEAT_GLINT := 0.22
@@ -352,6 +360,8 @@ var _ghost: Node3D
 var _ghost_outline: ShaderMaterial
 var _carve: TrunkCarve  # carve_notch: the notch in the trunk
 var _plain := PackedFloat32Array()  # ... the stability after each cut of a plain chop (0 cuts first)
+var _lean_quat := Quaternion.IDENTITY  # the tree's lean, shown (plans/v-cut.md)
+var _fell_bonus := 0  # logs a clean (+1) or messy (-1) V adds at the fall
 var _fall_at := 0.0  # ... the stability it falls at: between a plain chop's last two cuts
 var _popped := PackedInt32Array()  # ... the layers the last hit cut through (TrunkCarve.LAYERS)
 var _pop_dir := Vector3.ZERO  # ... and where from (trunk space)
@@ -730,7 +740,8 @@ func _break(info: HitInfo) -> void:
 	if info.beat >= 2:
 		_beat_finish(info)
 	_clear_fault()
-	_award_xp(roundi(xp_on_break * (1.0 + (Skills.UNDER_XP_BONUS if is_under_levelled() else 0.0))), true)
+	var v_xp := _judge_v()
+	_award_xp(roundi(xp_on_break * v_xp * (1.0 + (Skills.UNDER_XP_BONUS if is_under_levelled() else 0.0))), true)
 	if rare:
 		PopupText.spawn(get_parent(), _popup_pos() + Vector3.UP * 0.55, "Rare find: %s!" % rare.title,
 			Color(1.0, 0.85, 0.45), 9, 0.15)
@@ -867,6 +878,7 @@ func from_dict(d: Dictionary) -> void:
 	if _carve and d.has("notch"):
 		_carve.from_dict(d["notch"])
 		_place_knot()
+		_show_lean()
 	_fine_next = d.get("fine", false) and d.has("respawn_left")
 	_fine_grained = d.get("fine", false) and not d.has("respawn_left")
 	if d.has("respawn_left"):
@@ -958,7 +970,8 @@ func _drop_count() -> int:
 		extra = int(Village.stat(&"extra_ore"))  # Edda's assay shed
 	if rare:
 		extra += rare.bonus_drops
-	var count := randi_range(drops_min, maxi(drops_min, drops_max)) + extra
+	extra += _fell_bonus  # the V (plans/v-cut.md): a clean one a log more, a messy one splinters one
+	var count := maxi(randi_range(drops_min, maxi(drops_min, drops_max)) + extra, 1)
 	if _fine_cut:  # Grove keeper: the first clean cut on a fine-grained tree
 		count = roundi(count * FINE_GRAIN_DROPS)
 	if skill == &"woodcutting" and topple and Skills.talents.has(&"dominoes"):  # a hard landing
@@ -1192,8 +1205,8 @@ func _tree_reacts(info: HitInfo, stress: float) -> void:
 		_sway_tween = create_tween()
 		var local_axis := (global_basis.inverse() * axis).normalized()
 		_sway_tween.tween_method(func(t: float) -> void:  # (the rotation alone: the hit's squash stays)
-			visual.quaternion = Quaternion(local_axis, big * sin(t * 7.0) * exp(-t * 2.2)), 0.0, 1.6, 1.6)
-		_sway_tween.tween_callback(func() -> void: visual.quaternion = Quaternion.IDENTITY)
+			visual.quaternion = _lean_quat * Quaternion(local_axis, big * sin(t * 7.0) * exp(-t * 2.2)), 0.0, 1.6, 1.6)
+		_sway_tween.tween_callback(func() -> void: visual.quaternion = _lean_quat)
 		if hits_left == 1:
 			_groan(global_position + Vector3.UP * 2.0, 0.9 + randf() * 0.2, -3.0 + 6.0 * (stress - sway_after))
 
@@ -1353,7 +1366,8 @@ func _plain_chop() -> PackedFloat32Array:
 ## (a plain chop's own count stays as it was; cutting round the trunk or a knot moves it on).
 func _hits_from_stability() -> int:
 	var left := _carve.stability()
-	if left <= _fall_at:
+	# a V cut down the tree's lean lets it go a little sooner; against it, later (plans/v-cut.md)
+	if left <= _fall_at + LEAN_FALL * _carve.lean_help(_notch_from):
 		return 0
 	var first := 0  # the plain cuts that bring it this low: from the first ...
 	while first < max_hits - 1 and _plain[first] > left + 0.0001:
@@ -3209,6 +3223,38 @@ func _grow_knot() -> void:
 		return  # (the weak spot stands in for it)
 	_carve.grow_knot(randf() * TAU, randf_range(notch_band.x + 0.1, notch_band.y - 0.1))
 	_place_knot()
+	# and its lean and grain (plans/v-cut.md)
+	_carve.grow_lean(randf() * TAU, pow(randf(), 1.5), randf() < TWISTED_CHANCE)
+	_show_lean()
+
+
+## The V at the fall (plans/v-cut.md): a clean one gives a log more and half again the XP, with
+## "Clean V!"; a lopsided one splinters a log away. Returns the XP scale.
+func _judge_v() -> float:
+	_fell_bonus = 0
+	if not _carve or not _carve.is_started() or _notch_from == Vector3.ZERO:
+		return 1.0
+	if _carve.is_clean(_notch_from):
+		_fell_bonus = 1
+		PopupText.spawn(get_parent(), _popup_pos() + Vector3.UP * 0.35, "Clean V!", GatherSkill.BEAT_COLOR, 10, 0.1)
+		return 1.5
+	if _carve.balance(_notch_from) < MESSY_FELL:
+		_fell_bonus = -1
+		PopupText.spawn(get_parent(), _popup_pos() + Vector3.UP * 0.35, "Splintered", Color(0.85, 0.75, 0.6), 8, 0.1)
+	return 1.0
+
+
+## The tree tipped by its lean (plans/v-cut.md), a couple of degrees at most: enough to read.
+func _show_lean() -> void:
+	var d := _carve.lean_dir()
+	if d == Vector3.ZERO:
+		_lean_quat = Quaternion.IDENTITY
+	else:
+		var world := (_trunk.global_basis * d).normalized()
+		var local := (visual.get_parent() as Node3D).global_basis.inverse() * world
+		var axis := Vector3.UP.cross(Vector3(local.x, 0.0, local.z).normalized())
+		_lean_quat = Quaternion(axis.normalized(), deg_to_rad(LEAN_MAX_DEG) * _carve.lean)
+	visual.quaternion = _lean_quat
 
 
 ## The knot on the trunk where TrunkCarve says it grew (hidden once gone), glowing with Heartwood.
@@ -3298,6 +3344,7 @@ func _felled_by_talents(regrow: float) -> float:
 
 ## Grown back: a fresh tree (and fine-grained if Grove keeper felled it).
 func _regrown() -> void:
+	_fell_bonus = 0
 	_chain = 0
 	_bites = 0
 	_notch_from = Vector3.ZERO
