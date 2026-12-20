@@ -9,6 +9,7 @@ const GFX_CHECKS := {
 	&"ssao": "Ambient occlusion: contact shadows in corners",
 	&"ssil": "Bounced light",
 	&"volumetric_fog": "Volumetric fog and light shafts",
+	&"gi": "Global illumination: bounced light (heavy, experimental)",
 	&"glow": "Bloom round bright things",
 	&"fxaa": "FXAA edge smoothing (cheap)",
 	&"light_shadows": "Lamps cast shadows",

@@ -29,6 +29,7 @@ var _glow := -1.0
 ## like windows that follow whether anyone's home (Building).
 static var glow_level := 0.0
 var _grade: Array[Color] = [Color.WHITE, Color.WHITE]
+var _grade_shape := Vector3(-1, -1, -1)  # (green calm, green warm, contrast) the table was built with
 
 
 func _ready() -> void:
@@ -89,6 +90,8 @@ func _update() -> void:
 		_sky.set_shader_parameter("sun_glow_low", look.sun_glow_low)
 	if environment:
 		var env := environment.environment
+		env.tonemap_mode = look.tonemapper as Environment.ToneMapper
+		env.tonemap_white = look.white
 		env.tonemap_exposure = look.exposure
 		env.glow_hdr_threshold = look.glow_threshold
 		env.glow_intensity = look.glow_intensity
@@ -106,7 +109,7 @@ func _update() -> void:
 		env.ambient_light_sky_contribution = lerpf(1.0, look.twilight_sky_ambient, dusk)
 		var dawn := 1.0 - smoothstep(0.0, look.mist_width, absf(DayNight.time - look.mist_peak))
 		var thicker := 1.0 + look.morning_mist * dawn + look.night_mist * night
-		env.volumetric_fog_density = look.mist_density * minf(Biome.mist, look.biome_cap) * thicker
+		env.volumetric_fog_density = look.mist_density * minf(Biome.mist, look.mist_cap) * thicker
 		env.volumetric_fog_ambient_inject = look.mist_ambient
 		var mist := WaterBody.mist_material()
 		mist.density = look.water_mist * dawn
@@ -142,11 +145,14 @@ func _update_grade(env: Environment, look: SkyLook, morning: bool, dusk: float, 
 	var highlights := look.night_grade_bright.lerp(look.noon_grade_bright, day).lerp(bright, dusk)
 	shadows *= Biome.shadow_tint
 	highlights *= Biome.highlight_tint
-	if env.adjustment_color_correction and _close(shadows, _grade[0]) and _close(highlights, _grade[1]):
+	var shape := Vector3(look.green_calm, look.green_warm, look.contrast)
+	if env.adjustment_color_correction and _close(shadows, _grade[0]) and _close(highlights, _grade[1]) \
+			and shape.is_equal_approx(_grade_shape):
 		return
 	_grade = [shadows, highlights]
+	_grade_shape = shape
 	env.adjustment_enabled = true
-	env.adjustment_color_correction = ColorGrade.make_lut(shadows, highlights)
+	env.adjustment_color_correction = ColorGrade.make_lut(shadows, highlights, shape.x, shape.y, shape.z)
 
 
 static func _close(a: Color, b: Color) -> bool:

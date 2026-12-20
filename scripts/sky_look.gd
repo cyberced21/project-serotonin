@@ -14,12 +14,12 @@ static var _active: SkyLook
 ## The sun's colour high in the sky (near the horizon it takes the sunrise / sunset light).
 @export var noon_light := Color(1.0, 0.95, 0.86)
 ## The sun's energy at noon, and when low.
-@export_range(0.0, 2.0, 0.01) var noon_energy := 0.82
-@export_range(0.0, 2.0, 0.01) var low_energy := 0.65
+@export_range(0.0, 2.0, 0.01) var noon_energy := 1.1
+@export_range(0.0, 2.0, 0.01) var low_energy := 0.85
 ## Ambient (sky) light by day: higher lifts the shadows (softer, less contrast).
-@export_range(0.0, 2.0, 0.01) var day_ambient := 1.15
+@export_range(0.0, 2.0, 0.01) var day_ambient := 0.8
 ## How dark the sun's shadows get by day (1 = full).
-@export_range(0.0, 1.0, 0.01) var shadow_strength := 0.85
+@export_range(0.0, 1.0, 0.01) var shadow_strength := 1.0
 ## The grade by day, away from sunrise and sunset: a faint warm tint.
 @export var noon_grade_dark := Color(1.02, 1.0, 0.97)
 @export var noon_grade_bright := Color(1.03, 1.0, 0.94)
@@ -85,7 +85,20 @@ static var _active: SkyLook
 @export_range(0.0, 0.5, 0.01) var sun_glow_low := 0.22
 
 @export_group("Exposure")
-@export_range(0.5, 2.0, 0.01) var exposure := 0.95
+## The tone curve that maps the scene's light to the screen: AgX keeps bright colours from
+## going neon and rolls highlights off softly (plans/lighting.md); ACES was the old one.
+@export_enum("Linear", "Reinhard", "Filmic", "ACES", "AgX") var tonemapper := 4
+## The brightest white (only for Reinhard, Filmic and ACES).
+@export_range(1.0, 16.0, 0.1) var white := 6.0
+@export_range(0.5, 2.0, 0.01) var exposure := 1.0
+## Colour saturation everywhere (each biome's saturation multiplies it).
+@export_range(0.5, 1.5, 0.01) var saturation := 1.0
+## The grade's green calming: how much saturation greens lose, and how far they turn toward
+## olive (grass and leaves are painted bright, so this keeps them from going neon).
+@export_range(0.0, 1.0, 0.01) var green_calm := 0.4
+@export_range(0.0, 1.0, 0.01) var green_warm := 0.5
+## The grade's S-curve: deeper darks and brighter brights round middle grey.
+@export_range(0.0, 1.0, 0.01) var contrast := 0.25
 ## Bloom: how bright something must be to glow (lamps are about 2), and how strongly it does.
 @export_range(0.0, 4.0, 0.05) var glow_threshold := 1.2
 @export_range(0.0, 2.0, 0.01) var glow_intensity := 0.45
@@ -99,12 +112,14 @@ static var _active: SkyLook
 @export_range(0.2, 4.0, 0.05) var fog_curve := 1.2
 ## How much the haze takes the sky's colour behind it (aerial perspective) rather than a flat tint.
 @export_range(0.0, 1.0, 0.01) var fog_aerial := 0.6
-## Biomes' extra fog and mist go no higher than this many times the base.
+## Biomes' extra fog goes no higher than this many times the base.
 @export_range(1.0, 3.0, 0.05) var biome_cap := 1.2
+## ... and their extra mist no higher than this (the pinewood's thick air catches the light shafts).
+@export_range(1.0, 4.0, 0.05) var mist_cap := 3.0
 
 @export_group("Mist")
 ## Volumetric mist in the air everywhere, and how many times thicker at the morning peak and at night.
-@export_range(0.0, 0.03, 0.0005) var mist_density := 0.003
+@export_range(0.0, 0.03, 0.0005) var mist_density := 0.007
 @export_range(0.0, 5.0, 0.05) var morning_mist := 0.4
 @export_range(0.0, 2.0, 0.05) var night_mist := 0.0
 ## Morning mist lying low over ponds, lakes and rivers (each WaterBody's Mist volume): density at
@@ -117,7 +132,7 @@ static var _active: SkyLook
 ## How much ambient (sky) light the mist takes in: higher is paler, softer mist in the shade.
 @export_range(0.0, 2.0, 0.05) var mist_ambient := 0.6
 ## Light shafts through the mist (times the sun's).
-@export_range(0.0, 2.0, 0.05) var shafts := 0.5
+@export_range(0.0, 2.0, 0.05) var shafts := 1.0
 
 
 ## The look in use: data/sky_look.tres, loaded once (the Sky tab edits this same object).

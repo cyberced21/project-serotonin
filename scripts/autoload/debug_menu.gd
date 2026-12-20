@@ -640,6 +640,7 @@ func _build_graphics() -> Control:
 		&"ssao": "Ambient occlusion (SSAO): contact shadows in corners",
 		&"ssil": "Bounced light (SSIL)",
 		&"volumetric_fog": "Volumetric fog and light shafts",
+		&"gi": "Global illumination (SDFGI, heavy)",
 		&"glow": "Bloom (glow round bright things)",
 		&"fxaa": "FXAA (cheap edge smoothing)",
 		&"light_shadows": "Lamps cast shadows",
