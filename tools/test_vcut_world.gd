@@ -136,7 +136,9 @@ func _check_grove() -> void:
 			"the grove has a row of three trees per feel (%s)" % [grove])
 	var a := await _fell(BIRCH, [LIP, -LIP], 0, Vector3.ZERO, feels[0]["feel"])
 	var b := await _fell(BIRCH, [LIP, -LIP], 0, Vector3.ZERO, feels[1]["feel"])
-	_check(b["swings"] < a["swings"], "Big bites fells sooner (%d swings, as built %d)" % [b["swings"], a["swings"]])
+	_check(b["swings"] < a["swings"] and b["swings"] <= 6, "Slow and chunky fells in a few strokes (%d swings, as built %d)" % [b["swings"], a["swings"]])
+	var none := await _fell(BIRCH, [LIP, -LIP], 1, Vector3.ZERO, feels[4]["feel"])
+	_check(none["swings"] == a["swings"], "No beat: the beat changes nothing (%d swings on it, %d off)" % [none["swings"], a["swings"]])
 	for f in feels:
 		var plain := await _fell(BIRCH, [0.0], 0, Vector3.ZERO, f["feel"])
 		_check(absi(plain["swings"] - plain["max"]) <= 1, "%s: middle swings still take about the plain count (%d of %d)" % [f["name"], plain["swings"], plain["max"]])

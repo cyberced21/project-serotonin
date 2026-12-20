@@ -90,3 +90,8 @@ how you cut, and it should still be fun on the hundredth tree.
   latewood line, darker heartwood past 35%; the V's upper face a shade darker. A popped wedge
   takes its ring's colour (`ring_colour()`). The old per-triangle swatches (`LAYERS`, `GRAIN`,
   `SHADE`) are gone.
+- **Tweaks before playing** (the user's picks, 2026-12-20): bolder rings (latewood 0.45, wider
+  lines, a redder heartwood) and a dark inner-bark band round the cut; a deeper V (`notch_depth`
+  0.82: about half through before the tree goes); big chunky wedges (the rings out on one stroke
+  fly as one wedge, ×1.5, a lazier arc, lying 5 s); grove rows now A as built, B slow and chunky
+  (stroke 5.4: a birch in ~5), C neat pays, D rhythm, E no beat.

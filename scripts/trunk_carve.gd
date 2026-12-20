@@ -49,8 +49,8 @@ const RINGS := 12
 ## Earlywood in the sapwood and in the heartwood (sRGB), how much darker latewood is, and how far
 ## in (share of the rings) the heartwood begins and is full.
 const SAPWOOD := Color("f0c08e")
-const HEARTWOOD := Color("a8703f")
-const LATEWOOD := 0.6
+const HEARTWOOD := Color("9a5430")
+const LATEWOOD := 0.45
 const HEART_FROM := 0.35
 const HEART_FULL := 0.7
 ## How far a hit dents a layer it hasn't cut through (share of the layer, at its full toughness).
@@ -579,7 +579,7 @@ func ring_colour(rp: float) -> Color:
 	var heart := smoothstep(HEART_FROM * rings, HEART_FULL * rings, rp)
 	var early := SAPWOOD.lerp(HEARTWOOD, heart)
 	var f := rp - floorf(rp)
-	var line := smoothstep(0.74, 0.8, f) * (1.0 - smoothstep(0.94, 1.0, f))
+	var line := smoothstep(0.66, 0.72, f) * (1.0 - smoothstep(0.95, 1.0, f))
 	return early.lerp(early * LATEWOOD, line)
 
 

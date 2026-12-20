@@ -55,9 +55,10 @@ const GROVE_REGROW := 5.0
 ## The feels to try: a name for the sign, a line on what to notice, and the knobs (ResourceNode.set_v_feel).
 const V_FEELS := [
 	{"name": "A  As built", "line": "lip strokes in turn: a birch in ~9", "feel": {}},
-	{"name": "B  Big bites", "line": "fewer, chunkier strokes: a birch in ~7", "feel": {"stroke_bite": 3.6}},
+	{"name": "B  Slow and chunky", "line": "few heavy strokes, each a big wedge: a birch in ~5", "feel": {"stroke_bite": 5.4, "clean_v_bite": 0.6}},
 	{"name": "C  Neat pays", "line": "a clean V is quick, a sloppy one slow", "feel": {"clean_v_bite": 0.9, "messy_credit": 0.43, "clean_balance": 0.78}},
 	{"name": "D  Rhythm", "line": "the beat matters more (tap as the axe settles)", "feel": {"v_beat_step": 0.45, "v_beat_max": 3}},
+	{"name": "E  No beat", "line": "timing does nothing: just aim", "feel": {"v_beat_step": 0.0}},
 ]
 ## Ways to dig, to compare: the voxels' size (m), a bite's radius (m) with the pick a layer needs
 ## and how much more a tier above, and its shape (VoxelHill.bite_shape).

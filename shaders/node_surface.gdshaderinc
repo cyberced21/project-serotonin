@@ -247,7 +247,9 @@ vec3 theme_dress(vec3 c, float skin, float leaf, out float wet) {
 // the V's upper face, which looks down: a shade darker). Each ring pale earlywood, ending in a thin
 // dark line of latewood; darker toward the heart. Same sums as TrunkCarve.ring_colour().
 const vec3 RING_SAP = vec3(0.871, 0.527, 0.270);    // f0c08e, linear
-const vec3 RING_HEART = vec3(0.392, 0.162, 0.049);  // a8703f, linear
+const vec3 RING_HEART = vec3(0.319, 0.090, 0.030);  // 9a5430, linear: a redder-brown core
+const vec3 INNER_BARK = vec3(0.090, 0.041, 0.017);  // 54381f, linear: the dark band under the bark
+const float INNER_BARK_RINGS = 0.55;  // how wide (in rings) the inner bark shows round the cut
 vec3 tree_rings(float rp, float n) {
 	float heart = smoothstep(0.35 * n, 0.7 * n, rp);
 	vec3 early = mix(RING_SAP, RING_HEART, heart);
@@ -255,8 +257,8 @@ vec3 tree_rings(float rp, float n) {
 	// (each ring a touch different, so they read as grown, not printed)
 	float h = fract(sin(floor(rp) * 12.9898) * 43758.5453);
 	early *= 0.94 + 0.12 * h;
-	float line = smoothstep(0.74, 0.8, f) * (1.0 - smoothstep(0.94, 1.0, f));
-	return mix(early, early * 0.36, line);  // (0.6 in sRGB)
+	float line = smoothstep(0.66, 0.72, f) * (1.0 - smoothstep(0.95, 1.0, f));
+	return mix(early, early * 0.18, line);  // (about 0.45 in sRGB: bold)
 }
 #endif
 
@@ -264,8 +266,10 @@ void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	vec3 base = texture(palette, UV).rgb * albedo.rgb;
 #if !defined(FOLIAGE) && !defined(ROCK)
-	if (UV2.x < -3.0) {
-		base = tree_rings(-UV2.x - 3.0, floor(UV2.y)) * (fract(UV2.y) > 0.25 ? 0.72 : 1.0);
+	if (UV2.x < -3.0 + INNER_BARK_RINGS) {
+		float rp = -UV2.x - 3.0;
+		float shade = fract(UV2.y) > 0.25 ? 0.72 : 1.0;
+		base = (rp < 0.0 ? INNER_BARK : tree_rings(rp, floor(UV2.y))) * shade;
 	}
 #endif
 #ifdef FOLIAGE

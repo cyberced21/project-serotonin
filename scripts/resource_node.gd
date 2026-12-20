@@ -108,6 +108,10 @@ const WORLD_LAYER := 1
 ## Physics layer 4: debris collides with the world but not the player (layer 2) or pickups.
 const DEBRIS_LAYER := 1 << 3
 const DEBRIS_LIFETIME := 1.6
+## The V's wedges (plans/v-cut.md): how much bigger than the cut they came from, and how long they
+## lie where they land.
+const WEDGE_SCALE := 1.5
+const WEDGE_LIFETIME := 5.0
 ## The felled piece counts as landed once it leans past this (dot of its up axis with world up).
 ## ... or once it comes to rest past this, held up on its crown.
 const LANDED_TILT := 0.35
@@ -227,7 +231,7 @@ const STONE_DROPS := Vector2i(1, 3)
 ## the swinger, leaving the cut stump behind. Replaces the weak point. See TrunkCarve.
 @export var carve_notch := false
 ## How deep the notch is by the time the tree falls, as a share of the trunk's radius.
-@export_range(0.3, 0.85) var notch_depth := 0.65
+@export_range(0.3, 0.85) var notch_depth := 0.82  # (plans/v-cut.md: the V goes about half through)
 ## The heights (m, up the trunk) the notch can sit at: the first hit's height, clamped to this.
 @export var notch_band := Vector2(0.6, 1.4)
 ## A swing aimed into the notch's mouth is a clean cut: it counts this many extra hits, doubles
@@ -1326,13 +1330,16 @@ func _carve_hit(info: HitInfo, cuts: float, finish := false) -> void:
 ## in a slab of that layer's colour, with a snap (unless a clean cut's crack already played).
 func _pop_layers(info: HitInfo, push: Vector3) -> void:
 	var wood := false
+	var rings_out := PackedInt32Array()
 	for k in _popped:
 		if k < TrunkCarve.BARK_LAYERS:
 			for i in 2:
 				_peel_bark(_pop_dir, true)
 		else:
-			_throw_slab(info, push, k)
+			rings_out.append(k)
 			wood = true
+	if wood:  # (the rings out on one stroke come out together: one chunky wedge)
+		_throw_slab(info, push, rings_out)
 	if wood and not _clean and clean_layers:
 		Sfx.play_at(clean_layers, info.position, randf_range(1.15, 1.3), LAYER_POP_DB)
 	_popped.clear()
@@ -1340,13 +1347,17 @@ func _pop_layers(info: HitInfo, push: Vector3) -> void:
 
 ## A layer of wood breaking out of the V (plans/v-cut.md): a wedge as tall as the V's mouth and as
 ## deep as the layer, pointed where the faces meet, in the layer's colour; bigger off a clean stroke.
-func _throw_slab(info: HitInfo, push: Vector3, k: int) -> void:
+func _throw_slab(info: HitInfo, push: Vector3, rings_out: PackedInt32Array) -> void:
+	var k: int = rings_out[rings_out.size() - 1]
 	var slab := MeshInstance3D.new()
 	var wedge := PrismMesh.new()
 	wedge.left_to_right = 0.5
 	var lips := _carve.lips(_pop_dir)
-	var mouth := clampf(lips["upper"] - lips["lower"], 0.06, 0.35)
-	var thick := clampf(_carve.layer_thickness(k) * (1.6 if _clean else 1.2), 0.02, 0.07)
+	var mouth := clampf(lips["upper"] - lips["lower"], 0.06, 0.4) * WEDGE_SCALE
+	var thick := 0.0
+	for r in rings_out:
+		thick += _carve.layer_thickness(r)
+	thick = clampf(thick * (1.6 if _clean else 1.2) * WEDGE_SCALE, 0.03, 0.12)
 	# a prism's point is +Y: lying on its side, the point into the trunk, the base the mouth
 	wedge.size = Vector3(mouth * (1.0 if _clean else 0.7), thick, randf_range(0.12, 0.18) * (1.3 if _clean else 1.0))
 	slab.mesh = wedge
@@ -1354,8 +1365,9 @@ func _throw_slab(info: HitInfo, push: Vector3, k: int) -> void:
 	var colour: Color = _carve.layer_colour(k)
 	slab.set_instance_shader_parameter("albedo", colour.darkened(randf_range(-0.04, 0.08)))
 	var rot := Basis.from_euler(Vector3(randf_range(-0.3, 0.3), randf() * TAU, randf_range(-0.3, 0.3)))
-	_throw(slab, Transform3D(rot, info.position + info.normal * 0.08), push.rotated(Vector3.UP, randf_range(-0.3, 0.3)),
-		debris_speed * randf_range(0.8, 1.0))
+	# a lazy arc out and down, and it lies there a while (plans/v-cut.md: big and chunky)
+	_throw(slab, Transform3D(rot, info.position + info.normal * 0.08), (push + Vector3.UP * 0.5).rotated(Vector3.UP, randf_range(-0.3, 0.3)),
+		debris_speed * randf_range(0.65, 0.8), 1.0, WEDGE_LIFETIME)
 
 
 ## A plain chop's stability, cut by cut (TrunkCarve.plain_chop() straight in at the middle of the
@@ -1589,7 +1601,8 @@ func _spawn_fragment(info: HitInfo, push: Vector3) -> void:
 
 
 ## Puts `piece` (scaled by `piece_scale`) in a debris rigid body at `xform` and flings it.
-func _throw(piece: MeshInstance3D, xform: Transform3D, push: Vector3, speed: float, piece_scale := 1.0) -> void:
+func _throw(piece: MeshInstance3D, xform: Transform3D, push: Vector3, speed: float, piece_scale := 1.0,
+		lifetime := DEBRIS_LIFETIME) -> void:
 	var body := RigidBody3D.new()
 	body.collision_layer = DEBRIS_LAYER
 	body.collision_mask = WORLD_LAYER
@@ -1617,7 +1630,7 @@ func _throw(piece: MeshInstance3D, xform: Transform3D, push: Vector3, speed: flo
 		_clatter(body, piece_scale)
 
 	var t := body.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)  # interpolated body
-	t.tween_interval(DEBRIS_LIFETIME)
+	t.tween_interval(lifetime)
 	t.tween_property(piece, "scale", Vector3.ONE * 0.01, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	t.tween_callback(body.queue_free)
 
