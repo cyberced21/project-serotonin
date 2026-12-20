@@ -101,3 +101,24 @@ woodpecker, undergrowth rustle), phase 9 (frame rate in the wood and at its hear
   trickles (audio/ambience/spring.mp3, Falls.sound); the woodpecker drums from a crown near you
   every 18-45 s by day (one burst of audio/country/woodpecker.mp3); a snake slipping off rustles
   (audio/country/rustle.mp3).
+
+## Frame rate (2026-12-20, phase 9)
+
+Same spots on main (d1a730c) and the branch, windowed 1920x1080, vsync off, 5 s each:
+
+| spot | main avg / 1% low | branch avg / 1% low | triangles main → branch (→ with LODs) |
+| --- | --- | --- | --- |
+| green | 110-119 / 48-62 | 97-115 / 42-63 | 2.8M → 4.6M (→ 1.8M) |
+| Pinewood edge | 107-109 / 64-67 | 86-90 / 63-64 | 4.8M → 10.3M (→ 1.9M) |
+| brook | 153-155 / 75-84 | 108-113 / 45-71 | 3.7M → 8.9M (→ 1.5M) |
+| heart | 124-126 / 62-88 | 99-105 / 43-58 | 4.7M → 9.7M (→ 2.2M) |
+| deep | 130-132 / 84-93 | 106-111 / 48-81 | 4.1M → 9.2M (→ 2.0M) |
+| north | 111-113 / 79-84 | 89-93 / 51-55 | 5.4M → 10.8M (→ 2.2M) |
+
+- The floor costs nothing to speak of (hidden: the same numbers).
+- The stand's copy meshes now get generated LODs (ImporterMesh.generate_lods: a mesh built in
+  code had none, so every far pine drew all its triangles): about 5x fewer triangles, under main's,
+  but the frame rate barely moved: this GPU wasn't triangle-bound.
+- The rest of the cost shows as physics time near the heart (12.8 ms against 4.4), unsteady from
+  moment to moment; not pinned down (pausing animals, fish, villagers one by one didn't settle it).
+  Every spot stays above 85 fps on average. A profiling pass is a possible follow-up.

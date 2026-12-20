@@ -274,7 +274,7 @@ func _build_collision(mesh: Mesh, xforms: Array[Transform3D], size := Vector3.ZE
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		# size the box rather than scaling the shape (physics wants unscaled shapes)
-		var s := t.basis.get_scale().x
+		var s := absf(t.basis.get_scale().x)  # (get_scale can come out negative)
 		if size != Vector3.ZERO:
 			box.size = size * s
 			shape.shape = box

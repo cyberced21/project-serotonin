@@ -533,11 +533,13 @@ static func copy_mesh(model: PackedScene, prefix := "body_") -> ArrayMesh:
 		for s in mesh.get_surface_count():
 			groups.get_or_add([material, mesh.surface_get_format(s)], []).append(_moved(mesh.surface_get_arrays(s), xform))
 	inst.free()
-	var out := ArrayMesh.new()
+	# lower-detail versions of it for far away (a mesh built here gets none of the LODs an imported
+	# one has, so every far pine drew all its triangles: plans/pinewood-alive.md, phase 9)
+	var lodded := ImporterMesh.new()
 	for group in groups:
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _joined(groups[group]), [], {}, group[1] & _CUSTOM_FORMATS)
-		out.surface_set_material(out.get_surface_count() - 1, group[0])
-	return out
+		lodded.add_surface(Mesh.PRIMITIVE_TRIANGLES, _joined(groups[group]), [], {}, group[0], "", group[1] & _CUSTOM_FORMATS)
+	lodded.generate_lods(25.0, 60.0, [])
+	return lodded.get_mesh()
 
 
 ## A surface's arrays moved by `xform` (positions, normals, tangents).
