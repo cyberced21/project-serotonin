@@ -50,6 +50,12 @@ var on_meadow := false
 var leaves_gust: CPUParticles3D
 var leaf_trees := 0  # how many trees are shedding now (tests)
 var _look_in := 0.0
+## What doesn't change between looks, worked out once (the second-by-second look was spiking a
+## frame now and then): each node's broadleaf-ness by instance id, and each stand's broadleaf
+## trees as [stand, index, foot].
+var _broad := {}
+var _stand_trees: Array = []
+var _stands_for := 0
 
 
 func _ready() -> void:
@@ -99,27 +105,30 @@ func _process(delta: float) -> void:
 ## Points round the crowns of the broadleaf trees near `at` (none: no leaves).
 func _find_trees(at: Vector3) -> void:
 	var crowns: Array = []  # [distance, foot]
+	var reach2 := LEAF_REACH * LEAF_REACH
 	for n in get_tree().get_nodes_in_group("gatherable"):
 		var node := n as Node3D
-		if node == null or node.get("skill") != &"woodcutting" or not node.is_visible_in_tree():
+		if node == null:
 			continue
-		if not _broadleaf(node.scene_file_path):
+		var p := node.global_position
+		var dx := p.x - at.x
+		var dz := p.z - at.z
+		if dx * dx + dz * dz >= reach2:
 			continue
-		var d := Vector2(node.global_position.x - at.x, node.global_position.z - at.z).length()
-		if d < LEAF_REACH:
-			crowns.append([d, node.global_position])
-	for s in get_tree().get_nodes_in_group("forest_stand"):
-		var spots: PackedVector3Array = s.get("spots")
-		var kinds: PackedInt32Array = s.get("kinds")
-		var entries: Array = s.get("entries")
-		for i in spots.size():
-			var p: Vector3 = (s as Node3D).global_transform * spots[i]
-			var d := Vector2(p.x - at.x, p.z - at.z).length()
-			if d >= LEAF_REACH or s.call("is_felled", i):
-				continue
-			var e: Resource = entries[kinds[i]] if kinds[i] < entries.size() else null
-			if e and e.get("scene") and _broadleaf((e.get("scene") as PackedScene).resource_path):
-				crowns.append([d, p])
+		var id := node.get_instance_id()
+		if not _broad.has(id):
+			_broad[id] = node.get("skill") == &"woodcutting" and _broadleaf(node.scene_file_path)
+		if _broad[id] and node.is_visible_in_tree():
+			crowns.append([sqrt(dx * dx + dz * dz), p])
+	var stands := get_tree().get_nodes_in_group("forest_stand")
+	if stands.size() != _stands_for:
+		_list_stand_trees(stands)
+	for t: Array in _stand_trees:
+		var p: Vector3 = t[2]
+		var dx := p.x - at.x
+		var dz := p.z - at.z
+		if dx * dx + dz * dz < reach2 and is_instance_valid(t[0]) and not t[0].call("is_felled", t[1]):
+			crowns.append([sqrt(dx * dx + dz * dz), p])
 	crowns.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	crowns = crowns.slice(0, MAX_TREES)
 	leaf_trees = crowns.size()
@@ -233,6 +242,23 @@ static func _soft_dot() -> GradientTexture2D:
 	t.width = 32
 	t.height = 32
 	return t
+
+
+## The stands' broadleaf trees, once per world: [stand, index, foot].
+func _list_stand_trees(stands: Array) -> void:
+	_stands_for = stands.size()
+	_stand_trees.clear()
+	for s in stands:
+		var spots: PackedVector3Array = s.get("spots")
+		var kinds: PackedInt32Array = s.get("kinds")
+		var entries: Array = s.get("entries")
+		var broad := {}
+		for k in entries.size():
+			var e: Resource = entries[k]
+			broad[k] = e != null and e.get("scene") != null and _broadleaf((e.get("scene") as PackedScene).resource_path)
+		for i in spots.size():
+			if broad.get(kinds[i], false):
+				_stand_trees.append([s, i, (s as Node3D).global_transform * spots[i]])
 
 
 static func _broadleaf(path: String) -> bool:

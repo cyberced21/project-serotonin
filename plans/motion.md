@@ -66,3 +66,35 @@ window on the second screen: asked for each time.
 - Phases are built one after another and committed each; the pick page (8) stops for your choice.
 
 [pick on a page]: one artifact page with the candidates, the user picks before anything's settled.
+
+## As built (2026-12-19)
+
+1. **Lighting in** (bbba4d1): the lighting branch merged clean onto v0.32.
+2. **Living wind** (299fd5c): the `Wind` autoload. Strength by the hour (0.3 at night, 0.45 at
+   dawn, 1.05 mid-afternoon) with a slow drift; a gust every 18-40 s, a front 22 m wide crossing the
+   valley at 14 m/s (the `wind_gust` shader global): the grass lies down in it, crowns lean and
+   leaves thrash; the wind sound (wind_grass) swells as it reaches you. The direction stays fixed
+   (the water's waves depend on it). `Wind.at(p)` for everything drifting.
+3. **Falling leaves** (`Airborne`): from the crowns of the broadleaf trees within 24 m (choppable
+   ones and the stands', never pines), an autumn mix, sinking and drifting downwind, more while a
+   gust passes (a second emitter: CPUParticles3D can't change its count on the fly).
+4. **Seed fluff** (`Airborne`): by day (8:00-19:30) over open grass, meadow and crops near you.
+5. **Snow flurries** (`Airborne`): a few soft flakes above 30 m on the peak and round the tarn,
+   blowing hard on the wind, more in a gust.
+6. **Falls spray** (Falls): the spray leans with the wind, and every tall fall carries a veil of big
+   soft spray puffs off downwind.
+7. **River flecks** (`Flecks`): 22 foam flecks and 6 leaves riding the rivers near you at the
+   current's pace, started again upstream of you once past.
+8. **Picks** (motion page, https://claude.ai/artifact/RQenBJsRkGfh99kU4G758Q, from in-game clips:
+   valley_shots `--frames=N`): leaves B (autumn mix), pollen C (fluff only), snow A (a few soft
+   flakes), spray B (the drifting veil), flecks B (foam and leaves). Stills can't show this: the
+   page used two-second clips.
+9. **Frame rate** (valley_shots, 1080p, GTX 1080 Ti, six spots, 5 s each): step 6 within the
+   noise. Main twice: 113-177 fps and 98-151 fps on average; step 6: 110-174 fps. The slowest 1%
+   moves as much between two runs of main (12-17 ms) as between main and step 6.
+
+Tests: tools/test_wind.gd (the day curve, a gust sweeping over you), tools/test_airborne.gd (on the
+valley: leaves by a grove and not in the canyon, fluff by day on grass and not at night, snow round
+the tarn and not on the green, the tall fall's spray on the wind, flecks downstream). Suite 58/58.
+
+Open: unplayed by hand; the wind sound is the shepherd's-hill recording, unpicked by ear.
