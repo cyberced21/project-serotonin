@@ -40,6 +40,22 @@ static var _puff: GradientTexture2D
 
 var _bed: LoopBed
 var _muffle := 0.0
+## The spray's process material (the wind leans it) and, for a tall fall, the drifting veil
+## (plans/motion.md, phase 6: spray carried off downwind on the living wind).
+var _spray_pm: ParticleProcessMaterial
+var _drift_pm: ParticleProcessMaterial
+## The pick page's look (`-- --spray=a|b|c`): a, the spray leaning with the wind; b, a veil of fine
+## spray drifting off downwind too; c, a bigger veil and thicker mist.
+static var _look := ""
+
+
+static func spray_look() -> String:
+	if _look == "":
+		_look = "a"
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--spray=") and a.get_slice("=", 1) in ["a", "b", "c"]:
+				_look = a.get_slice("=", 1)
+	return _look
 
 
 func _ready() -> void:
@@ -51,6 +67,8 @@ func _ready() -> void:
 	_push_churn()
 	if drop >= TALL:
 		_build_mist()
+		if spray_look() != "a":
+			_build_drift()
 	_build_sound()
 
 
@@ -65,6 +83,7 @@ func _build_sound() -> void:
 
 ## A waterfall heard from inside the Hollow, behind it: quieter, its brightness cut away.
 func _process(delta: float) -> void:
+	_wind()
 	if not is_instance_valid(_bed):
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -156,6 +175,7 @@ func _build_spray() -> void:
 	pm.initial_velocity_min = 0.6 if drop < TALL else 1.4
 	pm.initial_velocity_max = 1.6 if drop < TALL else 3.2
 	pm.gravity = Vector3(0, -1.6, 0)
+	_spray_pm = pm
 	pm.damping_min = 0.8
 	pm.damping_max = 1.6
 	pm.scale_min = 0.6
@@ -188,6 +208,63 @@ func _build_spray() -> void:
 	add_child(spray)
 
 
+## A tall fall's drifting veil: big soft puffs of fine spray lifting off the pool and carried away
+## downwind (Wind), thinning as they go.
+func _build_drift() -> void:
+	var big := spray_look() == "c"
+	var drift := GPUParticles3D.new()
+	drift.name = "Drift"
+	drift.amount = 28 if big else 18
+	drift.lifetime = 7.0
+	drift.position = forward * reach() + Vector3.DOWN * (drop - 0.6)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(width * 0.6, 0.4, 1.2)
+	pm.direction = Vector3.UP
+	pm.spread = 30.0
+	pm.initial_velocity_min = 0.4
+	pm.initial_velocity_max = 1.0
+	pm.gravity = Vector3(0.6, 0.15, 0.45)
+	pm.damping_min = 0.2
+	pm.damping_max = 0.4
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.5))
+	grow.add_point(Vector2(1, 2.2))
+	var grow_tex := CurveTexture.new()
+	grow_tex.curve = grow
+	pm.scale_curve = grow_tex
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.32), Color(1, 1, 1, 0.0)])
+	var fade_tex := GradientTexture1D.new()
+	fade_tex.gradient = fade
+	pm.color_ramp = fade_tex
+	drift.process_material = pm
+	_drift_pm = pm
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * (3.2 if big else 2.2)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _puff_texture()
+	mat.albedo_color = Color(0.92, 0.95, 1.0)
+	quad.material = mat
+	drift.draw_pass_1 = quad
+	drift.visibility_aabb = AABB(Vector3(-30, -3, -30), Vector3(60, 24, 60))
+	add_child(drift)
+
+
+## The wind on the spray and the veil (cheap: two vectors a frame).
+func _wind() -> void:
+	var w: Vector3 = Wind.at(global_position)
+	if _spray_pm:
+		_spray_pm.gravity = Vector3(w.x * 0.6, -1.6, w.z * 0.6)
+	if _drift_pm:
+		_drift_pm.gravity = Vector3(w.x * 1.1, 0.15, w.z * 1.1)
+
+
 ## A tall fall's mist: a soft cloud over its pool, thickest low down.
 func _build_mist() -> void:
 	var mist := FogVolume.new()
@@ -195,7 +272,7 @@ func _build_mist() -> void:
 	mist.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
 	mist.size = Vector3(width + drop * 0.9, drop * 0.7, width + drop * 0.9)
 	var mat := FogMaterial.new()
-	mat.density = 0.35
+	mat.density = 0.55 if spray_look() == "c" else 0.35
 	mat.albedo = Color(0.95, 0.97, 1.0)
 	mat.height_falloff = 0.6
 	mat.edge_fade = 0.8

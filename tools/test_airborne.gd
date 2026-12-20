@@ -69,6 +69,18 @@ func _run() -> void:
 	await _stand(Vector3(140, 0, 230) + OFF)
 	_check(not snow.emitting, "...and none on the green")
 
+	# the falls: a tall one's spray leans with the wind (and its mist is there)
+	var tall: Node3D = null
+	for f in get_nodes_in_group("falls"):
+		if float(f.get("drop")) >= 5.0:
+			tall = f
+	_check(tall != null, "the valley has a tall fall")
+	if tall:
+		var spray := tall.get_node_or_null("Spray") as GPUParticles3D
+		var pm := spray.process_material as ParticleProcessMaterial if spray else null
+		_check(pm != null and Vector2(pm.gravity.x, pm.gravity.z).length() > 0.1 and tall.get_node_or_null("Mist") != null,
+				"...its spray leans downwind (%s), its mist over the pool" % (pm.gravity if pm else Vector3.ZERO))
+
 	# out on the canyon floor (design (40, 210)): no trees, no leaves, no pollen
 	await _stand(Vector3(40, 0, 210) + OFF, -6.0)
 	_check(not leaves.emitting and int(air.get("leaf_trees")) == 0, "on the canyon floor, with no trees, none fall (%d)" % int(air.get("leaf_trees")))
