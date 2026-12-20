@@ -1,0 +1,193 @@
+extends Node
+## Things drifting in the air near you (plans/motion.md, phases 3-5), riding the one wind (Wind):
+## leaves falling from the broadleaf trees round you, more in a gust. (Pollen and snow join it.)
+## Everything is near you only, so it costs the same wherever you are: one emitter per kind,
+## pointed at what's near and moved along with you.
+##
+## Looks for the pick page, from the command line: `-- --leaves=a|b|c` (a: fresh green, b: an
+## autumn mix, c: big lazy leaves).
+
+## Trees that shed leaves are looked for within this far of you (m), this often (s).
+const LEAF_REACH := 32.0
+const LEAF_LOOK_EVERY := 1.0
+## Crowns: how high a tree's leaves start over its foot (m) [min, max], and how wide (m).
+const CROWN_HEIGHT := Vector2(3.2, 5.6)
+const CROWN_SPREAD := 1.6
+## Points round each crown leaves fall from, and how many trees at most (the nearest).
+const POINTS_PER_TREE := 6
+const MAX_TREES := 24
+
+## The looks: [how many in the air at once, lifetime (s), leaf length (m), how fast they sink,
+## the colours they come in].
+const LEAF_LOOKS := {
+	"a": [40, 10.0, 0.11, 0.9, [Color(0.42, 0.62, 0.2), Color(0.55, 0.7, 0.22), Color(0.72, 0.74, 0.3)]],
+	"b": [44, 10.0, 0.12, 0.9, [Color(0.5, 0.66, 0.22), Color(0.86, 0.74, 0.25), Color(0.9, 0.52, 0.18), Color(0.72, 0.3, 0.14)]],
+	"c": [24, 14.0, 0.19, 0.55, [Color(0.5, 0.66, 0.24), Color(0.8, 0.72, 0.3), Color(0.66, 0.6, 0.22)]],
+}
+
+var leaves: CPUParticles3D
+## More leaves while a gust passes you (CPUParticles3D can't change its count on the fly).
+var leaves_gust: CPUParticles3D
+var leaf_trees := 0  # how many trees are shedding now (tests)
+var _look_in := 0.0
+var _looks := {}
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	var spec: Array = LEAF_LOOKS[look("leaves")]
+	leaves = _make_leaves(spec, 1.0)
+	add_child(leaves)
+	leaves_gust = _make_leaves(spec, 0.8)
+	leaves_gust.name = "LeavesGust"
+	add_child(leaves_gust)
+
+
+## The pick page's look for `kind` (a unless the command line says).
+func look(kind: String) -> String:
+	if _looks.is_empty():
+		_looks["_"] = true
+		for a in OS.get_cmdline_user_args():
+			for k in ["leaves", "pollen", "snow"]:
+				if a.begins_with("--%s=" % k):
+					_looks[k] = a.get_slice("=", 1)
+	var l := String(_looks.get(kind, "a"))
+	return l if l in LEAF_LOOKS else "a"
+
+
+func _process(delta: float) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player == null:
+		leaves.emitting = false
+		leaves_gust.emitting = false
+		return
+	_look_in -= delta
+	if _look_in <= 0.0:
+		_look_in = LEAF_LOOK_EVERY
+		_find_trees(player.global_position)
+	# on the wind: they sink slowly and drift with it, and a gust shakes more of them loose
+	var w: Vector3 = Wind.at(player.global_position)
+	var sink: float = LEAF_LOOKS[look("leaves")][3]
+	leaves.gravity = Vector3(w.x * 1.4, -sink, w.z * 1.4)
+	leaves_gust.gravity = leaves.gravity
+	var gust: float = Wind.gust_at(player.global_position) / Wind.GUST_AMOUNT
+	leaves_gust.emitting = leaves.emitting and gust > 0.3
+
+
+## Points round the crowns of the broadleaf trees near `at` (none: no leaves).
+func _find_trees(at: Vector3) -> void:
+	var crowns: Array = []  # [distance, foot]
+	for n in get_tree().get_nodes_in_group("gatherable"):
+		var node := n as Node3D
+		if node == null or node.get("skill") != &"woodcutting" or not node.is_visible_in_tree():
+			continue
+		if not _broadleaf(node.scene_file_path):
+			continue
+		var d := Vector2(node.global_position.x - at.x, node.global_position.z - at.z).length()
+		if d < LEAF_REACH:
+			crowns.append([d, node.global_position])
+	for s in get_tree().get_nodes_in_group("forest_stand"):
+		var spots: PackedVector3Array = s.get("spots")
+		var kinds: PackedInt32Array = s.get("kinds")
+		var entries: Array = s.get("entries")
+		for i in spots.size():
+			var p: Vector3 = (s as Node3D).global_transform * spots[i]
+			var d := Vector2(p.x - at.x, p.z - at.z).length()
+			if d >= LEAF_REACH or s.call("is_felled", i):
+				continue
+			var e: Resource = entries[kinds[i]] if kinds[i] < entries.size() else null
+			if e and e.get("scene") and _broadleaf((e.get("scene") as PackedScene).resource_path):
+				crowns.append([d, p])
+	crowns.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	crowns = crowns.slice(0, MAX_TREES)
+	leaf_trees = crowns.size()
+	if crowns.is_empty():
+		leaves.emitting = false
+		return
+	var pts := PackedVector3Array()
+	var terrain := get_tree().get_first_node_in_group("terrain")
+	var data: Object = terrain.get("data") if terrain else null
+	for c: Array in crowns:
+		var foot: Vector3 = c[1]
+		if data:  # (a stand's tree spots keep no height of their own: stand them on the land)
+			var ground := float(data.call("get_height", foot))
+			if not is_nan(ground):
+				foot.y = ground
+		var h := hash(Vector2i(roundi(foot.x * 4.0), roundi(foot.z * 4.0)))
+		var top := foot.y + lerpf(CROWN_HEIGHT.x, CROWN_HEIGHT.y, float(h % 1000) / 1000.0)
+		for k in POINTS_PER_TREE:
+			var a := TAU * (k + float(h % 7) * 0.13) / POINTS_PER_TREE
+			var r := CROWN_SPREAD * (0.4 + 0.6 * float((h >> (k + 3)) % 100) / 100.0)
+			pts.append(Vector3(foot.x + cos(a) * r, top - 0.6 * float(k % 3), foot.z + sin(a) * r))
+	leaves.emission_points = pts
+	leaves_gust.emission_points = pts
+	leaves.emitting = true
+
+
+static func _broadleaf(path: String) -> bool:
+	var p := path.to_lower()
+	return p != "" and not p.contains("pine") and not p.contains("rock") and not p.contains("stump")
+
+
+func _make_leaves(spec: Array, share: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "Leaves"
+	p.amount = maxi(int(int(spec[0]) * share), 1)
+	p.lifetime = float(spec[1])
+	p.local_coords = false
+	p.emitting = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	p.emission_points = PackedVector3Array([Vector3.ZERO])
+	p.direction = Vector3.DOWN
+	p.spread = 40.0
+	p.initial_velocity_min = 0.1
+	p.initial_velocity_max = 0.35
+	p.damping_min = 0.8  # (the air holds them: they settle into a slow drift)
+	p.damping_max = 1.4
+	p.angle_min = -180.0
+	p.angle_max = 180.0
+	p.angular_velocity_min = -120.0
+	p.angular_velocity_max = 120.0
+	p.particle_flag_rotate_y = true
+	p.mesh = _leaf_mesh(float(spec[2]))
+	var colours := Gradient.new()  # each leaf one of the look's colours
+	var cs: Array = spec[4]
+	var offs := PackedFloat32Array()
+	var cols := PackedColorArray()
+	for i in cs.size():
+		offs.append(float(i) / cs.size())
+		cols.append(cs[i])
+	colours.offsets = offs
+	colours.colors = cols
+	colours.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	p.color_initial_ramp = colours
+	var fade := Gradient.new()  # in and out, so none pops
+	fade.offsets = PackedFloat32Array([0.0, 0.08, 0.85, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	p.color_ramp = fade
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+## A leaf: a pointed oval of two triangles, tipped 45 degrees so its spin shows its face.
+static func _leaf_mesh(length: float) -> ArrayMesh:
+	var w := length * 0.55
+	var tip := Basis(Vector3.RIGHT, PI / 4.0)
+	var v := PackedVector3Array([tip * Vector3(0, 0, -length * 0.5), tip * Vector3(w * 0.5, 0, 0),
+			tip * Vector3(0, 0, length * 0.5), tip * Vector3(-w * 0.5, 0, 0)])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([tip * Vector3.UP, tip * Vector3.UP, tip * Vector3.UP, tip * Vector3.UP])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	mat.roughness = 1.0
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	m.surface_set_material(0, mat)
+	return m

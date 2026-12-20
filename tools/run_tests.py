@@ -30,6 +30,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get("GODOT", r"E:\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe")
 USER_DATA = os.path.join(os.environ.get("APPDATA", ""), "Godot", "app_userdata", "Project serotonin")
 SAVE_ROOT = {"test_worlds": "user://test_worlds"}
+VALLEY = {"test_valley", "test_airborne"}  # (the tests of the valley's own things; the rest run on Hearthvale)
 TIMEOUT = 900
 TIMINGS = os.path.join(USER_DATA, "test_run", "timings.json")
 RESULT = re.compile(r"^(test_\w+): (.*)$|all passed|\d+ FAILED")
@@ -42,7 +43,7 @@ EXTRA: list[str] = []
 def run(name: str) -> tuple[str, float, bool, str]:
     root = SAVE_ROOT.get(name, f"user://test_run/{name}")
     pace = [] if REAL_TIME else ["--fixed-fps", "60", "--audio-driver", "Dummy"]
-    cmd = [GODOT, "--headless", *pace, "--path", ROOT, "-s", f"res://tools/{name}.gd", "--", f"--save-root={root}", *(["--fresh-hill"] if name.startswith("test_voxel_hill") or name == "test_dig_talents" else [] if name.startswith("test_voxel") else ["--classic-mine"]), *(["--map=valley"] if name == "test_valley" else ["--map=hearthvale"]), *EXTRA]
+    cmd = [GODOT, "--headless", *pace, "--path", ROOT, "-s", f"res://tools/{name}.gd", "--", f"--save-root={root}", *(["--fresh-hill"] if name.startswith("test_voxel_hill") or name == "test_dig_talents" else [] if name.startswith("test_voxel") else ["--classic-mine"]), *(["--map=valley"] if name in VALLEY else ["--map=hearthvale"]), *EXTRA]
     start = time.monotonic()
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT)

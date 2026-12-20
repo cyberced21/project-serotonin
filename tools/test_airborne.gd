@@ -1,0 +1,76 @@
+extends SceneTree
+## Checks what drifts in the air near you (plans/motion.md, phases 3-5), on the valley: by a grove
+## leaves fall from its trees' crowns (and only near you); out on the canyon floor, with no trees,
+## none do; they ride the wind.
+##   godot --headless --path . -s res://tools/test_airborne.gd -- --map=valley --save-root=user://test_run/test_airborne
+## (No game class names: an -s script compiles before the autoloads exist.)
+
+const OFF := Vector3(-86.0, 0.0, -210.0)  # (the valley design's frame: tools/valley/make_layout.py)
+
+var _fails := 0
+var player: CharacterBody3D
+var terrain: Node
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	root.get_node("Worlds").call("play_fresh")
+	await process_frame
+	while get_first_node_in_group("player") == null:
+		await process_frame
+	player = get_first_node_in_group("player") as CharacterBody3D
+	terrain = get_first_node_in_group("terrain")
+	while player.process_mode == Node.PROCESS_MODE_DISABLED:
+		await process_frame
+	player.set_physics_process(false)
+	var air := root.get_node_or_null("Airborne")
+	_check(air != null, "there's an Airborne")
+	if air == null:
+		return _finish()
+	var leaves: CPUParticles3D = air.get("leaves")
+
+	# by the grove near the lake (design (214, 116))
+	var grove := Vector3(214, 0, 116) + OFF
+	await _stand(grove + Vector3(6, 0, 6))
+	_check(leaves.emitting and int(air.get("leaf_trees")) > 0, "by the lake's grove, leaves fall (%d trees)" % int(air.get("leaf_trees")))
+	var far := 0.0
+	for p in leaves.emission_points:
+		far = maxf(far, Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length())
+	_check(far < 36.0, "...from trees near you (the farthest %.0f m)" % far)
+	var low := INF
+	for p in leaves.emission_points:
+		low = minf(low, p.y - _h(p))
+	_check(low > 1.0, "...high in their crowns (the lowest %.1f m up)" % low)
+	var g := leaves.gravity
+	_check(g.y < 0.0 and Vector2(g.x, g.z).normalized().dot(Vector2(0.8, 0.6)) > 0.95, "...sinking and drifting downwind (%s)" % g)
+
+	# out on the canyon floor (design (40, 210)): no trees, no leaves
+	await _stand(Vector3(40, 0, 210) + OFF, -6.0)
+	_check(not leaves.emitting and int(air.get("leaf_trees")) == 0, "on the canyon floor, with no trees, none fall (%d)" % int(air.get("leaf_trees")))
+	_finish()
+
+
+func _stand(at: Vector3, y := INF) -> void:
+	at.y = _h(at) + 1.0 if y == INF else y + 1.0
+	player.global_position = at
+	for i in 90:  # (the stands wake their trees round you, and Airborne looks every second)
+		await process_frame
+
+
+func _h(p: Vector3) -> float:
+	var h: float = terrain.get("data").call("get_height", p)
+	return 0.0 if is_nan(h) else h
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+	if not ok:
+		_fails += 1
+
+
+func _finish() -> void:
+	print("test_airborne: " + ("all passed" if _fails == 0 else "%d FAILED" % _fails))
+	quit(1 if _fails else 0)

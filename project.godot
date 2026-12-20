@@ -42,6 +42,7 @@ Acoustics="*res://scripts/autoload/acoustics.gd"
 Companion="*res://scripts/autoload/companion.gd"
 Waves="*res://scripts/autoload/waves.gd"
 Wind="*res://scripts/autoload/wind.gd"
+Airborne="*res://scripts/autoload/airborne.gd"
 
 [display]
 
