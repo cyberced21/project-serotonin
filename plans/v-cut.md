@@ -82,3 +82,11 @@ how you cut, and it should still be fun on the hundredth tree.
 - Tests: `tools/test_vcut.gd` (unit), `tools/test_vcut_world.gd` (Playground); test_logging_world,
   test_farm and test_forest_stand now swing at the ring. Shots: `tools/vcut_shots.gd`.
 - Not done: the debug-menu switch (the grove covers it); talents for the V (phase 6); sounds.
+- **Growth rings** (the user, 2026-12-20: "more than 5 layers… 10, 15, bigger trees double"): the
+  wood is now a tree's own count of rings, each a layer (`ResourceNode.RINGS`: starter tree and
+  birch 12, pine 20, oak 24), tougher toward the heart, together `WOOD_TOUGH` 8.3 so the pace
+  holds. The cut faces and the stump/log ends draw them in the node shader (`tree_rings()`), from
+  each corner's place among the rings in UV2 (`TrunkCarve._ring_uv2`): pale earlywood, a thin dark
+  latewood line, darker heartwood past 35%; the V's upper face a shade darker. A popped wedge
+  takes its ring's colour (`ring_colour()`). The old per-triangle swatches (`LAYERS`, `GRAIN`,
+  `SHADE`) are gone.

@@ -13,7 +13,8 @@ extends RefCounted
 ## round where it lands (wide in front, narrowing round the sides, its edge torn), the wood showing
 ## a bark's thickness down with the torn edge of the bark round it. Each hit widens the blaze.
 ##
-## Layers (plans/logging.md): the trunk is rings, two of bark and five of wood, out to in (LAYERS).
+## Layers (plans/logging.md, plans/v-cut.md): the trunk is two layers of bark, then its growth
+## rings (`rings` of them, RINGS unless the tree says), out to in (`layers`).
 ## A hit puts work into the layer it has reached, per direction; when a layer's toughness is used
 ## up there it comes off, and the notch steps a layer deeper (between, the hit only dents it, DENT
 ## of the layer). The wood layers share the depth down to `fall_share` of the radius; past it the
@@ -29,19 +30,29 @@ extends RefCounted
 
 ## How deep the notch is, per direction round the trunk (bins over a full turn).
 const BINS := 32
-## The layers out to in: [toughness (work to cut through, in cuts at full weight), swatch of its
-## cut face, its colour (the swatch's, for the slab it comes off in)]. The first two are the bark
-## (each half of `bark` thick), the rest the wood.
-const LAYERS := [
+## The bark's two layers out to in: [toughness (work to cut through, in cuts at full weight),
+## swatch of its cut face, its colour (for the strip it comes off in)], each half of `bark` thick.
+const BARK := [
 	[0.6, Vector2(-1, -1), Color(0, 0, 0, 0)],  # outer bark (the model's own bark swatch, the node's bark_color)
 	[0.7, Vector2(0.5625, 0.3125), Color("8e5f39")],  # inner bark: wood.4
-	[1.2, Vector2(0.9375, 0.3125), Color("f0b583")],  # sapwood: wood.7
-	[1.4, Vector2(0.8125, 0.3125), Color("cc9568")],  # wood.6
-	[1.6, Vector2(0.9375, 0.3125), Color("f0b583")],  # wood.7
-	[1.9, Vector2(0.6875, 0.3125), Color("ab774d")],  # heartwood: wood.5
-	[2.2, Vector2(0.5625, 0.3125), Color("8e5f39")],  # wood.4
 ]
 const BARK_LAYERS := 2
+## Under the bark, the wood's growth rings (plans/v-cut.md): `rings` of them (a tree's own count:
+## ResourceNode.RINGS) between the bark and the fall depth, each a layer, tougher toward the heart,
+## their toughness together WOOD_TOUGH whatever the count (so the pace is the same). Past the fall
+## depth the heart goes on in rings as thick as the last. The cut shows them: each ring pale
+## earlywood ending in a thin dark line of latewood, darker toward the heartwood (drawn in
+## shaders/node_surface.gdshaderinc from each vertex's place among the rings, UV2: ring_colour()
+## is the same sums for the wedges that pop).
+const WOOD_TOUGH := 8.3
+const RINGS := 12
+## Earlywood in the sapwood and in the heartwood (sRGB), how much darker latewood is, and how far
+## in (share of the rings) the heartwood begins and is full.
+const SAPWOOD := Color("f0c08e")
+const HEARTWOOD := Color("a8703f")
+const LATEWOOD := 0.6
+const HEART_FROM := 0.35
+const HEART_FULL := 0.7
 ## How far a hit dents a layer it hasn't cut through (share of the layer, at its full toughness).
 const DENT := 0.3
 ## How much shallower the notch gets per metre above / below its ring: the upper face slopes
@@ -76,28 +87,12 @@ const BLAZE_MARGIN := 0.025
 const BLAZE_SPREAD := 3.5
 ## A face this far off its original direction is cut wood rather than bark (dot of normals).
 const CUT_FACE := 0.97
-## Palette swatches (art/palette.json "uv", same space as the model's UVs): the notch's cut faces
-## are pale wood; the end grain where the trunk is cut through is growth rings, from the outline in
-## (share of the way out, swatch): a darker band of sapwood under the bark, then pale and mid
-## rings round to the heart.
-const CUT_UV := Vector2(0.9375, 0.3125)  # wood.7
+## Palette swatches (art/palette.json "uv", same space as the model's UVs). (The cut faces and the
+## end grain take the rings from the node shader instead: _ring_uv2().)
 ## The wood laid bare under stripped bark (sapwood: a little duller than a fresh cut), and the torn
 ## edge of the bark round it (its inner layer).
 const SAPWOOD_UV := Vector2(0.8125, 0.3125)  # wood.6
 const BARK_EDGE_UV := Vector2(0.5625, 0.3125)  # wood.4
-## The V's upper face (facing down) a swatch darker than the layer it's cut into (plans/v-cut.md).
-const SHADE := {
-	Vector2(0.9375, 0.3125): Vector2(0.8125, 0.3125),  # wood.7 -> wood.6
-	Vector2(0.8125, 0.3125): Vector2(0.6875, 0.3125),  # wood.6 -> wood.5
-	Vector2(0.6875, 0.3125): Vector2(0.5625, 0.3125),  # wood.5 -> wood.4
-}
-const GRAIN := [
-	[1.0, Vector2(0.6875, 0.3125)],  # wood.5
-	[0.86, Vector2(0.9375, 0.3125)],  # wood.7
-	[0.62, Vector2(0.8125, 0.3125)],  # wood.6
-	[0.42, Vector2(0.9375, 0.3125)],  # wood.7
-	[0.22, Vector2(0.8125, 0.3125)],  # wood.6
-]
 
 var original: ArrayMesh
 ## The notch's ring height (mesh space), or NAN before the first hit.
@@ -142,6 +137,10 @@ var blaze := PackedFloat32Array()
 ## How thick the bark is (m).
 var bark := 0.03
 
+## This trunk's layers (the bark's, then its rings: [toughness, swatch, colour]), and how many rings.
+var layers: Array = []
+var rings := RINGS
+
 var _arrays: Array
 var _verts: PackedVector3Array
 var _normals: PackedVector3Array
@@ -157,12 +156,20 @@ var _radius := PackedFloat32Array()  # the trunk's radius at the ring, per bin (
 
 
 ## `max_hits`: how many plain cuts take the notch to `fall_share` deep straight in.
-func _init(mesh: ArrayMesh, band: Vector2, bark_thickness := 0.03, fall := 0.65, max_hits := 15) -> void:
+func _init(mesh: ArrayMesh, band: Vector2, bark_thickness := 0.03, fall := 0.65, max_hits := 15, ring_count := RINGS) -> void:
 	original = mesh
 	bark = bark_thickness
 	fall_share = fall
+	rings = maxi(ring_count, 1)
+	layers = BARK.duplicate()
+	var weights := 0.0
+	for i in rings:
+		weights += 1.0 + 0.6 * float(i) / maxf(rings - 1, 1)
+	for i in rings:  # tougher toward the heart; together WOOD_TOUGH
+		var t := WOOD_TOUGH * (1.0 + 0.6 * float(i) / maxf(rings - 1, 1)) / weights
+		layers.append([t, Vector2(0.9375, 0.3125), ring_colour(float(i) + 0.4)])
 	var total := 0.0
-	for layer in LAYERS:
+	for layer in layers:
 		total += layer[0]
 	pace = total / maxf(max_hits, 1)
 	_band = band
@@ -230,7 +237,7 @@ func radius_at(y: float, dir: Vector3) -> float:
 ## `cuts` (1: a plain biting hit). The first one picks the notch's ring (the nearest one in the
 ## band). Its work goes in straight in from there, less round the sides; with `finish` (a clean
 ## cut) it also takes the rest of the layer it has reached straight in. Returns the layers that came
-## off straight in (their indices, out to in; past LAYERS, more heartwood).
+## off straight in (their indices, out to in; past the last ring, more heartwood).
 func hit(y: float, dir: Vector3, cuts: float, finish := false) -> PackedInt32Array:
 	var first := not is_started()
 	if first:
@@ -381,7 +388,7 @@ func stability() -> float:
 ## The stability after `cuts` plain cuts in a row straight in from `dir`, one per entry
 ## (0 cuts first), on a scratch copy of this trunk (the notch at `y`): what a plain chop does.
 func plain_chop(y: float, dir: Vector3, cuts: int) -> PackedFloat32Array:
-	var scratch := TrunkCarve.new(original, _band, bark, fall_share, 1)
+	var scratch := TrunkCarve.new(original, _band, bark, fall_share, 1, rings)
 	scratch.pace = pace
 	scratch.middle_bite = middle_bite  # (the fall point follows the variant's plain chop)
 	scratch.messy_credit = messy_credit
@@ -552,15 +559,39 @@ func _set_ring(y: float) -> void:
 		_radius[b] = radius_at(ring, Vector3(cos(_bin_angle(b)), 0.0, sin(_bin_angle(b))))
 
 
-## Layer `k`'s toughness, and how thick it is toward bin `b` (past LAYERS: more of the last).
+## Layer `k`'s toughness, and how thick it is toward bin `b` (past the rings: more of the last).
 func _tough(k: int) -> float:
-	return LAYERS[mini(k, LAYERS.size() - 1)][0]
+	return layers[mini(k, layers.size() - 1)][0]
+
+
+## How many layers (the bark's two and the rings).
+func layer_count() -> int:
+	return layers.size()
+
+
+## Layer `k`'s colour, for the slab or wedge it comes off in.
+func layer_colour(k: int) -> Color:
+	return layers[mini(k, layers.size() - 1)][2]
+
+
+## The wood's colour at `rp` rings in from the bark (sRGB): as the shader draws it.
+func ring_colour(rp: float) -> Color:
+	var heart := smoothstep(HEART_FROM * rings, HEART_FULL * rings, rp)
+	var early := SAPWOOD.lerp(HEARTWOOD, heart)
+	var f := rp - floorf(rp)
+	var line := smoothstep(0.74, 0.8, f) * (1.0 - smoothstep(0.94, 1.0, f))
+	return early.lerp(early * LATEWOOD, line)
+
+
+## How thick a ring is toward bin `b` (m).
+func _ring_thick(b: int) -> float:
+	return maxf(_radius[b] * fall_share - bark, 0.01) / rings
 
 
 func _thick(k: int, b: int) -> float:
 	if k < BARK_LAYERS:
 		return bark / BARK_LAYERS
-	return maxf(_radius[b] * fall_share - bark, 0.01) / (LAYERS.size() - BARK_LAYERS)
+	return _ring_thick(b)
 
 
 ## How deep `amount` of work cuts toward bin `b`: the layers it's through, and a dent in the next.
@@ -666,9 +697,10 @@ func _cap_loop(verts: PackedVector3Array) -> PackedVector3Array:
 
 
 ## An ArrayMesh of `index`'s triangles over `verts`: the bark where it's whole, the wood bared
-## under it in sapwood, the torn edge between them in the bark's inner layer, the notch's faces
-## flat-shaded in cut wood; with a `cap` loop, also the cut across it facing `cap_up`, in a ring of
-## bark round growth rings (GRAIN).
+## under it in sapwood, the torn edge between them in the bark's inner layer, the V's faces
+## flat-shaded and showing the trunk's growth rings (each corner's place among the rings in UV2,
+## drawn by the node shader; the upper face, looking down, a shade darker); with a `cap` loop, also
+## the cut across it facing `cap_up`: the bark round the rings out to in, the same way.
 func _build(verts: PackedVector3Array, index: PackedInt32Array, cap := PackedVector3Array(),
 		cap_up := Vector3.ZERO) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -683,58 +715,48 @@ func _build(verts: PackedVector3Array, index: PackedInt32Array, cap := PackedVec
 		var was := _face_normal(_verts[index[i]], _verts[index[i + 1]], _verts[index[i + 2]]) * _winding
 		var bare := _stripped[index[i]] + _stripped[index[i + 1]] + _stripped[index[i + 2]]
 		var edge := bare > 0 and bare < 3  # the step from the bark down to the wood
-		var cut := not edge and n.dot(was) < CUT_FACE
-		var uv := BARK_EDGE_UV if edge else _cut_uv(index, i, verts, n.y < -0.05) if cut else SAPWOOD_UV if bare == 3 else Vector2(-1, -1)
+		var cut := not edge and n.dot(was) < CUT_FACE and not _radius.is_empty()
+		var uv := BARK_EDGE_UV if edge else _bark_uv if cut else SAPWOOD_UV if bare == 3 else Vector2(-1, -1)
 		for k in 3:
 			# the bark keeps the model's smooth normals (flat ones would facet the whole trunk on
 			# the first hit), and so does the wood bared under it; the notch and the bark's torn
 			# edge are flat, so they read crisp
 			st.set_normal(n if cut or edge else _normals[index[i + k]])
 			st.set_uv(uv if uv.x >= 0.0 else _uvs[index[i + k]])
+			st.set_uv2(_ring_uv2(index[i + k], verts[index[i + k]], n.y < -0.05) if cut else Vector2.ZERO)
 			st.add_vertex(verts[index[i + k]])
 	if cap.size() >= 3:
 		var centre := Vector3.ZERO
 		for p in cap:
 			centre += p
 		centre /= cap.size()
-		st.set_normal(cap_up)
 		var radius := 0.0
 		for p in cap:
 			radius += Vector2(p.x - centre.x, p.z - centre.z).length() / cap.size()
-		var skin := clampf(1.0 - bark / maxf(radius, 0.01), 0.75, 0.97)  # the bark's ring, then the wood's
-		var rings := [[1.0, _bark_uv]]
-		for g in GRAIN:
-			rings.append([g[0] * skin, g[1]])
-		for g in rings.size():  # each ring: a band between its outline and the next one in
-			var outer: float = rings[g][0]
-			var inner: float = rings[g + 1][0] if g + 1 < rings.size() else 0.0
-			st.set_uv(rings[g][1])
-			for k in cap.size():
-				var p := cap[k]
-				var q := cap[(k + 1) % cap.size()]
-				var a := centre.lerp(p, outer)
-				var b := centre.lerp(q, outer)
-				var c := centre.lerp(q, inner)
-				var d := centre.lerp(p, inner)
-				_up_tri(st, a, b, c, cap_up)
-				if inner > 0.0:
-					_up_tri(st, a, c, d, cap_up)
+		var t := maxf(radius * fall_share - bark, 0.01) / rings
+		# a fan from the centre: the bark (rings < 0) at the rim, the heart in the middle
+		var at_rim := Vector2(-3.0 + bark / t, rings)
+		var at_heart := Vector2(-3.0 - (radius - bark) / t, rings)
+		st.set_normal(cap_up)
+		st.set_uv(_bark_uv)
+		for k in cap.size():
+			var p := cap[k]
+			var q := cap[(k + 1) % cap.size()]
+			var corners := [[centre, at_heart], [p, at_rim], [q, at_rim]]
+			if signf(_face_normal(centre, p, q).dot(cap_up)) * _winding < 0.0:
+				corners = [[centre, at_heart], [q, at_rim], [p, at_rim]]
+			for cn in corners:
+				st.set_uv2(cn[1])
+				st.add_vertex(cn[0])
 	return st.commit()
 
 
-## The swatch for a cut face (the triangle at `index[i]`): the colour of the layer it's cut into,
-## by how deep its corners were carved, so the notch shows the trunk's rings.
-func _cut_uv(index: PackedInt32Array, i: int, verts: PackedVector3Array, under := false) -> Vector2:
-	if _radius.is_empty():
-		return SHADE.get(CUT_UV, CUT_UV) if under else CUT_UV
-	var d := (_push[index[i]] + _push[index[i + 1]] + _push[index[i + 2]]) / 3.0
-	var mid := verts[index[i]] + verts[index[i + 1]] + verts[index[i + 2]]
-	var b := roundi(fposmod(atan2(mid.z, mid.x), TAU) / TAU * BINS) % BINS
-	var uv: Vector2 = LAYERS[mini(_layer_at(d, b), LAYERS.size() - 1)][1]
-	if uv.x < 0.0:
-		return _bark_uv
-	# the V's upper face looks down, in its own shade: a swatch darker, so the two faces read
-	return SHADE.get(uv, uv) if under else uv
+## A cut corner's UV2 for the node shader's rings: x = -3 - (how many rings in from the bark it
+## is: below 0 still the bark), y = the trunk's ring count (+ 0.5 on the V's upper face).
+func _ring_uv2(vi: int, v: Vector3, under: bool) -> Vector2:
+	var b := roundi(fposmod(atan2(v.z, v.x), TAU) / TAU * BINS) % BINS
+	var rp := (_push[vi] - bark) / _ring_thick(b)
+	return Vector2(-3.0 - rp, rings + (0.5 if under else 0.0))
 
 
 ## A triangle wound to face `up`, whichever way round the points come.

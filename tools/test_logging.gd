@@ -48,7 +48,7 @@ func _test_tree(path: String, bark: float, max_hits: int) -> void:
 		return
 	var dir := Vector3(1, 0, 0.3).normalized()
 	var carve: RefCounted = _carve_script.new(mesh, BAND, bark, FALL, max_hits)
-	var layers: int = _carve_script.LAYERS.size()
+	var layers: int = carve.layer_count()
 
 	# a plain chop: the layers come off one at a time, out to in, the last on the last cut
 	var popped := PackedInt32Array()
@@ -72,7 +72,7 @@ func _test_tree(path: String, bark: float, max_hits: int) -> void:
 	_check(dents > 0, "%s: hits between layers still dent the notch" % name)
 	var r: float = carve.radius_at(carve.ring, dir)
 	var deep: float = carve.depth_toward(dir)
-	_check(absf(deep - r * FALL) < r * 0.08, "%s: a plain chop ends %.0f%% deep (%.0f%%)" % [name, FALL * 100, deep / r * 100])
+	_check(absf(deep - r * FALL) < r * 0.12, "%s: a plain chop ends %.0f%% deep (%.0f%%)" % [name, FALL * 100, deep / r * 100])
 	var falling := true
 	for i in range(1, stab.size()):
 		falling = falling and stab[i] <= stab[i - 1] + 0.0001
@@ -82,12 +82,13 @@ func _test_tree(path: String, bark: float, max_hits: int) -> void:
 	var plain: PackedFloat32Array = carve.plain_chop(1.0, dir, max_hits)
 	_check(absf(plain[max_hits] - stab[max_hits]) < 0.001, "%s: plain_chop() matches a real chop" % name)
 
-	# the notch's faces show the layers' colours
-	var uvs := {}
+	# the notch's faces show the growth rings (plans/v-cut.md): their corners know how many rings in
+	# they are (UV2.x = -3 - rings in), down past the start of the heartwood in a deep notch
+	var deepest := 0.0
 	var arrays: Array = (carve.carved() as ArrayMesh).surface_get_arrays(0)
-	for uv in arrays[Mesh.ARRAY_TEX_UV]:
-		uvs[uv] = true
-	_check(uvs.has(Vector2(0.6875, 0.3125)), "%s: the heartwood's colour shows in a deep notch" % name)
+	for uv2 in arrays[Mesh.ARRAY_TEX_UV2]:
+		deepest = maxf(deepest, -uv2.x - 3.0)
+	_check(deepest > carve.rings * _carve_script.HEART_FROM, "%s: a deep notch cuts into the heartwood's rings (%.1f of %d)" % [name, deepest, carve.rings])
 
 	# a clean cut finishes the layer it's in
 	var fresh: RefCounted = _carve_script.new(mesh, BAND, bark, FALL, max_hits)

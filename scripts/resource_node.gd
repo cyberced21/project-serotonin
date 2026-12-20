@@ -56,6 +56,8 @@ const BACK_CUT_TIMES := 4
 const V_BEAT_STEP := 0.25
 ## A clean V stroke (popping its wedge) bites this much more (in cuts).
 const CLEAN_V_BITE := 0.35
+## Growth rings under the bark, by the wood a tree gives (plans/v-cut.md): the big trees have more.
+const RINGS := {&"wood": 12, &"birch": 12, &"pine": 20, &"oak": 24}
 ## Every tree different (plans/v-cut.md): how far a tree can lean (degrees, shown), how much sooner
 ## (in stability) a V cut down its lean lets it go (later, against it), and how often grain is
 ## twisted.
@@ -368,7 +370,7 @@ var clean_v_bite := CLEAN_V_BITE
 var _lean_quat := Quaternion.IDENTITY  # the tree's lean, shown (plans/v-cut.md)
 var _fell_bonus := 0  # logs a clean (+1) or messy (-1) V adds at the fall
 var _fall_at := 0.0  # ... the stability it falls at: between a plain chop's last two cuts
-var _popped := PackedInt32Array()  # ... the layers the last hit cut through (TrunkCarve.LAYERS)
+var _popped := PackedInt32Array()  # ... the layers the last hit cut through (TrunkCarve.layers)
 var _pop_dir := Vector3.ZERO  # ... and where from (trunk space)
 var _trunk: MeshInstance3D  # ... the trunk it's carved into
 var _trunk_rest := Transform3D.IDENTITY  # ... where the trunk sits in the node, at rest
@@ -503,7 +505,7 @@ func _setup_carve() -> void:
 	if _trunk == null or not _trunk.mesh is ArrayMesh:
 		push_warning("%s: carve_notch needs a Body_Trunk mesh" % name)
 		return
-	_carve = TrunkCarve.new(_trunk.mesh, notch_band, bark_thickness, notch_depth, max_hits)
+	_carve = TrunkCarve.new(_trunk.mesh, notch_band, bark_thickness, notch_depth, max_hits, RINGS.get(item, TrunkCarve.RINGS))
 	_plain = _plain_chop()
 	_fall_at = (_plain[max_hits - 1] + _plain[max_hits]) * 0.5
 	_grow_knot()
@@ -1349,7 +1351,7 @@ func _throw_slab(info: HitInfo, push: Vector3, k: int) -> void:
 	wedge.size = Vector3(mouth * (1.0 if _clean else 0.7), thick, randf_range(0.12, 0.18) * (1.3 if _clean else 1.0))
 	slab.mesh = wedge
 	slab.material_override = NODE_SURFACE
-	var colour: Color = TrunkCarve.LAYERS[mini(k, TrunkCarve.LAYERS.size() - 1)][2]
+	var colour: Color = _carve.layer_colour(k)
 	slab.set_instance_shader_parameter("albedo", colour.darkened(randf_range(-0.04, 0.08)))
 	var rot := Basis.from_euler(Vector3(randf_range(-0.3, 0.3), randf() * TAU, randf_range(-0.3, 0.3)))
 	_throw(slab, Transform3D(rot, info.position + info.normal * 0.08), push.rotated(Vector3.UP, randf_range(-0.3, 0.3)),
@@ -1360,7 +1362,7 @@ func _throw_slab(info: HitInfo, push: Vector3, k: int) -> void:
 ## band), worked out once per trunk and tree.
 static var _plain_chops := {}
 func _plain_chop() -> PackedFloat32Array:
-	var key := "%d %s %s %d" % [_trunk.mesh.get_instance_id(), bark_thickness, notch_depth, max_hits]
+	var key := "%d %s %s %d %d" % [_trunk.mesh.get_instance_id(), bark_thickness, notch_depth, max_hits, _carve.rings]
 	if not _plain_chops.has(key):
 		_plain_chops[key] = _carve.plain_chop((notch_band.x + notch_band.y) * 0.5, Vector3.RIGHT, max_hits)
 	return _plain_chops[key]
@@ -3266,6 +3268,13 @@ func _judge_v() -> float:
 		_fell_bonus = -1
 		PopupText.spawn(get_parent(), _popup_pos() + Vector3.UP * 0.35, "Splintered", Color(0.85, 0.75, 0.6), 8, 0.1)
 	return 1.0
+
+
+## Sets the tree's lean and grain (plans/v-cut.md; tests and the grove), and shows it.
+func set_lean(angle: float, amount: float, twisted := false) -> void:
+	if _carve:
+		_carve.grow_lean(angle, amount, twisted)
+		_show_lean()
 
 
 ## The tree tipped by its lean (plans/v-cut.md), a couple of degrees at most: enough to read.

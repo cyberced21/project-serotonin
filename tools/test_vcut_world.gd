@@ -68,7 +68,7 @@ func _plant(path: String) -> Node3D:
 	(root.get_node("Tools").get("tiers") as Dictionary)[&"axe"] = tree.get("tool_tier")
 	await physics_frame
 	(tree.get("_knot") as Node3D).visible = false
-	(tree.get("_carve") as RefCounted).call("grow_lean", 0.0, 0.0, false)  # (no lean or twist: measured apart)
+	tree.call("set_lean", 0.0, 0.0, false)  # (no lean or twist: measured apart)
 	return tree
 
 
@@ -85,7 +85,7 @@ func _fell(path: String, ys: Array, beat: int, lean := Vector3.ZERO, feel := {})
 		tree.call("set_v_feel", feel)
 	if lean != Vector3.ZERO:  # (world dir -> trunk space; a full lean)
 		var local := (tree.get("_trunk") as Node3D).global_basis.inverse() * lean
-		(tree.get("_carve") as RefCounted).call("grow_lean", atan2(local.z, local.x), 1.0, false)
+		tree.call("set_lean", atan2(local.z, local.x), 1.0, false)
 	var dir := Vector3(-1, 0, 0)
 	var max_hits: int = tree.get("max_hits")
 	var swings := 0

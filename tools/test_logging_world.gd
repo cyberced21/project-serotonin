@@ -63,7 +63,7 @@ func _plant(path: String) -> Node3D:
 func _plant_plain(path: String) -> Node3D:
 	var tree := await _plant(path)
 	(tree.get("_knot") as Node3D).visible = false
-	(tree.get("_carve") as RefCounted).call("grow_lean", 0.0, 0.0, false)  # (no lean: plans/v-cut.md)
+	tree.call("set_lean", 0.0, 0.0, false)  # (no lean: plans/v-cut.md)
 	return tree
 
 
