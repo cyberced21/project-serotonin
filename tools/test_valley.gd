@@ -214,6 +214,20 @@ func _water_and_wood() -> void:
 		var heart_gap := _mean_gap(spots, Vector2(288, 240) + OFF, 20.0)
 		var edge_gap := _mean_gap(spots, Vector2(240, 300) + OFF, 20.0)
 		_check(heart_gap < edge_gap * 0.8, "it's thicker at its heart (%.1f m between trees) than at its edge (%.1f m)" % [heart_gap, edge_gap])
+	# the forest floor carpeted (ferns, undergrowth, mushrooms, logs; flowers in the clearings)
+	var ferns := 0
+	var flowers := 0
+	for n in current_scene.find_children("ForestFloor*", "", true, false):
+		var count := 0
+		for mi in n.find_children("*", "MultiMeshInstance3D", true, false):
+			count += (mi as MultiMeshInstance3D).multimesh.instance_count
+		var layers: Array = n.get("layers")
+		var path := String((layers[0] as Resource).get("model").resource_path) if not layers.is_empty() else ""
+		if path.contains("fern"):
+			ferns += count
+		elif path.contains("flowers"):
+			flowers += count
+	_check(ferns > 2000 and flowers > 50, "the forest floor is carpeted: %d ferns, %d flowers in the clearings" % [ferns, flowers])
 	# the haven at the forest's heart, its brook running from it down to the river
 	var haven := current_scene.get_node_or_null("Places/Haven") as Node3D
 	var heart := Vector2(288, 240) + OFF

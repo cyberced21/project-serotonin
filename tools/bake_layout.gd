@@ -600,6 +600,12 @@ func _stand(p: Dictionary, sp: Node3D, parent: Node3D, centre: Vector2) -> void:
 	var clearings: Array[Vector3] = []
 	for c: Array in p.get("clearings", []):
 		clearings.append(Vector3(float(c[0]), float(c[1]), float(c[2])))
+	var sp_bounds := Rect2()  # (the patch's box: its forest floor is scattered over it)
+	var poly: PackedVector2Array = sp.get("polygon")
+	if poly.size() > 0:
+		sp_bounds = Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			sp_bounds = sp_bounds.expand(q)
 	await stand.place(sp.get("polygon"), sp.get("ring"), count, float(p.get("spacing", 3.5)),
 		int(p.get("seed", hash(id))), sp.get("allowed_ids"), float(p.get("fringe", 0.0)),
 		heart, float(p.get("heart_spacing", 0.0)), clearings)
@@ -615,6 +621,7 @@ func _stand(p: Dictionary, sp: Node3D, parent: Node3D, centre: Vector2) -> void:
 		if p.has("kit"):
 			copy.set("kit_near", Vector2(p["kit"][0], p["kit"][1]))
 	parent.add_child(copy)
+	_floor(p, id, sp_bounds, parent)
 	var spots: PackedVector3Array = stand.get("spots")
 	var kinds: PackedInt32Array = stand.get("kinds")
 	for i in spots.size():
@@ -623,6 +630,45 @@ func _stand(p: Dictionary, sp: Node3D, parent: Node3D, centre: Vector2) -> void:
 		_keep_clear(Vector2(spots[i].x, spots[i].z), 1.5)  # (the next patches keep off its trunks)
 	if spots.size() < count:
 		_warn("stand %s found room for %d of %d" % [id, spots.size(), count], centre, id)
+
+
+## A stand's forest floor (plans/pinewood-alive.md, phase 4): its `floor` layers, each a SceneryScatter
+## over the patch's box on forest ground only ([{model, density, scale, cluster, sway, collide,
+## area: [x, z, w, d] (a part of it, else all), ground: [ids]}]): ferns, undergrowth, mushrooms,
+## stones and fallen logs, thicker toward the heart, flowers in the clearings.
+func _floor(p: Dictionary, id: String, bounds: Rect2, parent: Node3D) -> void:
+	var specs: Array = p.get("floor", [])
+	for k in specs.size():
+		var f: Dictionary = specs[k]
+		var layer := ScatterLayer.new()
+		layer.model = load(String(f["model"]))
+		layer.density = float(f.get("density", 0.2))
+		var sc: Array = f.get("scale", [0.8, 1.2])
+		layer.scale_range = Vector2(float(sc[0]), float(sc[1]))
+		var cl: Array = f.get("cluster", [1, 1])
+		layer.cluster = Vector2i(int(cl[0]), int(cl[1]))
+		layer.cluster_radius = float(f.get("cluster_radius", 0.9))
+		layer.sway = float(f.get("sway", 0.0))
+		layer.min_normal_y = float(f.get("min_normal_y", 0.8))
+		layer.collide = bool(f.get("collide", false))
+		layer.cast_shadow = bool(f.get("shadow", false))
+		layer.visible_distance = float(f.get("distance", 60.0))
+		var ids: Array[int] = []
+		for g in f.get("ground", [WorldMapC.TEX_FOREST]):
+			ids.append(int(g))
+		layer.allowed_ids = ids
+		var scatter := Node3D.new()
+		scatter.set_script(load("res://scripts/scenery_scatter.gd"))
+		scatter.name = "%sFloor%d" % [id.to_pascal_case(), k]
+		var area: Array = f.get("area", [])
+		scatter.set("area", Rect2(float(area[0]), float(area[1]), float(area[2]), float(area[3])) if area.size() == 4 else bounds)
+		scatter.set("seed", hash([id, k]))
+		# (ferns and undergrowth grow right up to the trunks: a stand this thick leaves no 1.8 m
+		# circles free; stones and logs keep clear enough not to run into them)
+		scatter.set("node_radius", 1.6 if layer.collide else 0.6)
+		var layers: Array[ScatterLayer] = [layer]
+		scatter.set("layers", layers)
+		parent.add_child(scatter)
 
 
 # --- ponds and rivers ---------------------------------------------------------------------------------------------

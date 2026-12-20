@@ -156,6 +156,34 @@ LOOKOUT_BENCHES = [("lookout_bench", 261, 196, -90), ("rim_bench_south", 64, 352
                    ("tarn_bench", 113, 56, 0)]
 
 
+def forest_floor():
+    """The Pinewood's floor (plans/pinewood-alive.md, phase 4; densities are clusters per 100 m²,
+    as ScatterLayer counts them): ferns, undergrowth, grass tufts,
+    mushrooms, mossy stones and fallen logs over all its forest ground, a second, thicker layer of
+    ferns and undergrowth round its heart, and flowers in its clearings."""
+    S = "res://models/scenery/"
+    hx, hz = w(PINE_HEART)
+    heart = [hx - 45, hz - 45, 90, 90]
+    out = [
+        {"model": S + "fern.glb", "density": 6.0, "scale": [0.8, 1.6], "cluster": [2, 6], "sway": 0.25},
+        {"model": S + "bush_low.glb", "density": 1.5, "scale": [0.7, 1.3], "cluster": [1, 3]},
+        {"model": S + "grass_tuft.glb", "density": 5.0, "scale": [0.7, 1.2], "cluster": [3, 7], "sway": 0.5},
+        {"model": S + "mushrooms.glb", "density": 0.6, "scale": [0.7, 1.3], "cluster": [3, 6], "cluster_radius": 1.2},
+        {"model": S + "boulder_flat.glb", "density": 0.25, "scale": [0.5, 1.0], "collide": True, "shadow": True},
+        {"model": "res://models/village/fx_haven_log.gltf", "density": 0.12, "scale": [0.9, 1.3], "collide": True, "shadow": True,
+         "min_normal_y": 0.9},
+        # thickest toward the heart
+        {"model": S + "fern.glb", "density": 8.0, "scale": [1.0, 1.8], "cluster": [3, 7], "sway": 0.25, "area": heart},
+        {"model": S + "bush_round.glb", "density": 1.5, "scale": [0.8, 1.3], "cluster": [1, 3], "area": heart},
+    ]
+    for x, z, r in PINE_CLEARINGS:  # flowers in the clearings' sun
+        cx, cz = w((x, z))
+        for m in ("flowers_warm.glb", "flowers_cool.glb"):
+            out.append({"model": S + m, "density": 20.0, "scale": [0.8, 1.3], "cluster": [3, 8], "sway": 0.4,
+                        "area": [cx - r, cz - r, 2 * r, 2 * r], "ground": [0, 3, 4]})
+    return out
+
+
 def lone_trees():
     """Lone trees along the river, every ~28 m, 9 m off its middle on either bank by turns, clear of
     the bridge, the mill and the lake; then the lanes' end trees."""
@@ -402,6 +430,7 @@ def main():
          # thicker toward the heart (plans/pinewood-alive.md): 2 m apart there, 3.2 m from 70 m out, and
          # three sunlit clearings kept open
          "heart": w(PINE_HEART) + [70], "heart_spacing": 2.0, "clearings": [w(c[:2]) + [c[2]] for c in PINE_CLEARINGS],
+         "floor": forest_floor(),
          "items": {"birch": 0.6, "pine": 2.4}, "seed": 4},
         {"area": "goldmeadow", "biome": "goldmeadow", "id": "goldmeadow_wood", "name": "Goldmeadow Wood", "shape": "polygon",
          "stand": True, "farm": True, "kit": w(FARM_KIT), "points": [w(p) for p in FARM_WOOD], "count": 80, "spacing": 4,
