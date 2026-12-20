@@ -58,6 +58,21 @@ var _heading := 0  # the tier being shown, or being built (mid-animation)
 var _windows: Array[MeshInstance3D] = []
 var _lit := 0.0
 var _lit_shown := -1.0
+## Candidate looks for the pick page (plans/valley.md: smoke by day, lit windows at dusk), from
+## the command line: `-- --smoke=a|b|c|d --windows=a|b|c` (a: as it is). Read once.
+static var _pick_looks := {}
+## Look C's warm pool of light by the house at night (made when first lit).
+var _pool: OmniLight3D
+
+
+static func pick_look(kind: String) -> String:
+	if _pick_looks.is_empty():
+		_pick_looks["_"] = true
+		for a in OS.get_cmdline_user_args():
+			for k in ["smoke", "windows"]:
+				if a.begins_with("--%s=" % k):
+					_pick_looks[k] = a.get_slice("=", 1)
+	return String(_pick_looks.get(kind, "a"))
 ## Walk-in interiors (plans/home.md): each tier's room (its kit floor, in the building's frame),
 ## its door leaves (swung open by day, shut while its villager sleeps) and its look-at objects.
 var _rooms: Dictionary[int, AABB] = {}
@@ -102,14 +117,44 @@ func _process(delta: float) -> void:
 	var glow := _lit * DayNightSky.glow_level
 	if absf(glow - _lit_shown) > 0.005:
 		_lit_shown = glow
+		var shown := glow * (3.0 if pick_look("windows") != "a" else 1.0)  # (b, c: brighter, to read from afar)
 		for w in _windows:
-			w.set_instance_shader_parameter("glow", glow)
+			w.set_instance_shader_parameter("glow", shown)
+		if pick_look("windows") == "c":
+			_light_pool(glow)
 
 
-## Whether the windows should be lit: its villager is home and up.
+## Whether the windows should be lit: its villager is home and up. (Looks b and c: a lamp left
+## in the window from dusk till they're home asleep, so the village glows while they're out.)
 func _windows_on() -> bool:
 	var v := get_node_or_null("Villager")
+	if v != null and pick_look("windows") != "a":
+		return not v.call("door_shut")
 	return v != null and v.call("lights_on")
+
+
+## Look c: a warm light by the house's windows, as bright as they're lit.
+func _light_pool(glow: float) -> void:
+	if _pool == null:
+		if glow <= 0.0:
+			return
+		var mid := Vector3.ZERO
+		var n := 0
+		for w in _windows:
+			if w.is_visible_in_tree():
+				mid += w.global_transform * w.get_aabb().get_center()
+				n += 1
+		if n == 0:
+			return
+		_pool = OmniLight3D.new()
+		_pool.light_color = Color(1.0, 0.72, 0.4)
+		_pool.omni_range = 9.0
+		_pool.omni_attenuation = 1.4
+		_pool.shadow_enabled = false
+		add_child(_pool)
+		_pool.global_position = mid / n
+	_pool.light_energy = glow * 2.2
+	_pool.visible = glow > 0.01
 
 
 ## The markers of tier `t` (empties in the model other than smoke: Tavern's seats and so on).
@@ -730,6 +775,10 @@ func _make_burst(amount: int, lifetime: float, color: Color, size: float) -> CPU
 
 
 static func _make_smoke() -> CPUParticles3D:
+	match pick_look("smoke"):
+		"b": return _smoke_plume()
+		"c": return _smoke_puffs()
+		"d": return _smoke_wisp()
 	var p := CPUParticles3D.new()
 	p.name = "Smoke"
 	p.amount = 14
@@ -761,3 +810,81 @@ static func _make_smoke() -> CPUParticles3D:
 	fade.colors = PackedColorArray([Color(0.75, 0.75, 0.75, 0.0), Color(0.72, 0.72, 0.72, 0.55), Color(0.85, 0.85, 0.85, 0.0)])
 	p.color_ramp = fade
 	return p
+
+
+## Smoke b, a tall soft plume (~14 m, puffs to 3 m across): round, pale, slow to fade, leaning
+## with the breeze. Big enough to read from the pass.
+static func _smoke_plume() -> CPUParticles3D:
+	var p := _puff_emitter(30, 11.0, 1.1, 1.5, 8.0, 0.6, 8, true)
+	p.gravity = Vector3(0.35, 0.05, 0.12)
+	_puff_scale(p, 0.6, 5.0)
+	_puff_fade(p, Color(0.86, 0.86, 0.88), 0.55)
+	return p
+
+
+## Smoke c, chunky storybook puffs (~12 m, to 4 m across): faceted balls that catch the sun,
+## curling as they rise.
+static func _smoke_puffs() -> CPUParticles3D:
+	var p := _puff_emitter(14, 12.0, 0.9, 1.1, 10.0, 1.0, 5, false)
+	p.gravity = Vector3(0.25, 0.0, 0.1)
+	p.tangential_accel_min = 0.4
+	p.tangential_accel_max = 0.8
+	_puff_scale(p, 0.5, 2.6)
+	var fade := Gradient.new()  # (solid nearly all its life, so the puffs read as puffs, not haze)
+	fade.offsets = PackedFloat32Array([0.0, 0.06, 0.8, 1.0])
+	var c := Color(1.0, 0.98, 0.95)
+	fade.colors = PackedColorArray([Color(c, 0.0), Color(c, 1.0), Color(c, 0.9), Color(c, 0.0)])
+	p.color_ramp = fade
+	return p
+
+
+## Smoke d, a thin tall wisp (~22 m): many small faint puffs in a narrow column that bends over.
+static func _smoke_wisp() -> CPUParticles3D:
+	var p := _puff_emitter(110, 15.0, 1.4, 1.7, 3.0, 0.35, 6, true)  # (close enough to run together)
+	p.gravity = Vector3(0.6, 0.0, 0.25)
+	_puff_scale(p, 1.0, 5.0)
+	_puff_fade(p, Color(0.88, 0.88, 0.9), 0.4)
+	return p
+
+
+static func _puff_emitter(amount: int, life: float, v0: float, v1: float, spread: float, r: float, segments: int, unshaded: bool) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "Smoke"
+	p.amount = amount
+	p.lifetime = life
+	p.preprocess = life  # (already rising when it comes into view)
+	p.local_coords = false
+	var mesh := SphereMesh.new()
+	mesh.radius = r
+	mesh.height = r * 2.0
+	mesh.radial_segments = segments
+	mesh.rings = maxi(segments / 2, 2)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if unshaded else BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	mat.roughness = 1.0
+	mesh.material = mat
+	p.mesh = mesh
+	p.direction = Vector3.UP
+	p.spread = spread
+	p.initial_velocity_min = v0
+	p.initial_velocity_max = v1
+	p.angular_velocity_min = -30.0
+	p.angular_velocity_max = 30.0
+	return p
+
+
+static func _puff_scale(p: CPUParticles3D, from: float, to: float) -> void:
+	var grow := Curve.new()
+	grow.max_value = to
+	grow.add_point(Vector2(0, from))
+	grow.add_point(Vector2(1, to))
+	p.scale_amount_curve = grow
+
+
+static func _puff_fade(p: CPUParticles3D, c: Color, most: float) -> void:
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.12, 0.6, 1.0])
+	fade.colors = PackedColorArray([Color(c, 0.0), Color(c, most), Color(c, most * 0.6), Color(c.lightened(0.1), 0.0)])
+	p.color_ramp = fade

@@ -2,7 +2,7 @@ extends SceneTree
 ## Pictures of the long valley (plans/valley.md) and its frame rate, in a fresh world on it, at
 ## midday, on a throwaway save root:
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/valley_shots.gd -- --map=valley --save-root=user://valley_shots --out=<folder>
-## Add `--only=green,pass` for just those views, `--no-fps` to skip the timing. Views are given in
+## Add `--hour=19.5` for another time of day (the villagers' day runs up to it). Add `--only=green,pass` for just those views, `--no-fps` to skip the timing. Views are given in
 ## the design's frame (tools/valley/make_layout.py: world = local + OFF). The timing stands at a few
 ## spots with vsync off for 5 s each and prints the average frame rate, the slowest 1% of frames
 ## and the draw calls. (No game class names: an -s script compiles before the autoloads exist.)
@@ -46,7 +46,23 @@ func _run() -> void:
 	terrain = get_first_node_in_group("terrain")
 	player.set_physics_process(false)
 	var day_night := root.get_node("DayNight")
-	day_night.set("time", load("res://scripts/villager_day.gd").call("time_at", 12.0))
+	var hour := 12.0  # (`--hour=19.5`: another time of day, e.g. dusk for the lit windows)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hour="):
+			hour = float(a.trim_prefix("--hour="))
+	if hour != 12.0:  # (let the villagers' day run up to it, so they're where they'd be)
+		day_night.set("time", load("res://scripts/villager_day.gd").call("time_at", hour - 1.5))
+		day_night.set("frozen", false)
+		await _wait(1.0)
+		var scale := Engine.time_scale
+		Engine.time_scale = 8.0
+		while float(day_night.get("time")) < float(load("res://scripts/villager_day.gd").call("time_at", hour)):
+			await process_frame
+		Engine.time_scale = scale
+	day_night.set("time", load("res://scripts/villager_day.gd").call("time_at", hour))
+	if hour != 12.0:
+		await _wait(1.0)
+		print("TIME %.1f h: day time %.3f, window glow %.2f" % [hour, float(day_night.get("time")), float(load("res://scripts/day_night_sky.gd").get("glow_level"))])
 	day_night.set("frozen", true)
 	await _wait(1.0)
 
@@ -58,6 +74,7 @@ func _run() -> void:
 		["air_north", Vector3(150, 120, -10), Vector3(150, 0, 300)],
 		["village_air", Vector3(140, 60, 290), Vector3(140, 0, 214)],
 		["green", Vector3(140, 0, 244), Vector3(140, 4, 200)],
+		["village_south", Vector3(140, 6, 300), Vector3(140, 4, 214)],  # (the houses' fronts from 85 m: smoke, lit windows)
 		["green_from_hall", Vector3(150, 0, 196), Vector3(132, 2, 226)],
 		["lane_west", Vector3(124, 0, 214), Vector3(70, 3, 214)],
 		["canyon_gap", Vector3(92, 0, 210), Vector3(50, -4, 250)],

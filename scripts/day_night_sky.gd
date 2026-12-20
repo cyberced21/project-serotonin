@@ -121,7 +121,7 @@ func _update() -> void:
 	if absf(glow - _glow) > 0.01:
 		_glow = glow
 		for g in get_tree().get_nodes_in_group("night_glow"):
-			(g as GeometryInstance3D).set_instance_shader_parameter("glow", glow)
+			(g as GeometryInstance3D).set_instance_shader_parameter("glow", _glow_for(g, glow))
 		for l in get_tree().get_nodes_in_group("night_light"):
 			(l as Light3D).visible = glow > 0.01
 	if _glow > 0.01:  # firelight flickers, each lamp out of step
@@ -155,8 +155,17 @@ static func _close(a: Color, b: Color) -> bool:
 
 ## Marks `mesh` as something that glows after dark; with `light`, also hangs a small warm lamp
 ## light on it. Used by buildings and props for lamps, lanterns and windows.
+## How lit glowing thing `g` is at glow level `glow` (pick page looks b, c: windows brighter).
+static func _glow_for(g: Node, glow: float) -> float:
+	var windows := 3.0 if Building.pick_look("windows") != "a" else 1.0
+	return glow * (windows if String(g.name).to_lower().contains("windowglass") else 1.0)
+
+
 static func make_glow(mesh: MeshInstance3D, light := false) -> void:
 	mesh.add_to_group("night_glow")
+	# lit as everything else is now: made at night (a building's next tier, the clock tower, a
+	# save loaded after dark), it stayed dark till the glow next changed, at dawn
+	mesh.set_instance_shader_parameter("glow", _glow_for(mesh, glow_level))
 	if light:
 		var omni := OmniLight3D.new()
 		omni.light_color = Color(1.0, 0.72, 0.42)
