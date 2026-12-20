@@ -1,12 +1,10 @@
 extends CanvasLayer
-## Inventory counters (top-left, one row per item you hold, in Items order) that pop when they
-## change, a controls hint, a context XP bar (bottom-centre) for the skill you just trained, and
+## The calm resource corner (top-left, ResourceStrip: pinned items and short-lived pickup toasts;
+## everything else is in the satchel on I, plans/satchel.md), a controls hint, a context XP bar (bottom-centre) for the skill you just trained, and
 ## a level-up banner, and the time of day (top-right). Bottom-right, how many trophies you're
 ## carrying home for your wall (Trophies, plans/trophies.md).
 
 
-const ICON_SIZE := 40.0
-const ROW_GAP := 6.0
 const BAR_WIDTH := 320.0
 ## Distance from the bottom of the screen to the XP bar.
 const BAR_BOTTOM := 90.0
@@ -14,8 +12,7 @@ const BAR_LINGER := 3.0
 ## How long the "ESC menu" hint stays at the bottom of the screen after a world opens.
 const HINT_LINGER := 12.0
 
-var _labels: Dictionary[StringName, Label] = {}
-var _rows: Dictionary[StringName, Control] = {}
+var strip: ResourceStrip
 
 var _xp_panel: Control
 var _xp_label: Label
@@ -34,13 +31,12 @@ var _trophies: Label
 
 func _ready() -> void:
 	add_to_group("hud")
-	for id in Inventory.items:  # rows for anything already held after loading a save
-		if Inventory.count(id) > 0:
-			_add_row(id)
+	strip = ResourceStrip.new()
+	add_child(strip)
 
 	# every control is on the pause menu's Controls page: here, just how to get there, for a moment
 	var hint := _make_label(16)
-	hint.text = "ESC menu & controls  ·  K skills  ·  M map"
+	hint.text = "ESC menu & controls  ·  I satchel  ·  K skills  ·  M map"
 	hint.modulate = Color(1, 1, 1, 0.7)
 	add_child(hint)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE, 16)
@@ -68,7 +64,6 @@ func _ready() -> void:
 	add_to_group("trophies_listener")
 	trophies_changed.call_deferred()
 
-	Inventory.changed.connect(_on_changed)
 	Skills.xp_gained.connect(_on_xp_gained)
 	Skills.leveled_up.connect(_on_leveled_up)
 
@@ -143,47 +138,6 @@ func _build_banner() -> void:
 	_perk_line.offset_bottom = 34
 	_perk_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_child(_perk_line)  # scales and fades with the banner
-
-
-func _add_row(id: StringName) -> void:
-	var row := Control.new()
-	row.size = Vector2(200, ICON_SIZE)
-	row.pivot_offset = Vector2(ICON_SIZE / 2.0, ICON_SIZE / 2.0)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(row)
-	var icon := TextureRect.new()
-	icon.texture = Items.icon(id)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.size = Vector2(ICON_SIZE, ICON_SIZE)
-	icon.tooltip_text = Items.display_name(id)
-	row.add_child(icon)
-	var label := _make_label(28)
-	label.position = Vector2(ICON_SIZE + 10, 0)
-	label.text = str(Inventory.count(id))
-	row.add_child(label)
-	_labels[id] = label
-	_rows[id] = row
-	_layout_rows()
-
-
-## Stack the rows top-left in Items order.
-func _layout_rows() -> void:
-	var ids := _rows.keys()
-	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return Items.order(a) < Items.order(b))
-	var y := 16.0
-	for id in ids:
-		_rows[id].position = Vector2(16, y)
-		y += ICON_SIZE + ROW_GAP
-
-
-func _on_changed(item: StringName, count: int) -> void:
-	if not _labels.has(item):
-		_add_row(item)
-	_labels[item].text = str(count)
-	var row := _rows[item]
-	row.scale = Vector2(1.12, 1.12)
-	create_tween().tween_property(row, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _on_xp_gained(skill: StringName, _amount: int, _total: int) -> void:
