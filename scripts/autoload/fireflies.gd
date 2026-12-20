@@ -154,8 +154,16 @@ func _find_clusters() -> void:
 	_pos.clear(); _vel.clear(); _phase.clear(); _period.clear(); _home.clear(); _wake.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _world
-	for spot in NatureSpots.find(get_tree(), CLUSTER_SPACING, CLUSTERS, WATER_SHARE, 1):
-		var n := rng.randi_range(PER_CLUSTER.x, PER_CLUSTER.y)
+	var spots: Array = NatureSpots.find(get_tree(), CLUSTER_SPACING, CLUSTERS, WATER_SHARE, 1)
+	var more := {}  # (places that ask for a cluster of their own: the haven, plans/pinewood-alive.md)
+	for n in get_tree().get_nodes_in_group("firefly_spot"):
+		var at := (n as Node3D).global_position
+		at.y = _ground(at, at.y)
+		spots.append(at)
+		more[spots.size() - 1] = int(n.get_meta(&"fireflies", PER_CLUSTER.y))
+	for si in spots.size():
+		var spot: Vector3 = spots[si]
+		var n: int = more.get(si, rng.randi_range(PER_CLUSTER.x, PER_CLUSTER.y))
 		_clusters.append([spot, _pos.size(), n])
 		for k in n:
 			var a := rng.randf() * TAU

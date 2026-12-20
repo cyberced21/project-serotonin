@@ -44,7 +44,7 @@ func _run() -> void:
 	_land()
 	_village()
 	_canyon()
-	_water_and_wood()
+	await _water_and_wood()
 	_finish()
 
 
@@ -226,6 +226,32 @@ func _water_and_wood() -> void:
 		if float(wb.depth_at(self, Vector3(q.x, 0, q.y))) <= 0.05:
 			dry.append(str(p))
 	_check(dry.is_empty(), "its brook has water all the way down to the river (dry at %s)" % ", ".join(dry))
+	# the oasis dressed: the great tree over the old oaks, the spring, flowers, butterflies, glow
+	if haven:
+		var great := haven.get_node_or_null("GreatTree") as Node3D
+		var oak := haven.get_node_or_null("OldOak1") as Node3D
+		var tall := great != null and oak != null and _top(great) - great.global_position.y > (_top(oak) - oak.global_position.y) * 1.8
+		_check(tall, "a great old tree stands over the haven's old oaks (%.1f m to their %.1f)" % [_top(great) - great.global_position.y if great else 0.0, _top(oak) - oak.global_position.y if oak else 0.0])
+		var caps := 0
+		for kid in haven.get_children():
+			if String(kid.name).begins_with("GlowCap"):
+				caps += 1
+		_check(haven.get_node_or_null("Spring") is Node3D and haven.find_child("Wildflowers*", false, false) != null
+				and haven.get_node_or_null("Butterflies") != null and caps >= 10,
+				"...a spring trickling into its pool, wildflowers, butterflies and glowing mushrooms (%d)" % caps)
+		var ff := root.get_node("Fireflies")
+		var dn := root.get_node("DayNight")  # (fireflies find their clusters once it's dark enough for them)
+		var was: float = dn.get("time")
+		dn.set("frozen", true)
+		dn.set("time", load("res://scripts/villager_day.gd").call("time_at", 23.0))
+		for i in 10:
+			await process_frame
+		var near := false
+		for cl: Array in ff.get("_clusters"):
+			if Vector2((cl[0] as Vector3).x, (cl[0] as Vector3).z).distance_to(heart) < 2.0:
+				near = true
+		_check(near, "...and its own fireflies after dark")
+		dn.set("time", was)
 
 
 ## The mean distance from each tree within `r` m of `c` to its nearest neighbour (m).
