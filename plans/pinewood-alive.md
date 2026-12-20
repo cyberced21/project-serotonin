@@ -63,3 +63,29 @@ CC0 packs, picked by ear. In-game shots and clips open a game window: asked for 
 - Everything that moves or carpets the floor is near you only, so the forest costs about the same
   wherever you are; the stand itself stays a MultiMesh until you're close.
 - The haven's trophy (the pressed flower) and its save state move with it.
+
+## As built so far (2026-12-20, phases 1-7)
+
+- **1.** The stand's gap eases from 2.0 m at its heart (design (288, 240), reach 70 m) to 3.2 m at
+  its edges; three clearings kept open; 1,460 trees (all that fit). Mean gap 2.5 m at the heart
+  against 3.7 m at the edge.
+- **2.** The haven is at the heart; the switchback is gone and the lookout path starts from the
+  lane. The brook runs from it down the flank in seven little cascades (under 5 m each: they
+  babble, no roar) to the river.
+- **3.** A great old tree (the old oak, 2.6-2.9x: 27.8 m), the spring (mossy rocks and a thin fall
+  into the pool), 90 wildflowers with butterflies, 12 teal glowcaps and a firefly spot.
+- **4.** Not rings near you: the bake scatters a stand's `floor` layers (SceneryScatter, forest ground
+  only, drawn within 60 m) over the whole wood: ferns, low undergrowth, grass tufts, mushroom
+  clumps, mossy stones and fallen logs (solid), a thicker layer of ferns and round bushes about the
+  heart, flowers in the clearings. About 8,000 ferns. No stumps or needle carpet (no models: picks).
+- **5-7.** `ForestLife` (autoload), on while you're on forest ground: two snakes (built from
+  tapering segments, an S along the head's track; they slip off within 3.5 m; tucked away at night),
+  three squirrels (hopping, now and then spiralling up a trunk with a chatter), three birds flitting
+  crown to crown by day, an owl at night (the bird, bigger and brown; hoots and swoops), a fox
+  trotting past at dusk and dawn. **No woodpecker yet:** there's no knock sound; it waits for the
+  sound picks.
+- Tests: test_valley (density gradient, haven at the heart, brook, dressing, fireflies, the floor)
+  and test_forest_life (each creature near you by day/night/dusk, none on the green).
+
+Left: phase 8 (picks: great tree, snake, squirrel, fox, floor density; sounds: spring trickle,
+woodpecker, undergrowth rustle), phase 9 (frame rate in the wood and at its heart: a game window).
