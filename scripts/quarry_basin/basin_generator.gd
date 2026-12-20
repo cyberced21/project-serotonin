@@ -303,9 +303,9 @@ func ramp_at(x: float, z: float) -> Vector2:
 	return best
 
 
-## The seams' veins: for each, three rows along the wall a metre and a bit apart, mid-height on
-## it: just behind the face (thin: the band you see), then 2.5 m and 5 m further into the rock
-## (thicker: richer as you dig in).
+## The seams' veins: for each, four rows along the wall a metre apart, mid-height on it, each
+## following the wall's bays in 1.5 m pieces: one on the face itself (thick, so it shows as an
+## unbroken band), then 2.5 m and 5 m further into the rock (thicker: richer as you dig in).
 func _lay_seams() -> void:
 	seam_faces.clear()
 	for sm: Array in SEAMS:
@@ -322,25 +322,26 @@ func _lay_seams() -> void:
 		var rim := height(at.x - inward.x * 4.0, at.y - inward.y * 4.0)
 		var mid := lerpf(FLOOR_Y, rim, 0.45)
 		var faces := []
-		for row in 3:
-			var y := mid + (row - 1) * 1.3
-			var face := Vector2.INF  # where the wall is at this height, walking in from the rim
-			for k in 160:
-				var q := at + inward * (-8.0 + k * 0.25)
-				if height(q.x, q.y) <= y:
-					face = q
-					break
-			if face == Vector2.INF:
-				continue
-			for step: Array in [[0.35, 0.36], [2.5, 0.5], [5.0, 0.66]]:
-				var c := face - inward * float(step[0])
-				var a := Vector3(c.x - along.x * half, y, c.y - along.y * half)
-				var b := Vector3(c.x + along.x * half, y, c.y + along.y * half)
-				_seg_a.append(a)
-				_seg_b.append(b)
-				_seg_info.append(Vector2(float(step[1]), float(ore)))
-				if step[0] == 0.35:
-					faces.append([a, b])
+		for row in 4:
+			var y := mid + (row - 1.5) * 1.0
+			var line := []  # the face at this height, every 1.5 m along
+			var t := -half
+			while t <= half + 0.01:
+				var base := at + along * t
+				for k in 160:
+					var q := base + inward * (-8.0 + k * 0.25)
+					if height(q.x, q.y) <= y:
+						line.append(q)
+						break
+				t += 1.5
+			for i in line.size() - 1:
+				for step: Array in [[0.0, 0.55], [2.5, 0.55], [5.0, 0.7]]:
+					var c0: Vector2 = line[i] - inward * float(step[0])
+					var c1: Vector2 = line[i + 1] - inward * float(step[0])
+					_seg_a.append(Vector3(c0.x, y, c0.y))
+					_seg_b.append(Vector3(c1.x, y, c1.y))
+					_seg_info.append(Vector2(float(step[1]), float(ore)))
+				faces.append([Vector3(line[i].x, y, line[i].y), Vector3(line[i + 1].x, y, line[i + 1].y)])
 		seam_faces.append(faces)
 
 

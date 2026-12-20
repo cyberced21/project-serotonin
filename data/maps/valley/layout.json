@@ -2047,7 +2047,7 @@
 			"id": "rim_bench_south",
 			"type": "bench",
 			"at": [
-				-8.0,
+				-22.0,
 				142.0
 			],
 			"yaw": -90
@@ -2056,8 +2056,8 @@
 			"id": "rim_bench_north",
 			"type": "bench",
 			"at": [
-				-5.0,
-				-100.0
+				-18.0,
+				-96.0
 			],
 			"yaw": -90
 		},

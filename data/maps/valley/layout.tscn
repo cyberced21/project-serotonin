@@ -254,14 +254,14 @@ snap_to_ground = true
 own_materials = true
 
 [node name="RimBenchSouth" type="StaticBody3D" parent="Points"]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -8, 0, 142)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -22, 0, 142)
 script = ExtResource("1_et4ix")
 model = ExtResource("2_idog6")
 snap_to_ground = true
 own_materials = true
 
 [node name="RimBenchNorth" type="StaticBody3D" parent="Points"]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -5, 0, -100)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -18, 0, -96)
 script = ExtResource("1_et4ix")
 model = ExtResource("2_idog6")
 snap_to_ground = true

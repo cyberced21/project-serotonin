@@ -101,6 +101,14 @@ func _run() -> void:
 		["baker_garden", Vector3(110, 1, 200), Vector3(118, 3, 190)],
 		["barn_ricks", Vector3(120, 2, 290), Vector3(115, 3, 268)],
 		["haven_ruin", Vector3(236, 2, 210), Vector3(246, 6, 194)],
+		# the open questions (plans/valley.md, 2026-12-19): each bench's view, two marked seams from
+		# the canyon floor (they wait for their crystals), the groves from above
+		["bench_lookout", Vector3(261, 0, 196), Vector3(140, 0, 214)],
+		["bench_rim", Vector3(64, 0.4, 352), Vector3(36, -5, 330)],
+		["bench_tarn", Vector3(113, 0, 56), Vector3(182, 0, 446)],
+		["seam_coal", Vector3(46, -3.2, 252), Vector3(68, 0, 252)],
+		["seam_gold", Vector3(34, -3.2, 124), Vector3(34, 0, 100)],
+		["groves_air", Vector3(150, 90, 470), Vector3(160, 0, 250)],
 	]
 	if "--survey" in OS.get_cmdline_user_args():  # (the whole valley, a look down from 22 m every 40 m: s_<x>_<z>)
 		views = []
@@ -112,7 +120,7 @@ func _run() -> void:
 		views = views.filter(func(v: Array) -> bool: return v[0] in only.split(","))
 	for v in views:
 		_view(v[1], v[2])
-		await _wait(1.5)
+		await _wait(6.0 if String(v[0]).begins_with("seam") else 1.5)  # (a seam's crystals grow once its ground loads)
 		await _shot(v[0])
 	if fps:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)

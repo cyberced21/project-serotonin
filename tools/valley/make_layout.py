@@ -140,7 +140,7 @@ RIDGE_PATHS = [
 ]
 # a bench at each path's end, facing its view: (id, x, z, yaw: 0 faces south, -90 west)
 # (a few metres past the path's end, toward the view: off the path itself)
-LOOKOUT_BENCHES = [("lookout_bench", 261, 196, -90), ("rim_bench_south", 78, 352, -90), ("rim_bench_north", 81, 110, -90),
+LOOKOUT_BENCHES = [("lookout_bench", 261, 196, -90), ("rim_bench_south", 64, 352, -90), ("rim_bench_north", 68, 114, -90),
                    ("tarn_bench", 113, 56, 0)]
 
 
