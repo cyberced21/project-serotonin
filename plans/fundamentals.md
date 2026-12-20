@@ -211,7 +211,8 @@ work digging builds on).
           (VoxelHill.ground_under skips characters); and the dog greeted you after a swim only
           within 2 m, closer than he settles (~2.3 m): GREET_NEAR is 3 m.
      5. Then the next step: **6. Motion and atmosphere.**
-6. **Motion and atmosphere.**
+6. **Motion and atmosphere.** Planned 2026-12-19: [motion.md](motion.md) (living wind, falling leaves,
+   pollen, snow flurries, falls spray, river flecks; the lighting branch folded in). Branch `motion`.
 7. **The morning reveal.**
 8. **Wildlife.**
 9. **Villagers.**
