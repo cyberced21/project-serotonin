@@ -2,6 +2,8 @@ extends Node
 ## Minimal inventory: item id -> count.
 
 signal changed(item: StringName, count: int)
+## Something came in (gathered, landed, traded, given): `amount` more of `item`.
+signal added(item: StringName, amount: int)
 
 var items: Dictionary[StringName, int] = {}
 
@@ -12,6 +14,8 @@ func add(item: StringName, amount := 1) -> void:
 	items[item] = items.get(item, 0) + amount
 	SaveGame.mark_dirty()
 	changed.emit(item, items[item])
+	if amount > 0:
+		added.emit(item, amount)
 
 ## Debug: set a count directly.
 func set_count(item: StringName, amount: int) -> void:

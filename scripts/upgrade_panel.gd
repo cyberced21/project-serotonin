@@ -151,6 +151,7 @@ func _refresh() -> void:
 	_talents_box.visible = _tab == Tab.TALENTS
 	_addons_box.visible = _tab == Tab.ADDONS
 	if _tab == Tab.FORGE:
+		Tutorial.complete(&"tools")  # (the tour's step: you've seen the forge)
 		_refresh_forge()
 	elif _tab == Tab.TALENTS:
 		_refresh_talents()

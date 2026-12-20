@@ -152,8 +152,9 @@ func reset(id: String) -> void:
 
 # --- playing ----------------------------------------------------------------------------------
 
-## Loads world `id`: switches SaveGame to its file and changes to its scene.
-func play(id: String) -> void:
+## Loads world `id`: switches SaveGame to its file and changes to its scene. `show_around`: if the
+## world is brand new (no save), the elder's tour starts (Tutorial, plans/tutorial.md).
+func play(id: String, show_around := false) -> void:
 	var m := meta(id)
 	if m.is_empty():
 		push_warning("Worlds: no world '%s'" % id)
@@ -165,19 +166,21 @@ func play(id: String) -> void:
 	current_meta = m
 	m["last_played"] = Time.get_unix_time_from_system()
 	_write_meta(id, m)
+	Tutorial.start_next = show_around
 	SaveGame.use_file(save_path(id))
+	Tutorial.start_next = false
 	_session_start = Time.get_ticks_msec()
 	get_tree().change_scene_to_file(CLASSIC_SCENE)
 
 
 ## Hearthvale from the start (its save wiped), then play it: for tools and benches, which run
 ## under their own root (TOOLS_ROOT or --save-root), never the player's worlds.
-func play_fresh() -> void:
+func play_fresh(show_around := false) -> void:
 	if current == CLASSIC:
 		SaveGame.use_file("")  # let go of its file before it's wiped
 		current = ""
 	reset(CLASSIC)
-	play(CLASSIC)
+	play(CLASSIC, show_around)
 
 
 ## Saves, lets go of the world and changes to `scene` (the main menu by default).

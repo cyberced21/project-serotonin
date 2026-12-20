@@ -71,6 +71,7 @@ func just_closed() -> bool:
 func open(b: Node3D) -> void:
 	board = b
 	_done_open = false
+	Tutorial.complete(&"board")
 	_refresh()
 	_scroll.scroll_vertical = 0
 	_shade.visible = true

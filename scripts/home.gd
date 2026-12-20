@@ -379,6 +379,7 @@ func sleep(wake_at := Transform3D(), elsewhere := false) -> void:
 	skip_to_morning()
 	_wake_up(player, wake_at if elsewhere else Transform3D())
 	slept.emit(went_at <= FULL_NIGHT_BY)
+	Tutorial.complete(&"sleep")
 	SaveGame.save()
 	await get_tree().create_timer(0.6).timeout
 	await fade.create_tween().tween_property(fade.get_child(0), "modulate:a", 0.0, FADE_IN).finished

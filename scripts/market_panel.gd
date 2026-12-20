@@ -50,6 +50,7 @@ func just_closed() -> bool:
 
 func open(s: Node3D) -> void:
 	stall = s
+	Tutorial.complete(&"market")
 	_refresh()
 	_shade.visible = true
 	_shade.modulate.a = 0.0
