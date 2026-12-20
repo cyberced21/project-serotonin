@@ -329,6 +329,72 @@ func _make_fox() -> Node3D:
 	return root
 
 
+## The owl, built here: a round body and head (-Z its front), ear tufts, a pale face with big
+## eyes that catch the light a little, a beak, wings folded at its sides. `owl_coat` recolours it.
+func _make_owl() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Owl"
+	add_child(root)
+	var face := StandardMaterial3D.new()
+	face.albedo_color = Color(0.86, 0.78, 0.62)
+	var eye := StandardMaterial3D.new()
+	eye.albedo_color = Color(1.0, 0.8, 0.25)
+	eye.emission_enabled = true
+	eye.emission = Color(1.0, 0.75, 0.2)
+	eye.emission_energy_multiplier = 0.6
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.08, 0.06, 0.05)
+	var parts := [  # [mesh, position, material or null for the coat, name]
+		[_sphere(0.16, 0.36), Vector3(0, 0.2, 0), null, "Body"],
+		[_sphere(0.14, 0.26), Vector3(0, 0.46, -0.01), null, "Head"],
+		[_box(Vector3(0.05, 0.09, 0.04)), Vector3(-0.08, 0.6, 0), null, "TuftL"],
+		[_box(Vector3(0.05, 0.09, 0.04)), Vector3(0.08, 0.6, 0), null, "TuftR"],
+		[_box(Vector3(0.2, 0.15, 0.03)), Vector3(0, 0.46, -0.13), face, "Face"],
+		[_sphere(0.035, 0.07), Vector3(-0.05, 0.48, -0.15), eye, "EyeL"],
+		[_sphere(0.035, 0.07), Vector3(0.05, 0.48, -0.15), eye, "EyeR"],
+		[_sphere(0.015, 0.03), Vector3(-0.05, 0.48, -0.18), dark, "PupilL"],
+		[_sphere(0.015, 0.03), Vector3(0.05, 0.48, -0.18), dark, "PupilR"],
+		[_box(Vector3(0.03, 0.05, 0.04)), Vector3(0, 0.42, -0.16), dark, "Beak"],
+		[_box(Vector3(0.05, 0.26, 0.24)), Vector3(-0.16, 0.2, 0.02), null, "WingL"],
+		[_box(Vector3(0.05, 0.26, 0.24)), Vector3(0.16, 0.2, 0.02), null, "WingR"]]
+	for part in parts:
+		var m := MeshInstance3D.new()
+		m.mesh = part[0]
+		m.position = part[1]
+		m.name = part[3]
+		if part[2] != null:
+			m.material_override = part[2]
+		m.set_meta("coat", part[2] == null)
+		root.add_child(m)
+	owl_coat(root, Color(0.42, 0.32, 0.22))
+	root.visible = false
+	return root
+
+
+## The owl's feathers in `color` (its wings a shade darker).
+static func owl_coat(owl_node: Node3D, color: Color) -> void:
+	for m: MeshInstance3D in owl_node.get_children():
+		if m.get_meta("coat", false):
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = color.darkened(0.25) if m.name.begins_with("Wing") else color
+			m.material_override = mat
+
+
+func _sphere(r: float, h: float) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = h
+	s.radial_segments = 10
+	s.rings = 6
+	return s
+
+
+func _box(size: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = size
+	return b
+
+
 # --- making, hiding, helpers -------------------------------------------------------------------
 
 func _make_all() -> void:
@@ -342,8 +408,10 @@ func _make_all() -> void:
 	for i in SQUIRRELS:
 		var n := sq.instantiate() as Node3D
 		n.name = "Squirrel"
-		n.scale = Vector3.ONE * 0.5
+		n.scale = Vector3.ONE * 1.2  # (a red squirrel's ~25 cm)
 		add_child(n)
+		for m in n.find_children("*", "MeshInstance3D", true, false):  # (its colours: the palette, as the meadow's)
+			(m as MeshInstance3D).material_override = PaletteMaterial.for_mesh((m as MeshInstance3D).mesh)
 		var q := {"node": n}
 		_place_squirrel(q, at)
 		squirrels.append(q)
@@ -351,18 +419,11 @@ func _make_all() -> void:
 	for i in BIRDS:
 		var n := bird.instantiate() as Node3D
 		n.name = "ForestBird"
-		n.scale = Vector3.ONE * 0.6
+		n.scale = Vector3.ONE * 0.25  # (a little bigger than the meadow's songbirds)
 		add_child(n)
 		var c := _crown(at)
 		birds.append({"node": n, "from": c, "to": c, "t": 9.0, "dur": 1.0})
-	var o := bird.instantiate() as Node3D  # the owl: the bird bigger, its feathers dusk-brown
-	o.name = "Owl"
-	o.scale = Vector3.ONE * 1.4
-	add_child(o)
-	for mi in o.find_children("*", "MeshInstance3D", true, false):
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.42, 0.32, 0.22)
-		(mi as MeshInstance3D).material_override = mat
+	var o := _make_owl()
 	var c0 := _crown(at)
 	owl = {"node": o, "from": c0, "to": c0, "t": 0.0, "dur": 1.0, "perch": 20.0, "call_in": 6.0}
 	fox = {"node": _make_fox(), "t": -1.0}
