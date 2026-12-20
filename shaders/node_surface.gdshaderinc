@@ -27,6 +27,7 @@ global uniform sampler2DArray leaf_tex : filter_nearest_mipmap_anisotropic, repe
 // Shared wind (Project Settings > Shader Globals; the grass uses it too).
 global uniform vec2 wind_direction;
 global uniform float wind_strength;
+global uniform vec4 wind_gust;  // (Wind: a gust's front along the wind, its width, how much)
 // How far card tips flutter (m), and how much the whole crown leans with the gusts.
 uniform float flutter = 0.05;
 uniform float crown_sway = 0.012;
@@ -162,6 +163,8 @@ void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float phase = fract(sin(dot(origin.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831;
 	float gust = 0.65 + 0.35 * sin(TIME * 0.4 + origin.x * 0.05 + origin.z * 0.04);
+	float gk = (dot(origin.xz, normalize(wind_direction)) - wind_gust.x) / max(wind_gust.y, 0.1);
+	gust *= 1.0 + wind_gust.z * exp(-gk * gk) * 2.5;  // a gust passing: crowns lean, leaves thrash
 	float h = max(VERTEX.y, 0.0);
 	// the crown leans with the wind (more the higher up), and each card flutters on its own
 	vec2 lean = wind_direction * (sin(TIME * 0.9 + phase) * 0.5 + 0.6) * crown_sway * h * h * gust;

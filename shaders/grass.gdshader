@@ -8,6 +8,8 @@ render_mode specular_disabled, cull_disabled;
 
 global uniform vec2 wind_direction;
 global uniform float wind_strength;
+// A gust sweeping across the world (Wind): where its front is along the wind (m), how wide, how much.
+global uniform vec4 wind_gust;
 // Where the player stands (set by GrassField each frame), and how far round them grass parts.
 global uniform vec3 grass_pusher;
 uniform float push_radius = 1.1;
@@ -29,7 +31,9 @@ void vertex() {
 	// wind: a slow gust rolling across the world plus a quick flutter
 	float phase = dot(world_root.xz, vec2(0.21, 0.17));
 	float gust = 0.6 + 0.4 * sin(TIME * 0.7 - dot(world_root.xz, wind_direction) * 0.08);
-	float w = (sin(TIME * 1.9 + phase) * 0.35 + 0.65) * gust * wind_strength * sway;
+	float gk = (dot(world_root.xz, normalize(wind_direction)) - wind_gust.x) / max(wind_gust.y, 0.1);
+	float squall = wind_gust.z * exp(-gk * gk);  // the gust passing: the grass lies down in it
+	float w = (sin(TIME * 1.9 + phase) * 0.35 + 0.65) * gust * wind_strength * sway * (1.0 + squall * 2.2);
 	vec3 offset = vec3(wind_direction.x, 0.0, wind_direction.y) * w;
 	offset += vec3(sin(TIME * 4.3 + phase * 3.0), 0.0, cos(TIME * 3.7 + phase * 2.0)) * 0.02 * wind_strength;
 	// parted by the player
