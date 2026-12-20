@@ -112,7 +112,9 @@ func _refresh_continue() -> void:
 
 func _on_continue() -> void:
 	var id := Worlds.last_played()
-	Worlds.play(id if not id.is_empty() else Worlds.CLASSIC)
+	if id.is_empty():
+		id = Worlds.CLASSIC
+	Worlds.play(id, not Worlds.has_save(id))  # (a first launch: the tour, as "Show me around" is by default)
 
 
 ## One screen on the right at a time: &"worlds", &"settings" or &"controls".

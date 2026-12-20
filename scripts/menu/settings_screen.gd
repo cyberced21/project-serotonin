@@ -1,7 +1,7 @@
 class_name SettingsScreen
 extends PanelContainer
-## Settings, in four tabs, all applied as they change: Graphics (GraphicsSettings: presets and each
-## costly effect), Display, Audio and Controls (Settings). Saved to user://settings.cfg.
+## Settings, in five tabs, all applied as they change: Graphics (GraphicsSettings: presets and each
+## costly effect), Display, Audio, Controls and Game (Settings). Saved to user://settings.cfg.
 
 signal closed
 
@@ -43,6 +43,7 @@ func _init() -> void:
 	_tabs.add_child(_page("Display", _display()))
 	_tabs.add_child(_page("Audio", _audio()))
 	_tabs.add_child(_page("Controls", _controls()))
+	_tabs.add_child(_page("Game", _game()))
 	var row := HBoxContainer.new()
 	row.add_child(MenuUI.button("Reset this tab", _reset_tab, 16))
 	var gap := Control.new()
@@ -84,6 +85,8 @@ func _reset_tab() -> void:
 			Settings.reset_section("audio")
 		3:
 			Settings.reset_section("controls")
+		4:
+			Settings.reset_section("game")
 
 
 # --- tabs -------------------------------------------------------------------------------------
@@ -198,6 +201,17 @@ func _controls() -> Control:
 		invert.set_pressed_no_signal(Settings.invert_y())
 		_set_slider(fov, Settings.fov())
 		_set_slider(motion, Settings.camera_motion()))
+	return box
+
+
+func _game() -> Control:
+	var box := _column()
+	var hints := _check("First-time hints", func(on: bool) -> void: Settings.set_value("game", "hints", on))
+	box.add_child(hints)
+	var note := MenuUI.label("A small card the first time you meet something new: the first night, a tool too weak, the canyon.", 14, MenuUI.DIM)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(note)
+	_refreshers.append(func() -> void: hints.set_pressed_no_signal(Settings.hints()))
 	return box
 
 

@@ -20,6 +20,14 @@ func _run() -> void:
 	worlds = root.get_node("Worlds")
 	root.get_node("Settings").set("persist", false)
 
+	# the Worlds screen offers "Show me around" only for a world with no save
+	worlds.call("reset", "classic")
+	var screen: Control = load("res://scripts/menu/worlds_screen.gd").new()
+	root.add_child(screen)
+	await process_frame
+	var box := _find_check(screen, "Show me around")
+	_check(box != null and box.visible and box.button_pressed, "the Worlds screen offers \"Show me around\" (on) for a world with no save")
+
 	# "Show me around" off: nothing starts
 	await _fresh(false)
 	_check(not tut.get("active") and tut.call("current_step") == &"", "with the choice off, a fresh world starts no tour")
@@ -60,7 +68,17 @@ func _run() -> void:
 	root.get_node("SaveGame").call("save")
 	tut.call("from_dict", {})
 	_check(not tut.get("active") and tut.call("is_done", &"sleep") and tut.call("current_step") == &"", "an old save (no tutorial data) counts as done")
+	screen.call("refresh")
+	_check(not box.visible, "...and a world with a save isn't offered the tour")
+	screen.queue_free()
 	_finish()
+
+
+func _find_check(n: Node, text: String) -> CheckBox:
+	for c in n.find_children("*", "CheckBox", true, false):
+		if (c as CheckBox).text == text:
+			return c
+	return null
 
 
 ## A fresh valley world, the tour chosen or not.

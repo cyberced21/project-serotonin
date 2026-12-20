@@ -3,6 +3,7 @@ extends PanelContainer
 ## The Worlds screen: every world as a card (picture, name, what it is, when it was last played and
 ## for how long), the most recent first. Pick one, then Play, Rename or Reset. Today that's just
 ## Hearthvale: generated worlds went with plans/world.md.
+## A world with no save offers "Show me around" (on by default): the elder's tour (Tutorial).
 
 signal closed
 
@@ -14,6 +15,7 @@ var _selected := ""
 var _play: Button
 var _rename: Button
 var _delete: Button
+var _show_around: CheckBox
 var _delete_armed := false
 var _rename_row: HBoxContainer
 var _rename_edit: LineEdit
@@ -59,6 +61,10 @@ func _init() -> void:
 	row.add_child(_rename)
 	_delete = MenuUI.button("Delete", _on_delete, 16)
 	row.add_child(_delete)
+	_show_around = MenuUI.check_box("Show me around", 16)
+	_show_around.button_pressed = true
+	_show_around.tooltip_text = "A village elder walks you round your first day"
+	row.add_child(_show_around)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(gap)
@@ -166,11 +172,12 @@ func _select(id: String) -> void:
 	_delete.disabled = m.is_empty() or (classic and not Worlds.has_save(id))
 	_delete.text = "Reset" if classic else "Delete"
 	_delete.tooltip_text = "Start Hearthvale over" if classic else ""
+	_show_around.visible = not m.is_empty() and not Worlds.has_save(id)
 
 
 func _on_play() -> void:
 	if not _selected.is_empty():
-		Worlds.play(_selected)
+		Worlds.play(_selected, _show_around.visible and _show_around.button_pressed)
 
 
 func _on_delete() -> void:
