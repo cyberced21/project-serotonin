@@ -4,6 +4,7 @@ extends SceneTree
 ## order (walking, the first log / fish / ore, the noticeboard); save and load keep them; a world
 ## from an old save (no tutorial data) counts as done. The elder turns up, walks to the current
 ## step's spot (the copper rock, the smithy), moves on when a step ticks, and walks off at the end.
+## A hint card shows once and never again (saved too), and the "First-time hints" setting silences them.
 ##   godot --headless --path . -s res://tools/test_tutorial.gd -- --save-root=user://test_run/test_tutorial --map=valley
 ## (No game class names: an -s script compiles before the autoloads exist.)
 
@@ -74,6 +75,26 @@ func _run() -> void:
 	tut.call("from_dict", saved)
 	_check(tut.get("active") and tut.call("current_step") == &"tools"
 			and tut.call("is_done", &"fish") and tut.call("is_done", &"chop"), "save and load keep the steps done")
+
+	# hints: once each, saved, and the setting silences them
+	var settings := root.get_node("Settings")
+	settings.call("set_value", "game", "hints", true)
+	var shown: Array[StringName] = []
+	tut.connect("hint_shown", func(id: StringName) -> void: shown.append(id))
+	root.get_node("DayNight").emit_signal("night_fell")
+	_check(shown == [&"night"], "nightfall shows the lantern hint")
+	await process_frame
+	var card := get_first_node_in_group("hint_card")
+	_check(card != null and String(card.find_child("Text", true, false).get("text")).contains("L lights"), "...on a card at the bottom of the screen")
+	root.get_node("DayNight").emit_signal("night_fell")
+	_check(shown.size() == 1 and not tut.call("hint", &"night"), "...once only")
+	var with_hints: Dictionary = JSON.parse_string(JSON.stringify(tut.call("to_dict")))
+	tut.call("from_dict", with_hints)
+	_check(not tut.call("hint", &"night") and tut.call("hint", &"level"), "...still seen after save and load (another hint still shows)")
+	settings.call("set_value", "game", "hints", false)
+	_check(not tut.call("hint", &"map") and shown.size() == 2, "with First-time hints off, nothing shows")
+	settings.call("set_value", "game", "hints", true)
+	_check(tut.call("hint", &"map"), "...and on again, it does")
 
 	# the last steps: the elder says goodnight and walks off
 	for s in [&"tools", &"board", &"market", &"sleep"]:

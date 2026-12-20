@@ -685,6 +685,8 @@ func _hit_sounds(info: HitInfo, pitch: float, double: bool, split: bool) -> void
 
 ## Too weak a tool: it bounces off — clank, small nudge, no damage, no XP.
 func _deflect(info: HitInfo) -> void:
+	if not can_gather():
+		Tutorial.hint(&"weak_tool")
 	_play(audio, DEFLECT_SFX, 1.8)
 	_nudge(info.away())
 	PopupText.spawn(get_parent(), _popup_pos(), needs_text(), DEFLECT_COLOR)
