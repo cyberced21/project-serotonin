@@ -19,12 +19,12 @@ signal finished
 signal hint_shown(id: StringName)
 
 ## The guide's name: one place, so it's easy to change (the user picks the real one).
-const ELDER_NAME := "Elder Bramble"
+const ELDER_NAME := "Old Rowan"
 ## The core loop, in valley order.
 const STEPS: Array[StringName] = [&"move", &"chop", &"mine", &"fish", &"tools", &"board", &"market", &"sleep"]
 ## What the elder says at each step's spot: short and warm, with the key.
 const LINES := {
-	&"move": "Welcome to the valley! WASD to walk, mouse to look, Space to hop.",
+	&"move": "Welcome to the valley! I'm Old Rowan. WASD to walk, mouse to look, Space to hop.",
 	&"chop": "Hold left mouse on a trunk to chop. Your axe will do for birch.",
 	&"mine": "That green-streaked rock is copper. Same again with the pickaxe.",
 	&"fish": "Fish come close in the shallows. E to strike with the spear; Q swaps to the rod.",

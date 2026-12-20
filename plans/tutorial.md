@@ -55,4 +55,4 @@ the map (M), and once the satchel is merged, first pickup (I for the satchel).
 
 ## Picks
 
-- The elder's name and look: *(at phase 3)*
+- The elder: **A, the shepherd look, named Old Rowan** (2026-12-20; picked on the "The elder: look and name" page). Bare grey head, long white beard, red smock, walking stick.
