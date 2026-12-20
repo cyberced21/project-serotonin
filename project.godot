@@ -44,6 +44,7 @@ Waves="*res://scripts/autoload/waves.gd"
 Wind="*res://scripts/autoload/wind.gd"
 Airborne="*res://scripts/autoload/airborne.gd"
 Flecks="*res://scripts/autoload/flecks.gd"
+ForestLife="*res://scripts/autoload/forest_life.gd"
 
 [display]
 
