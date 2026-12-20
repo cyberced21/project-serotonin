@@ -89,3 +89,10 @@ CC0 packs, picked by ear. In-game shots and clips open a game window: asked for 
 
 Left: phase 8 (picks: great tree, snake, squirrel, fox, floor density; sounds: spring trickle,
 woodpecker, undergrowth rustle), phase 9 (frame rate in the wood and at its heart: a game window).
+
+## Picks (2026-12-20)
+
+- Looks: all kept as built (great tree ~28 m, olive snake, dusk-brown owl, squirrel and fox).
+- Floor density: not picked from shots (the grass hides the difference); tuned after a walk through.
+- Sounds: spring trickle, woodpecker knock, undergrowth rustle on a listening page (four CC0
+  Freesound candidates each); waiting for the picks.
