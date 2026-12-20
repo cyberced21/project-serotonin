@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Esc in a world pauses the game (the whole tree: day and night, fish, villagers, a falling tree
-## all hold) and opens this: Resume, Skills, Settings, Controls, Save & Quit to Menu, Quit to Desktop.
+## all hold) and opens this: Resume, Satchel, Skills, Settings, Controls, Save & Quit to Menu, Quit to
+## Desktop. K opens Skills and I the Satchel straight from play (and close them again).
 ## Esc again resumes. The upgrade panel and the debug menu take Esc first while they're open.
 ## Leaving takes a picture for the world's card (thumb.png) without the menus in it, then shows a
 ## "Saved" toast that stays up over the main menu.
@@ -13,6 +14,7 @@ var _column: VBoxContainer
 var _world_label: Label
 var _controls: ControlsScreen
 var _skills: SkillsScreen
+var _satchel: SatchelScreen
 var _skills_button: Button
 var _settings: SettingsScreen
 var _toast: Label
@@ -52,12 +54,15 @@ func resume() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("skills") and not _busy:
-		_toggle_skills()
+		_toggle_page(_skills)
+		return
+	if event.is_action_pressed("satchel") and not _busy:
+		_toggle_page(_satchel)
 		return
 	if not event.is_action_pressed("ui_cancel") or _busy:
 		return
 	if is_open():
-		if _controls.visible or _settings.visible or _skills.visible:
+		if _controls.visible or _settings.visible or _skills.visible or _satchel.visible:
 			_show_panel()
 		else:
 			resume()
@@ -67,10 +72,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## K: the Skills page straight from play (paused, like the menu), and K again back to play.
-func _toggle_skills() -> void:
+## K (Skills) or I (Satchel): the page straight from play (paused, like the menu), and the key
+## again back to play.
+func _toggle_page(page: Control) -> void:
 	if is_open():
-		if _skills.visible:
+		if page.visible:
 			resume()
 			get_viewport().set_input_as_handled()
 		return
@@ -80,7 +86,7 @@ func _toggle_skills() -> void:
 	if cards and cards.is_open():
 		return
 	open()
-	_show_skills()
+	_show_page(page)
 	get_viewport().set_input_as_handled()
 
 
@@ -95,6 +101,7 @@ func _other_menu_open() -> bool:
 func _show_panel() -> void:
 	_controls.visible = false
 	_skills.visible = false
+	_satchel.visible = false
 	_settings.visible = false
 	_panel.visible = true
 	(_column.get_child(0) as Button).grab_focus()
@@ -106,8 +113,16 @@ func _show_controls() -> void:
 
 
 func _show_skills() -> void:
+	_show_page(_skills)
+
+
+func _show_satchel() -> void:
+	_show_page(_satchel)
+
+
+func _show_page(page: Control) -> void:
 	_panel.visible = false
-	_skills.visible = true
+	page.visible = true
 
 
 func _show_settings() -> void:
@@ -175,6 +190,7 @@ func _hide_all() -> void:
 	_panel.visible = false
 	_controls.visible = false
 	_skills.visible = false
+	_satchel.visible = false
 	_settings.visible = false
 
 
@@ -200,6 +216,7 @@ func _build() -> void:
 	box.add_child(_column)
 	_column.add_child(MenuUI.button("Resume", resume, 24))
 	_skills_button = MenuUI.button("Skills", _show_skills, 24)
+	_column.add_child(MenuUI.button("Satchel", _show_satchel, 24))
 	_column.add_child(_skills_button)
 	_column.add_child(MenuUI.button("Settings", _show_settings, 24))
 	_column.add_child(MenuUI.button("Controls", _show_controls, 24))
@@ -216,6 +233,11 @@ func _build() -> void:
 	MenuUI.place(_skills, Rect2(0.05, 0.05, 0.9, 0.9))
 	_skills.closed.connect(_show_panel)
 	_shade.add_child(_skills)
+
+	_satchel = SatchelScreen.new()
+	MenuUI.place(_satchel, Rect2(0.05, 0.05, 0.9, 0.9))
+	_satchel.closed.connect(_show_panel)
+	_shade.add_child(_satchel)
 
 	_settings = SettingsScreen.new()
 	MenuUI.place(_settings, Rect2(0.15, 0.06, 0.7, 0.88))

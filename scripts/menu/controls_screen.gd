@@ -15,6 +15,7 @@ const ROWS := [
 	["Talk to a villager", "interact", ""],
 	["Swap spear / rod", "swap_fishing", ""],
 	["Skills: levels, XP, perks, talents", "skills", ""],
+	["Satchel: your resources, and what to pin", "satchel", ""],
 	["World map (wheel zoom, drag to pan)", "map", ""],
 	["Light / put out the lantern", "lantern", ""],
 	["Raise the lantern (hold)", "raise_lantern", ""],

@@ -63,8 +63,47 @@ func _check_found() -> void:
 	_check(satchel.call("is_found", &"gold"), "found survives a save and load")
 
 
+func _press(action: StringName) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await process_frame
+	var up := InputEventAction.new()
+	up.action = action
+	up.pressed = false
+	Input.parse_input_event(up)
+	await process_frame
+
+
 func _check_screen() -> void:
-	pass
+	var pause := root.get_node("PauseMenu")
+	var inv := root.get_node("Inventory")
+	inv.call("add", &"birch", 7)
+	await _press(&"satchel")
+	var screen: Control = pause.get("_satchel")
+	_check(screen.visible and paused, "I opens the satchel, paused")
+	var tiles: Dictionary = screen.get("_tiles")
+	_check(tiles.has(&"birch") and tiles.has(&"gold") and tiles.has(&"crystal"), "held, found and unfound items all have tiles")
+	_check(not tiles.has(&"heartwood"), "...but a rare find unfound shows nothing")
+	var birch_count := _tile_text(tiles[&"birch"])
+	_check(birch_count == "7", "the birch tile counts 7 (%s)" % birch_count)
+	_check(_tile_text(tiles[&"gold"]) == "0", "found-but-empty gold shows 0")
+	_check(_tile_text(tiles[&"crystal"]) == "???", "unfound crystal shows ???")
+	screen.call("select", &"crystal")
+	_check(screen.get("_name").text == "???" and not screen.get("_pin").visible, "selecting an unfound item shows the hint, no pin")
+	screen.call("select", &"birch")
+	_check(screen.get("_name").text == "Birch logs" and String(screen.get("_looks").text).contains("papery")
+			and screen.get("_worth").visible, "selecting birch fills the detail: name, looks, worth")
+	await _press(&"satchel")
+	_check(not screen.visible and not paused, "I again closes it and play resumes")
+
+
+func _tile_text(tile: Control) -> String:
+	for c in tile.get_children():
+		if c is Label and c.text != "●":
+			return c.text
+	return ""
 
 
 func _check_hud() -> void:
