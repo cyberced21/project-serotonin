@@ -40,6 +40,9 @@ const FAMILIES := {
 }
 ## Metres walked that tick the first step.
 const WALK_TO_TICK := 5.0
+## The elder (scripts/elder.gd: their look is there) turns up this far in front of you.
+const ELDER_SCRIPT := "res://scripts/elder.gd"
+const ELDER_AHEAD := 3.0
 
 ## The tour is running (the elder is about).
 var active := false
@@ -49,6 +52,7 @@ var done: Dictionary[StringName, bool] = {}
 var start_next := false
 var _walked := 0.0
 var _last_pos := Vector3.INF
+var _elder: Node3D
 
 
 func _ready() -> void:
@@ -78,6 +82,11 @@ func is_done(step: StringName) -> bool:
 
 func line(step: StringName) -> String:
 	return LINES.get(step, "")
+
+
+## The elder, while they're about (null otherwise).
+func elder() -> Node3D:
+	return _elder if is_instance_valid(_elder) else null
 
 
 # --- changes ----------------------------------------------------------------------------------
@@ -150,6 +159,30 @@ func _on_item_added(item: StringName, amount: int) -> void:
 	for step in FAMILIES:
 		if item in FAMILIES[step]:
 			complete(step)
+
+
+## The elder is about while the tour runs: turns up in front of you in a world, goes when it stops
+## (after the last step they walk off by themselves: Elder.leave).
+func _process(_delta: float) -> void:
+	if is_instance_valid(_elder):
+		if not active and not _elder.get("leaving"):
+			_elder.queue_free()
+			_elder = null
+		return
+	if not active:
+		return
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var scene := get_tree().current_scene as Node3D
+	if player == null or scene == null or not player.is_inside_tree():
+		return
+	var ahead := -player.global_basis.z
+	ahead.y = 0.0
+	ahead = ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD
+	_elder = (load(ELDER_SCRIPT) as GDScript).new()
+	_elder.name = "Elder"
+	_elder.position = scene.to_local(player.global_position + ahead * ELDER_AHEAD)
+	_elder.rotation.y = atan2(-ahead.x, -ahead.z)  # (facing you)
+	scene.add_child(_elder)
 
 
 func _physics_process(_delta: float) -> void:

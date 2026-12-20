@@ -1,0 +1,457 @@
+extends AnimatableBody3D
+## The village elder who shows a new player round (Tutorial, plans/tutorial.md). The same toy
+## villager as the others (separate parts posed in code, like Villager) with grey hair, a beard and
+## a walking stick, and no building: spawned by Tutorial while the tour runs. Walks ahead to the
+## current step's spot (found in the scene at runtime: the nearest birch, copper rock, lake shore,
+## smithy, noticeboard, market stall, home), waits there facing you and says the step's line when
+## you come near. After the last step: goodnight, then off down the road and gone.
+## On a map without one of those things the elder waits where they are and still says the line.
+## E on the elder says the current line again.
+
+## The look: which villager model, and the elder's own bits. (The name is Tutorial.ELDER_NAME.)
+const MODEL := preload("res://models/village/villager_mayor.glb")
+const PALETTE := preload("res://materials/node_palette.tres")
+const HAIR_COLOR := Color("d9d4cc")
+const STICK_COLOR := Color("6b4a2e")
+
+const NPC_LAYER := 1 << 6
+const WALK_SPEED := 3.0
+## Further than this from you, the elder hurries on ahead (so they're waiting when you get there).
+const HURRY_FROM := 25.0
+const HURRY_SPEED := 6.5
+const ARRIVE := 0.4
+## Come this close and the elder says the step's line (again, after you've been away a while).
+const TALK_RADIUS := 8.0
+const LOOK_RADIUS := 14.0
+const AWAY_RADIUS := 18.0
+const SAY_HOLD := 7.0
+## The market step before the stall's built: the elder explains, and after this long it's done.
+const EXPLAIN_TIME := 6.0
+## Leaving: how far off down the road before they're gone.
+const LEAVE_DISTANCE := 30.0
+
+## The step the elder is showing, and where they're going / waiting for it.
+var step: StringName = &""
+var target := Vector3.INF
+var leaving := false
+## The current step's line has been said since arriving (and you haven't wandered off since).
+var said := false
+
+var _parts: Dictionary[StringName, Node3D] = {}
+var _rest: Dictionary[StringName, Transform3D] = {}
+var _surfaces: Array[GeometryInstance3D] = []
+var _model: Node3D
+var _label: Label3D
+var _terrain: Terrain3D
+var _yaw := 0.0
+var _phase := 0.0
+var _walk_cycle := 0.0
+var _speed := 0.0
+var _explain_left := -1.0
+var _line := ""
+
+
+func _ready() -> void:
+	add_to_group("elder")
+	collision_layer = NPC_LAYER
+	collision_mask = 0
+	sync_to_physics = false
+	_build_model()
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.3
+	capsule.height = 1.5
+	shape.shape = capsule
+	shape.position.y = 0.75
+	add_child(shape)
+	_terrain = get_tree().get_first_node_in_group("terrain") as Terrain3D
+	_yaw = rotation.y
+	global_position.y = _ground_height(global_position)
+	Tutorial.step_changed.connect(_on_step_changed)
+	Tutorial.finished.connect(leave)
+	_on_step_changed(Tutorial.current_step())
+
+
+func display_name() -> String:
+	return Tutorial.ELDER_NAME
+
+
+func prompt() -> String:
+	return "E  Talk to %s" % Tutorial.ELDER_NAME
+
+
+func interact() -> void:
+	if not leaving and not _line.is_empty():
+		say(_line)
+
+
+func set_highlighted(on: bool) -> void:
+	for s in _surfaces:
+		s.set_instance_shader_parameter("highlight", 1.0 if on else 0.0)
+
+
+## A few words over their head, for a while (as Villager.say).
+func say(text: String) -> void:
+	if is_instance_valid(_label):
+		_label.queue_free()
+	var l := Label3D.new()
+	l.text = text
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.pixel_size = 0.004
+	l.font_size = 40
+	l.outline_size = 12
+	l.width = 900.0
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.modulate = LookObject.LINE_COLOR
+	l.outline_modulate = Color(0, 0, 0, 0.55)
+	add_child(l)
+	l.position = Vector3.UP * 2.3
+	_label = l
+	var t := l.create_tween()
+	t.tween_property(l, "modulate:a", 1.0, 0.25).from(0.0)
+	t.tween_interval(SAY_HOLD)
+	t.tween_property(l, "modulate:a", 0.0, 0.6)
+	t.tween_callback(l.queue_free)
+
+
+## The tour's over: goodnight, then off down the road and gone.
+func leave() -> void:
+	if leaving:
+		return
+	leaving = true
+	step = &""
+	say(Tutorial.GOODBYE_LINE)
+	var player := _player()
+	var away := global_position - player.global_position if player else -global_basis.z
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.01 else Vector3.FORWARD
+	target = global_position + away * LEAVE_DISTANCE
+	_speed = 0.0
+	# (a moment for the goodbye before setting off)
+	set_physics_process(false)
+	get_tree().create_timer(3.0, false).timeout.connect(func() -> void:
+		if is_inside_tree():
+			set_physics_process(true))
+
+
+# --- steps ------------------------------------------------------------------------------------
+
+func _on_step_changed(s: StringName) -> void:
+	if leaving or s == &"":
+		return
+	step = s
+	said = false
+	_explain_left = -1.0
+	_line = Tutorial.line(s)
+	target = spot_for(s)
+	if s == &"market" and not _stall_built():
+		_line = Tutorial.MARKET_UNBUILT_LINE
+
+
+## Where the elder waits for step `s` (INF: stay where they are).
+func spot_for(s: StringName) -> Vector3:
+	var from := global_position
+	match s:
+		&"move":
+			return from
+		&"chop":
+			return _beside(_nearest_gatherable(&"birch"), 1.8)
+		&"mine":
+			return _beside(_nearest_gatherable(&"ore"), 2.2)
+		&"fish":
+			return _shore()
+		&"tools":
+			var smithy := _building(Tools.SMITHY)
+			if smithy:
+				var door: Node3D = smithy.call("door_point")
+				return _beside(door if door else smithy, 1.6)
+		&"board":
+			return _beside(_first_visible("noticeboard"), 2.2)
+		&"market":
+			var stall := _first_visible("market_stall")
+			if stall:
+				return _beside(stall, 2.6)
+			return _beside(_first_visible("noticeboard"), 3.0)  # (the green: where it'll stand)
+		&"sleep":
+			var home := get_tree().get_first_node_in_group("home")
+			if home:
+				var door: Node3D = home.call("door_point")
+				return _beside(door if door else home, 1.4)
+	return Vector3.INF
+
+
+func _stall_built() -> bool:
+	return _first_visible("market_stall") != null
+
+
+func _first_visible(group: StringName) -> Node3D:
+	for n in get_tree().get_nodes_in_group(group):
+		if n is Node3D and (n as Node3D).is_visible_in_tree():
+			return n
+	return null
+
+
+func _building(id: StringName) -> Node3D:
+	for b in get_tree().get_nodes_in_group("building"):
+		var def: Variant = b.get("def")
+		if def != null and def.get("id") == id:
+			return b
+	return null
+
+
+## The nearest node of `item` that's standing (gatherable now), from you or the elder.
+func _nearest_gatherable(item: StringName) -> Node3D:
+	var player := _player()
+	var from := player.global_position if player else global_position
+	var best: Node3D = null
+	var best_d := INF
+	for n in get_tree().get_nodes_in_group("gatherable"):
+		if n.get("item") != item or not (n as Node3D).is_visible_in_tree():
+			continue
+		if n.has_method("is_available") and not n.call("is_available"):
+			continue
+		if n.has_method("can_gather") and not n.call("can_gather"):
+			continue
+		var d := from.distance_squared_to((n as Node3D).global_position)
+		if d < best_d:
+			best_d = d
+			best = n
+	return best
+
+
+## A spot `gap` metres off `n`, on the side the elder's coming from.
+func _beside(n: Node3D, gap: float) -> Vector3:
+	if n == null:
+		return Vector3.INF
+	var at := n.global_position
+	var side := global_position - at
+	side.y = 0.0
+	side = side.normalized() if side.length() > 0.01 else Vector3.BACK
+	return at + side * gap
+
+
+## The shore of the nearest fishing water: walk in from the water toward here until it's dry land.
+func _shore() -> Vector3:
+	var best: Node3D = null
+	var best_d := INF
+	for p in get_tree().get_nodes_in_group("fish_pond"):
+		var d := global_position.distance_squared_to((p as Node3D).global_position)
+		if d < best_d:
+			best_d = d
+			best = p
+	if best == null:
+		return Vector3.INF
+	var water: Node = best.get_parent()
+	var at := best.global_position
+	var toward := global_position - at
+	toward.y = 0.0
+	var span := toward.length()
+	if span < 0.01:
+		return at
+	toward /= span
+	for i in int(span):
+		var p := at + toward * float(i)
+		var ground := _ground_height(p)
+		var surface: float = water.call("surface_y", p) if water and water.has_method("surface_y") else at.y
+		var wet: bool = water.call("contains", p) if water and water.has_method("contains") else false
+		if not wet or ground > surface + 0.15:
+			return p + toward * 1.0  # (a step back from the edge)
+	return global_position
+
+
+# --- moving -----------------------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	_phase += delta
+	var player := _player()
+	var to_target := Vector3.ZERO
+	if target != Vector3.INF:
+		to_target = target - global_position
+		to_target.y = 0.0
+	var walking := to_target.length() > ARRIVE
+	var want := 0.0
+	if walking:
+		var far := player != null and player.global_position.distance_to(global_position) > HURRY_FROM
+		want = HURRY_SPEED if far and not leaving else WALK_SPEED
+	_speed = move_toward(_speed, want, delta * 6.0)
+	if walking:
+		var dir := to_target.normalized()
+		var stride := minf(_speed * delta, to_target.length())
+		var p := global_position + dir * stride
+		p.y = _ground_height(p)
+		global_position = p
+		_turn_to(atan2(dir.x, dir.z), delta, 6.0)
+		_walk_cycle += delta * (4.0 + _speed * 1.6)
+		_animate_walk()
+	else:
+		if leaving:
+			queue_free()
+			return
+		_animate_idle()
+		if player:
+			var d := player.global_position.distance_to(global_position)
+			if d < LOOK_RADIUS:
+				var to_p := player.global_position - global_position
+				_turn_to(atan2(to_p.x, to_p.z), delta, 4.0)
+			if d < TALK_RADIUS and not said and not _line.is_empty():
+				said = true
+				say(_line)
+				if step == &"market" and not _stall_built():
+					_explain_left = EXPLAIN_TIME
+			elif d > AWAY_RADIUS:
+				said = false  # (said again when you come back)
+	if _explain_left > 0.0:
+		_explain_left -= delta
+		if _explain_left <= 0.0:
+			Tutorial.complete(&"market")
+	_apply_poses(delta)
+
+
+func _turn_to(yaw: float, delta: float, rate: float) -> void:
+	_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-rate * delta))
+	rotation.y = _yaw
+
+
+func _player() -> Node3D:
+	return get_tree().get_first_node_in_group("player") as Node3D
+
+
+func _ground_height(p: Vector3) -> float:
+	if _terrain and _terrain.data:
+		var h: float = _terrain.data.get_height(p)
+		if not is_nan(h):
+			return h
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 3.0, p + Vector3.DOWN * 30.0, 1)
+	q.exclude = [get_rid()]
+	var hit := space.intersect_ray(q)
+	return float(hit["position"].y) if not hit.is_empty() else p.y
+
+
+# --- model ------------------------------------------------------------------------------------
+
+func _build_model() -> void:
+	_model = MODEL.instantiate() as Node3D
+	_model.name = "Model"
+	add_child(_model)
+	for m in _model.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).material_override = PALETTE
+		_surfaces.append(m)
+	for part in [&"Body", &"Head", &"ArmL", &"ArmR", &"LegL", &"LegR"]:
+		var n := _model.find_child(String(part), true, false) as Node3D
+		if n:
+			_parts[part] = n
+			_rest[part] = n.transform
+	_add_hair()
+	_add_stick()
+
+
+## The box round a part's meshes, in the elder's own space.
+func _part_box(part: StringName) -> AABB:
+	var n: Node3D = _parts.get(part)
+	if n == null:
+		return AABB()
+	var box := AABB()
+	var first := true
+	var meshes: Array = [n] if n is MeshInstance3D else []
+	meshes.append_array(n.find_children("*", "MeshInstance3D", true, false))
+	for m: MeshInstance3D in meshes:
+		var xf := global_transform.affine_inverse() * m.global_transform
+		var b := xf * m.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+func _plain(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.95
+	return mat
+
+
+## Grey hair over the head and a short beard, both on the Head so they move with it.
+func _add_hair() -> void:
+	var head: Node3D = _parts.get(&"Head")
+	if head == null:
+		return
+	var box := _part_box(&"Head")
+	var w := maxf(box.size.x, box.size.z)
+	var to_head := head.global_transform.affine_inverse() * global_transform
+	var hair := MeshInstance3D.new()
+	var cap := SphereMesh.new()
+	cap.radius = w * 0.56
+	cap.height = w * 0.62
+	hair.mesh = cap
+	hair.material_override = _plain(HAIR_COLOR)
+	head.add_child(hair)
+	hair.position = to_head * (box.get_center() + Vector3(0, box.size.y * 0.32, -w * 0.06))
+	var beard := MeshInstance3D.new()
+	var b := SphereMesh.new()
+	b.radius = w * 0.3
+	b.height = w * 0.5
+	beard.mesh = b
+	beard.material_override = _plain(HAIR_COLOR)
+	head.add_child(beard)
+	beard.position = to_head * (box.get_center() + Vector3(0, -box.size.y * 0.3, w * 0.42))
+
+
+## A walking stick by the right hand, from the ground to just above it.
+func _add_stick() -> void:
+	var arm := _part_box(&"ArmR")
+	var x := arm.get_center().x if arm.size != Vector3.ZERO else -0.3
+	var top := arm.position.y + 0.15 if arm.size != Vector3.ZERO else 0.95
+	var stick := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.022
+	c.bottom_radius = 0.018
+	c.height = top
+	stick.mesh = c
+	stick.material_override = _plain(STICK_COLOR)
+	stick.name = "Stick"
+	add_child(stick)
+	stick.position = Vector3(x * 1.12, top / 2.0, 0.16)
+
+
+# --- poses (as Villager's) --------------------------------------------------------------------
+
+var _targets: Dictionary[StringName, Transform3D] = {}
+
+
+func _pose(part: StringName, x: float, z := 0.0, offset := Vector3.ZERO) -> void:
+	if not _parts.has(part):
+		return
+	var rest := _rest[part]
+	_targets[part] = Transform3D(rest.basis * Basis.from_euler(Vector3(x, 0.0, z)), rest.origin + offset)
+
+
+func _apply_poses(delta: float) -> void:
+	var k := 1.0 - exp(-10.0 * delta)
+	for part in _targets:
+		var n := _parts[part]
+		n.transform = n.transform.interpolate_with(_targets[part], k)
+
+
+func _animate_walk() -> void:
+	var s := sin(_walk_cycle)
+	var a := clampf(_speed / WALK_SPEED, 0.25, 1.2) * 0.8  # (an old man's shorter stride)
+	_pose(&"LegL", s * 0.6 * a)
+	_pose(&"LegR", -s * 0.6 * a)
+	_pose(&"ArmL", -s * 0.4 * a, -0.08)
+	_pose(&"ArmR", s * 0.15 * a, 0.08)
+	_pose(&"Body", 0.1, s * 0.03 * a, Vector3(0, absf(cos(_walk_cycle)) * 0.04 * a, 0))
+	var stick := get_node_or_null("Stick") as Node3D
+	if stick:
+		stick.rotation.x = -s * 0.15 * a
+
+
+func _animate_idle() -> void:
+	var breathe := sin(_phase * 2.0)
+	_pose(&"Body", 0.08, 0.0, Vector3(0, breathe * 0.008, 0))  # (a slight stoop)
+	_pose(&"ArmL", 0.04 * breathe, -0.08)
+	_pose(&"ArmR", -0.1, 0.08)
+	_pose(&"LegL", 0.0)
+	_pose(&"LegR", 0.0)
+	var stick := get_node_or_null("Stick") as Node3D
+	if stick:
+		stick.rotation.x = lerpf(stick.rotation.x, 0.0, 0.1)

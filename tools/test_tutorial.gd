@@ -2,7 +2,8 @@ extends SceneTree
 ## Checks the new-game tour (plans/tutorial.md) on the valley: with "Show me around" off a fresh
 ## world starts nothing; with it on the tour starts at the first step; steps tick in and out of
 ## order (walking, the first log / fish / ore, the noticeboard); save and load keep them; a world
-## from an old save (no tutorial data) counts as done.
+## from an old save (no tutorial data) counts as done. The elder turns up, walks to the current
+## step's spot (the copper rock, the smithy), moves on when a step ticks, and walks off at the end.
 ##   godot --headless --path . -s res://tools/test_tutorial.gd -- --save-root=user://test_run/test_tutorial --map=valley
 ## (No game class names: an -s script compiles before the autoloads exist.)
 
@@ -35,6 +36,10 @@ func _run() -> void:
 	# on: the tour starts at the first step
 	await _fresh(true)
 	_check(tut.get("active") and tut.call("current_step") == &"move", "with it on, the tour starts at step 1 (moving)")
+	for i in 5:
+		await process_frame
+	var elder := get_first_node_in_group("elder") as Node3D
+	_check(elder != null and elder.get("step") == &"move", "the elder turns up for step 1")
 
 	# out of order: a fish and a log before walking
 	var inv := root.get_node("Inventory")
@@ -53,8 +58,14 @@ func _run() -> void:
 		await physics_frame
 	_check(tut.call("is_done", &"move"), "walking a few metres ticks moving")
 	_check(tut.call("current_step") == &"mine", "...and the tour moves on past the done steps to mining")
+	_check(elder.get("step") == &"mine" and _near_item(elder.get("target"), &"ore", 4.0), "the elder heads for a copper rock")
+	var d0 := _flat(elder.global_position, elder.get("target"))
+	for i in 60:
+		await physics_frame
+	_check(_flat(elder.global_position, elder.get("target")) < d0 - 1.0, "...walking there (%.1f m -> %.1f m)" % [d0, _flat(elder.global_position, elder.get("target"))])
 	inv.call("add", &"ore", 1)
 	_check(tut.call("current_step") == &"tools", "copper ore ticks mining; next, the tools")
+	_check(elder.get("step") == &"tools" and _near_building(elder.get("target"), &"smithy", 12.0), "the elder moves on to the smithy")
 
 	# save and load keep them
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(tut.call("to_dict")))
@@ -64,6 +75,16 @@ func _run() -> void:
 	_check(tut.get("active") and tut.call("current_step") == &"tools"
 			and tut.call("is_done", &"fish") and tut.call("is_done", &"chop"), "save and load keep the steps done")
 
+	# the last steps: the elder says goodnight and walks off
+	for s in [&"tools", &"board", &"market", &"sleep"]:
+		tut.call("complete", s)
+	_check(not tut.get("active") and elder.get("leaving"), "after the last step the tour's over and the elder leaves")
+	for i in 1500:
+		if not is_instance_valid(elder):
+			break
+		await physics_frame
+	_check(not is_instance_valid(elder) and get_first_node_in_group("elder") == null, "...and is gone")
+
 	# an old save: a file with no tutorial data counts as done
 	root.get_node("SaveGame").call("save")
 	tut.call("from_dict", {})
@@ -72,6 +93,24 @@ func _run() -> void:
 	_check(not box.visible, "...and a world with a save isn't offered the tour")
 	screen.queue_free()
 	_finish()
+
+
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _near_item(p: Vector3, item: StringName, within: float) -> bool:
+	for n in get_nodes_in_group("gatherable"):
+		if n.get("item") == item and _flat((n as Node3D).global_position, p) < within:
+			return true
+	return false
+
+
+func _near_building(p: Vector3, id: StringName, within: float) -> bool:
+	for b in get_nodes_in_group("building"):
+		if b.get("def").get("id") == id and _flat((b as Node3D).global_position, p) < within:
+			return true
+	return false
 
 
 func _find_check(n: Node, text: String) -> CheckBox:
