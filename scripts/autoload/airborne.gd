@@ -5,7 +5,8 @@ extends Node
 ## pointed at what's near and moved along with you.
 ##
 ## Looks for the pick page, from the command line: `-- --leaves=a|b|c` (a: fresh green, b: an
-## autumn mix, c: big lazy leaves).
+## autumn mix, c: big lazy leaves), `-- --pollen=a|b|c` (a: glinting specks, b: specks and
+## dandelion fluff, c: fluff only).
 
 ## Trees that shed leaves are looked for within this far of you (m), this often (s).
 const LEAF_REACH := 32.0
@@ -25,7 +26,18 @@ const LEAF_LOOKS := {
 	"c": [24, 14.0, 0.19, 0.55, [Color(0.5, 0.66, 0.24), Color(0.8, 0.72, 0.3), Color(0.66, 0.6, 0.22)]],
 }
 
+## Pollen and seed fluff (phase 4): by day, over meadow, grass and crops near you. [specks in the
+## air at once, fluff in the air at once] by look.
+const POLLEN_LOOKS := {"a": [70, 0], "b": [50, 10], "c": [0, 18]}
+## The box round you they float in (m), and the hours they're about.
+const POLLEN_BOX := Vector3(34.0, 3.0, 34.0)
+const POLLEN_HOURS := Vector2(8.0, 19.5)
+
 var leaves: CPUParticles3D
+var pollen: CPUParticles3D
+var fluff: CPUParticles3D
+## Whether the ground under you is open grass, meadow or crops (pollen floats there).
+var on_meadow := false
 ## More leaves while a gust passes you (CPUParticles3D can't change its count on the fly).
 var leaves_gust: CPUParticles3D
 var leaf_trees := 0  # how many trees are shedding now (tests)
@@ -41,6 +53,13 @@ func _ready() -> void:
 	leaves_gust = _make_leaves(spec, 0.8)
 	leaves_gust.name = "LeavesGust"
 	add_child(leaves_gust)
+	var pl: Array = POLLEN_LOOKS[look("pollen")]
+	pollen = _make_pollen(int(pl[0]), 0.035, Color(1.0, 0.9, 0.55), 9.0, true)
+	pollen.name = "Pollen"
+	add_child(pollen)
+	fluff = _make_pollen(int(pl[1]), 0.07, Color(0.98, 0.98, 0.95), 14.0, false)
+	fluff.name = "Fluff"
+	add_child(fluff)
 
 
 ## The pick page's look for `kind` (a unless the command line says).
@@ -52,7 +71,7 @@ func look(kind: String) -> String:
 				if a.begins_with("--%s=" % k):
 					_looks[k] = a.get_slice("=", 1)
 	var l := String(_looks.get(kind, "a"))
-	return l if l in LEAF_LOOKS else "a"
+	return l if l in ["a", "b", "c"] else "a"
 
 
 func _process(delta: float) -> void:
@@ -60,7 +79,10 @@ func _process(delta: float) -> void:
 	if player == null:
 		leaves.emitting = false
 		leaves_gust.emitting = false
+		pollen.emitting = false
+		fluff.emitting = false
 		return
+	_pollen(player.global_position)
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = LEAF_LOOK_EVERY
@@ -122,6 +144,60 @@ func _find_trees(at: Vector3) -> void:
 	leaves.emission_points = pts
 	leaves_gust.emission_points = pts
 	leaves.emitting = true
+
+
+## Pollen and fluff: on round you by day over open ground, riding the wind (slower than it).
+func _pollen(at: Vector3) -> void:
+	var hour := VillagerDay.hours(DayNight.time)
+	if Engine.get_process_frames() % 30 == 0:
+		var terrain := get_tree().get_first_node_in_group("terrain")
+		var data: Object = terrain.get("data") if terrain else null
+		on_meadow = false
+		if data:
+			var id := int(data.call("get_control_base_id", at))
+			on_meadow = id in [WorldMap.TEX_DEFAULT, WorldMap.TEX_FIELD, WorldMap.TEX_CROP] \
+					and not is_nan(float(data.call("get_height", at))) and at.y < 30.0  # (not the canyon's hole, not up the peak)
+	var on := on_meadow and hour > POLLEN_HOURS.x and hour < POLLEN_HOURS.y
+	var w: Vector3 = Wind.at(at)
+	for p: CPUParticles3D in [pollen, fluff]:
+		p.global_position = at + Vector3(0, POLLEN_BOX.y * 0.5 - 0.3, 0)
+		p.emitting = on and p.amount > 1
+		p.gravity = Vector3(w.x * 0.5, 0.02, w.z * 0.5)
+
+
+func _make_pollen(amount: int, size: float, colour: Color, life: float, glint: bool) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = maxi(amount, 1)
+	p.lifetime = life
+	p.preprocess = life
+	p.local_coords = false
+	p.emitting = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = POLLEN_BOX * 0.5
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = 0.02
+	p.initial_velocity_max = 0.12
+	p.damping_min = 0.3
+	p.damping_max = 0.6
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * size
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	if glint:  # (a warm speck catching the sun: a soft round glow)
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	q.material = mat
+	p.mesh = q
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.15, 0.5, 0.85, 1.0])
+	var c0 := Color(colour, 0.0)
+	fade.colors = PackedColorArray([c0, Color(colour, 0.9), Color(colour, 0.5 if glint else 0.9), Color(colour, 0.85), c0])
+	p.color_ramp = fade
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
 
 
 static func _broadleaf(path: String) -> bool:

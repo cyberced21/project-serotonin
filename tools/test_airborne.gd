@@ -47,9 +47,24 @@ func _run() -> void:
 	var g := leaves.gravity
 	_check(g.y < 0.0 and Vector2(g.x, g.z).normalized().dot(Vector2(0.8, 0.6)) > 0.95, "...sinking and drifting downwind (%s)" % g)
 
-	# out on the canyon floor (design (40, 210)): no trees, no leaves
+	# pollen: on open grass by day, not at night
+	var day_night := root.get_node("DayNight")
+	var vd: GDScript = load("res://scripts/villager_day.gd")
+	day_night.set("frozen", true)
+	day_night.set("time", vd.call("time_at", 13.0))
+	var pollen: CPUParticles3D = air.get("pollen")
+	await _stand(Vector3(104, 0, 262) + OFF)  # (the grass between the canyon ridge and the barn)
+	_check(bool(air.get("on_meadow")) and pollen.emitting, "pollen floats over open grass at 13:00 (on meadow %s)" % air.get("on_meadow"))
+	_check(pollen.global_position.distance_to(player.global_position) < 3.0, "...round you")
+	day_night.set("time", vd.call("time_at", 23.0))
+	await _frames(5)
+	_check(not pollen.emitting, "...and not at night")
+	day_night.set("time", vd.call("time_at", 13.0))
+
+	# out on the canyon floor (design (40, 210)): no trees, no leaves, no pollen
 	await _stand(Vector3(40, 0, 210) + OFF, -6.0)
 	_check(not leaves.emitting and int(air.get("leaf_trees")) == 0, "on the canyon floor, with no trees, none fall (%d)" % int(air.get("leaf_trees")))
+	_check(not pollen.emitting, "...and no pollen down there")
 	_finish()
 
 
@@ -57,6 +72,11 @@ func _stand(at: Vector3, y := INF) -> void:
 	at.y = _h(at) + 1.0 if y == INF else y + 1.0
 	player.global_position = at
 	for i in 90:  # (the stands wake their trees round you, and Airborne looks every second)
+		await process_frame
+
+
+func _frames(n: int) -> void:
+	for i in n:
 		await process_frame
 
 
