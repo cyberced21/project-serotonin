@@ -52,7 +52,7 @@ const SLOPE_DOWN := 1.7
 ## (half to each face). A plain chop (all middle swings) takes both faces through every layer on
 ## the tree's last cut, as before the V; lip strokes, alternating, get there in about 60% of that.
 ## How far either side of the ring counts as the middle (m).
-const STROKE_BITE := 3.3
+const STROKE_BITE := 2.9
 const MIDDLE_BITE := 2.0
 const MIDDLE := 0.025
 ## How much of the deeper face's lead over the other counts toward the depth the tree stands on.

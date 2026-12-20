@@ -572,7 +572,13 @@ func _physics_process(delta: float) -> void:
 	_update_crouch(delta)
 
 	_cooldown -= delta
+	var was := _clock
 	_clock += delta
+	# the beat's cue (plans/v-cut.md): the moment the tool settles back, a tree you're notching
+	# glints its V's lip with a faint tock
+	if GatherSkill.on and was < _ready_at and _clock >= _ready_at and is_instance_valid(_target) \
+			and _target.has_method("beat_cue"):
+		_target.beat_cue()
 	var down := Input.is_action_pressed("gather")
 	_gather_tap = down and not _gather_down
 	_gather_down = down

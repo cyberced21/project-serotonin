@@ -1,0 +1,108 @@
+extends SceneTree
+## The V cut (plans/v-cut.md) on real trees, in the Playground: a birch set down by you, cut with
+## strokes at its lips in turn, falls in 8–12 swings and pops clean wedges; on the beat it falls
+## sooner; middle swings fell on the plain chop's count; the beat's cue glints the V's lips.
+##   godot --headless --path . -s res://tools/test_vcut_world.gd -- --save-root=user://tmp
+## (No game class names: an -s script compiles before the autoloads exist.)
+
+const SCENE := "res://scenes/playground/playground.tscn"
+const BIRCH := "res://scenes/birch_tree.tscn"
+const LIP := 0.09
+
+var _fails := 0
+var _hit_info: GDScript = load("res://scripts/hit_info.gd")
+var player: Node3D
+var _n := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	change_scene_to_file(SCENE)
+	await process_frame
+	await process_frame
+	player = current_scene.get_node("Player")
+	var t0 := Time.get_ticks_msec()
+	while player.process_mode == Node.PROCESS_MODE_DISABLED and Time.get_ticks_msec() - t0 < 30000:
+		await physics_frame
+	for i in 10:
+		await physics_frame
+
+	var plain := await _fell(BIRCH, [0.0], 0)
+	# (within one: the playground's levels and perks can make a hit count twice now and then)
+	_check(absi(plain["swings"] - plain["max"]) <= 1, "middle swings fell it on about the plain chop's count (%d of %d)" % [plain["swings"], plain["max"]])
+	var v := await _fell(BIRCH, [LIP, -LIP], 0)
+	_check(v["swings"] >= 8 and v["swings"] <= 12, "lip strokes in turn fell a birch in %d swings (8–12)" % v["swings"])
+	_check(v["cleans"] >= 3, "...popping clean wedges as they go (%d)" % v["cleans"])
+	var beat := await _fell(BIRCH, [LIP, -LIP], 1)
+	_check(beat["swings"] < v["swings"] and beat["swings"] >= 6, "on the beat it falls sooner (%d swings, off it %d)" % [beat["swings"], v["swings"]])
+	await _check_cue()
+	print("test_vcut_world: %s" % ("all passed" if _fails == 0 else "%d FAILED" % _fails))
+	quit(1 if _fails > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("  ok    " if ok else "  FAIL  ") + what)
+	if not ok:
+		_fails += 1
+
+
+func _plant(path: String) -> Node3D:
+	var tree := (load(path) as PackedScene).instantiate() as Node3D
+	tree.set("required_level", 0)
+	tree.name = "VCutTest%d" % _n
+	_n += 1
+	current_scene.add_child(tree)
+	tree.global_position = player.global_position + Vector3(4.0, 0.0, 6.0 * _n)
+	(root.get_node("Tools").get("tiers") as Dictionary)[&"axe"] = tree.get("tool_tier")
+	await physics_frame
+	(tree.get("_knot") as Node3D).visible = false
+	return tree
+
+
+func _ring_y(tree: Node3D) -> float:
+	var carve: RefCounted = tree.get("_carve")
+	return ((tree.get("_trunk") as Node3D).global_transform * Vector3(0.0, carve.ring, 0.0)).y - tree.global_position.y
+
+
+## Swings on a fresh tree, the first at 1 m, then at `ys` off the ring in turn; with `beat`, each a
+## run growing from 1. {swings, cleans, max}
+func _fell(path: String, ys: Array, beat: int) -> Dictionary:
+	var tree := await _plant(path)
+	var dir := Vector3(-1, 0, 0)
+	var max_hits: int = tree.get("max_hits")
+	var swings := 0
+	var cleans := 0
+	while int(tree.get("hits_left")) > 0 and swings < 3 * max_hits:
+		var y: float = 1.0 if not tree.get("_carve").is_started() else _ring_y(tree) + float(ys[(swings - 1) % ys.size()])
+		var at: Vector3 = tree.global_position + Vector3.UP * y + dir * 0.3
+		var info: Object = _hit_info.new(at, dir, tree, at + dir * 1.4)
+		info.set("beat", swings + 1 if beat > 0 else 0)
+		tree.call("hit", info)
+		swings += 1
+		if tree.get("_clean"):
+			cleans += 1
+		if int(tree.get("hits_left")) > 0:
+			tree.call("pull", info)
+	tree.queue_free()
+	return {"swings": swings, "cleans": cleans, "max": max_hits}
+
+
+func _check_cue() -> void:
+	var tree := await _plant(BIRCH)
+	var dir := Vector3(-1, 0, 0)
+	var before := tree.get_child_count()
+	tree.call("beat_cue")
+	_check(tree.get_child_count() == before, "no cue on a tree not yet cut")
+	for y: float in [1.0, LIP, -LIP]:
+		var h: float = y if y == 1.0 else _ring_y(tree) + y
+		var at: Vector3 = tree.global_position + Vector3.UP * h + dir * 0.3
+		var info: Object = _hit_info.new(at, dir, tree, at + dir * 1.4)
+		tree.call("hit", info)
+		tree.call("pull", info)
+	before = tree.get_child_count()
+	tree.call("beat_cue")
+	_check(tree.get_child_count() == before + 2, "the beat's cue glints both lips of a started V")
+	tree.queue_free()

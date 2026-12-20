@@ -51,6 +51,14 @@ const BACK_CUT_AFTER := 0.25
 const BACK_CUT_ANGLE := 120.0
 const BACK_CUT_TIMES := 4
 ## Power swing: a full charge counts as this many hits, or this many on a clean cut.
+## The V (plans/v-cut.md): each on-beat swing in a run bites this much more, up to V_BEAT_MAX steps
+## (lighter than GatherSkill's own beat on rocks).
+const V_BEAT_STEP := 0.25
+## A clean V stroke (popping its wedge) bites this much more (in cuts).
+const CLEAN_V_BITE := 0.35
+const V_BEAT_MAX := 2
+## The beat's cue on a V: a glint along its lip, this long.
+const BEAT_GLINT := 0.22
 const POWER_HITS := 4
 const POWER_CLEAN_HITS := 7
 ## The knot every tree grows (plans/logging.md): striking it (aimed within KNOT_RADIUS) cracks
@@ -552,8 +560,10 @@ func hit(info: HitInfo) -> bool:
 	var before := hits_left
 	# a better tool than the node needs bites deeper (+1 cut per tier above); under-levelled, every
 	# hit bites less (the fraction carries over to the next hit)
+	# (a tree's V takes the beat lighter: plans/v-cut.md, a small bonus, never the whole story)
+	var beat := GatherSkill.beat_scale(info.beat) if not _carve else 1.0 + V_BEAT_STEP * mini(info.beat, V_BEAT_MAX)
 	_cut += (1.0 + Tools.tiers_above(tool_type, tool_tier)) * _power_scale() \
-		* GatherSkill.beat_scale(info.beat) / (OLD_GROWTH_TOUGH if _old_growth_active() else 1.0)
+		* beat / (OLD_GROWTH_TOUGH if _old_growth_active() else 1.0)
 	var cuts := int(_cut)
 	_cut -= cuts
 	# the smithy's sharper tools: sometimes a hit counts twice; at the Crystal Forge, so does every
@@ -584,7 +594,8 @@ func hit(info: HitInfo) -> bool:
 	if weak:
 		_weak_hit_feedback(info)
 	if _carve:
-		_carve_hit(info, took)  # (a clean V stroke pops its wedge by itself: no layer to finish)
+		# (a clean V stroke bites a little deeper, not double: plans/v-cut.md)
+		_carve_hit(info, took - (clean_cut_extra_hits if _clean else 0) + (CLEAN_V_BITE if _clean else 0.0))
 		hits_left = _hits_from_stability()  # (the notch decides when a tree goes, not the count)
 		_tree_reacts(info, 1.0 - float(hits_left) / max_hits)
 	SaveGame.mark_dirty()
@@ -1267,7 +1278,7 @@ func _fall_direction(info: HitInfo) -> Vector3:
 ## clean cut, takes the rest of the layer it's in), and the hit moves onto the notch's surface,
 ## where the axe really bites and the chips fly from, instead of the trunk's collision box. The
 ## layers it cut through come off when the axe is pulled out (_pop_layers()).
-func _carve_hit(info: HitInfo, cuts: int, finish := false) -> void:
+func _carve_hit(info: HitInfo, cuts: float, finish := false) -> void:
 	var to_trunk := _trunk.global_transform.affine_inverse()
 	var dir := to_trunk.basis * (info.from - info.position)
 	dir.y = 0.0
@@ -1287,7 +1298,7 @@ func _carve_hit(info: HitInfo, cuts: int, finish := false) -> void:
 	# the bark that came away flies off in slabs, more the more of it went; then a flake or two
 	# off the rim per hit as the notch grows
 	var slabs := clampi(roundi((_blaze_area() - stripped) * 40.0), 0, 6)
-	for i in slabs + cuts:
+	for i in slabs + roundi(cuts):
 		_peel_bark(dir, i < slabs)
 
 
@@ -1380,6 +1391,33 @@ func _peel_bark(dir: Vector3, slab := false) -> void:
 	var out := (_trunk.global_basis * side).normalized()
 	_throw(flake, Transform3D(Basis.looking_at(-out), _trunk.global_transform * at + out * 0.02),
 		out + Vector3.UP * 0.3, debris_speed * randf_range(0.4, 0.7))
+
+
+## The beat's cue (plans/v-cut.md), from the player the moment their tool is ready again: a glint
+## along the V's lips and a faint tock, so a swing now is on the beat. Only on a started V.
+func beat_cue() -> void:
+	if not _carve or not _carve.is_started() or hits_left <= 0 or _notch_from == Vector3.ZERO:
+		return
+	var lips := _carve.lips(_notch_from)
+	for y in [lips["upper"], lips["lower"]]:
+		var glint := MeshInstance3D.new()
+		var bar := BoxMesh.new()
+		var r := _carve.radius_at(_carve.ring, _notch_from)
+		bar.size = Vector3(r * 1.1, 0.008, 0.008)
+		glint.mesh = bar
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(GatherSkill.BEAT_COLOR, 0.9)
+		glint.material_override = mat
+		var out := (_trunk.global_basis * _notch_from).normalized()
+		add_child(glint)
+		glint.global_transform = Transform3D(Basis.looking_at(out), _trunk.global_transform * (Vector3(0.0, y, 0.0) + _notch_from * (r + 0.005)))
+		var t := glint.create_tween()
+		t.tween_property(mat, "albedo_color:a", 0.0, BEAT_GLINT)
+		t.tween_callback(glint.queue_free)
+	if hit_sfx:  # (a faint, high tock: the tree's own hit, quiet; plain, not 3D, so it's never lost)
+		Sfx.play(hit_sfx, 2.2, -24.0)
 
 
 ## A clean cut (plans/v-cut.md): a stroke at one of the V's lips that brings its face level with the
