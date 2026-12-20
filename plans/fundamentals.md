@@ -183,7 +183,8 @@ work digging builds on).
    - **Where we stopped (pick up here another day):**
      1. Play v0.27 / the fixed valley and gather comments.
      2. Picks on a page: the clock tower's look on the green (done 2026-12-19: the stone keep,
-        branch `clock-tower`); chimney smoke and lit windows (still to do: needs in-game shots).
+        branch `clock-tower`); chimney smoke and lit windows (done 2026-12-19: a thin tall wisp, warm
+        bright windows lit from dusk, branch `smoke-windows`).
      3. Optional valley polish: rough up the canyon's straight walls, the haven path's 49% climb
         (both done 2026-12-19, branch `valley-polish`),
         the design's open questions (ridge heights, rich digging spots, groves and outcrops,

@@ -155,10 +155,9 @@ static func _close(a: Color, b: Color) -> bool:
 
 ## Marks `mesh` as something that glows after dark; with `light`, also hangs a small warm lamp
 ## light on it. Used by buildings and props for lamps, lanterns and windows.
-## How lit glowing thing `g` is at glow level `glow` (pick page looks b, c: windows brighter).
+## How lit glowing thing `g` is at glow level `glow`: window glass brighter (Building.WINDOW_BRIGHT).
 static func _glow_for(g: Node, glow: float) -> float:
-	var windows := 3.0 if Building.pick_look("windows") != "a" else 1.0
-	return glow * (windows if String(g.name).to_lower().contains("windowglass") else 1.0)
+	return glow * (Building.WINDOW_BRIGHT if String(g.name).to_lower().contains("windowglass") else 1.0)
 
 
 static func make_glow(mesh: MeshInstance3D, light := false) -> void:

@@ -39,7 +39,14 @@ func _run() -> void:
 	await _run_until(12.0)  # (the upgrades play out meanwhile)
 
 	await _run_until(19.6, 18.0)
-	_check(_lit() == _windowless(), "19:36: everyone's out, the windows are dark")
+	# (a lamp left in the window while they're out, from dusk till they're home asleep: the smoke
+	# and windows pick, 2026-12-19, so the village glows in the evening)
+	var dark := []  # (your own home lights its lamp at nightfall, Home._windows_on: not yet)
+	for b in get_nodes_in_group("building"):
+		if b.get_node_or_null("Villager") and not b.is_in_group("tavern") \
+				and not (b.get("_windows") as Array).is_empty() and b.call("windows_lit") <= 0.5:
+			dark.append(b.get("def").get("id"))
+	_check(dark.is_empty(), "19:36: everyone's out, a lamp left in every villager's window (dark: %s)" % [dark])
 	await _run_until(21.8)  # (the street is long: from a market bench to the west end is ~90 m)
 	_check(_all(func(v: Node) -> bool: return v.get("_inside")), "21:48, no tavern: everyone's home")
 	_check(_lit() == _houses(), "...with the lamps lit (%d of %d)" % [_lit(), _houses()])

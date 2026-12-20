@@ -53,26 +53,14 @@ var _dust: CPUParticles3D
 var _confetti: CPUParticles3D
 var _run := 0  # bumped on every upgrade, so an interrupted animation stops
 var _heading := 0  # the tier being shown, or being built (mid-animation)
-## Window glass, and how lit it is (0..1): lit while the villager is home and awake after dark
-## (Villager.lights_on()), fading on and off.
+## Window glass, and how lit it is (0..1): lit from dusk till its villager is home asleep
+## (_windows_on), fading on and off.
 var _windows: Array[MeshInstance3D] = []
 var _lit := 0.0
 var _lit_shown := -1.0
-## Candidate looks for the pick page (plans/valley.md: smoke by day, lit windows at dusk), from
-## the command line: `-- --smoke=a|b|c|d --windows=a|b|c` (a: as it is). Read once.
-static var _pick_looks := {}
-## Look C's warm pool of light by the house at night (made when first lit).
-var _pool: OmniLight3D
-
-
-static func pick_look(kind: String) -> String:
-	if _pick_looks.is_empty():
-		_pick_looks["_"] = true
-		for a in OS.get_cmdline_user_args():
-			for k in ["smoke", "windows"]:
-				if a.begins_with("--%s=" % k):
-					_pick_looks[k] = a.get_slice("=", 1)
-	return String(_pick_looks.get(kind, "a"))
+## How much brighter lit window glass shows than other glowing things: enough to read across the
+## green at night (picked on the smoke and windows page, 2026-12-19: look B).
+const WINDOW_BRIGHT := 3.0
 ## Walk-in interiors (plans/home.md): each tier's room (its kit floor, in the building's frame),
 ## its door leaves (swung open by day, shut while its villager sleeps) and its look-at objects.
 var _rooms: Dictionary[int, AABB] = {}
@@ -117,44 +105,16 @@ func _process(delta: float) -> void:
 	var glow := _lit * DayNightSky.glow_level
 	if absf(glow - _lit_shown) > 0.005:
 		_lit_shown = glow
-		var shown := glow * (3.0 if pick_look("windows") != "a" else 1.0)  # (b, c: brighter, to read from afar)
 		for w in _windows:
-			w.set_instance_shader_parameter("glow", shown)
-		if pick_look("windows") == "c":
-			_light_pool(glow)
+			w.set_instance_shader_parameter("glow", glow * WINDOW_BRIGHT)
 
 
-## Whether the windows should be lit: its villager is home and up. (Looks b and c: a lamp left
-## in the window from dusk till they're home asleep, so the village glows while they're out.)
+## Whether the windows should be lit: from dusk (DayNightSky's glow) till its villager is home
+## asleep, a lamp left in the window while they're out, so the village glows in the evening.
 func _windows_on() -> bool:
 	var v := get_node_or_null("Villager")
-	if v != null and pick_look("windows") != "a":
-		return not v.call("door_shut")
-	return v != null and v.call("lights_on")
+	return v != null and not v.call("door_shut")
 
-
-## Look c: a warm light by the house's windows, as bright as they're lit.
-func _light_pool(glow: float) -> void:
-	if _pool == null:
-		if glow <= 0.0:
-			return
-		var mid := Vector3.ZERO
-		var n := 0
-		for w in _windows:
-			if w.is_visible_in_tree():
-				mid += w.global_transform * w.get_aabb().get_center()
-				n += 1
-		if n == 0:
-			return
-		_pool = OmniLight3D.new()
-		_pool.light_color = Color(1.0, 0.72, 0.4)
-		_pool.omni_range = 9.0
-		_pool.omni_attenuation = 1.4
-		_pool.shadow_enabled = false
-		add_child(_pool)
-		_pool.global_position = mid / n
-	_pool.light_energy = glow * 2.2
-	_pool.visible = glow > 0.01
 
 
 ## The markers of tier `t` (empties in the model other than smoke: Tavern's seats and so on).
@@ -775,79 +735,20 @@ func _make_burst(amount: int, lifetime: float, color: Color, size: float) -> CPU
 
 
 static func _make_smoke() -> CPUParticles3D:
-	match pick_look("smoke"):
-		"b": return _smoke_plume()
-		"c": return _smoke_puffs()
-		"d": return _smoke_wisp()
-	var p := CPUParticles3D.new()
-	p.name = "Smoke"
-	p.amount = 14
-	p.lifetime = 4.0
-	p.local_coords = false
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3.ONE * 0.35
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mesh.material = mat
-	p.mesh = mesh
-	p.direction = Vector3.UP
-	p.spread = 12.0
-	p.initial_velocity_min = 0.5
-	p.initial_velocity_max = 0.8
-	p.gravity = Vector3(0.25, 0.15, 0.1)  # a little drift, as if there's a breeze
-	p.angular_velocity_min = -40.0
-	p.angular_velocity_max = 40.0
-	var grow := Curve.new()
-	grow.add_point(Vector2(0, 0.4))
-	grow.add_point(Vector2(1, 1.0))
-	p.scale_amount_curve = grow
-	p.scale_amount_min = 0.8
-	p.scale_amount_max = 1.6
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
-	fade.colors = PackedColorArray([Color(0.75, 0.75, 0.75, 0.0), Color(0.72, 0.72, 0.72, 0.55), Color(0.85, 0.85, 0.85, 0.0)])
-	p.color_ramp = fade
-	return p
+	return _smoke_wisp()
 
 
-## Smoke b, a tall soft plume (~14 m, puffs to 3 m across): round, pale, slow to fade, leaning
-## with the breeze. Big enough to read from the pass.
-static func _smoke_plume() -> CPUParticles3D:
-	var p := _puff_emitter(30, 11.0, 1.1, 1.5, 8.0, 0.6, 8, true)
-	p.gravity = Vector3(0.35, 0.05, 0.12)
-	_puff_scale(p, 0.6, 5.0)
-	_puff_fade(p, Color(0.86, 0.86, 0.88), 0.55)
-	return p
-
-
-## Smoke c, chunky storybook puffs (~12 m, to 4 m across): faceted balls that catch the sun,
-## curling as they rise.
-static func _smoke_puffs() -> CPUParticles3D:
-	var p := _puff_emitter(14, 12.0, 0.9, 1.1, 10.0, 1.0, 5, false)
-	p.gravity = Vector3(0.25, 0.0, 0.1)
-	p.tangential_accel_min = 0.4
-	p.tangential_accel_max = 0.8
-	_puff_scale(p, 0.5, 2.6)
-	var fade := Gradient.new()  # (solid nearly all its life, so the puffs read as puffs, not haze)
-	fade.offsets = PackedFloat32Array([0.0, 0.06, 0.8, 1.0])
-	var c := Color(1.0, 0.98, 0.95)
-	fade.colors = PackedColorArray([Color(c, 0.0), Color(c, 1.0), Color(c, 0.9), Color(c, 0.0)])
-	p.color_ramp = fade
-	return p
-
-
-## Smoke d, a thin tall wisp (~22 m): many small faint puffs in a narrow column that bends over.
+## Chimney smoke: a thin tall wisp (~22 m), many small faint puffs in a narrow column that bends
+## over in the breeze, reading from the pass (picked on the smoke and windows page, 2026-12-19: look D).
 static func _smoke_wisp() -> CPUParticles3D:
-	var p := _puff_emitter(110, 15.0, 1.4, 1.7, 3.0, 0.35, 6, true)  # (close enough to run together)
+	var p := _puff_emitter(110, 15.0, 1.4, 1.7, 3.0, 0.35, 6)  # (close enough to run together)
 	p.gravity = Vector3(0.6, 0.0, 0.25)
 	_puff_scale(p, 1.0, 5.0)
 	_puff_fade(p, Color(0.88, 0.88, 0.9), 0.4)
 	return p
 
 
-static func _puff_emitter(amount: int, life: float, v0: float, v1: float, spread: float, r: float, segments: int, unshaded: bool) -> CPUParticles3D:
+static func _puff_emitter(amount: int, life: float, v0: float, v1: float, spread: float, r: float, segments: int) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "Smoke"
 	p.amount = amount
@@ -862,10 +763,14 @@ static func _puff_emitter(amount: int, life: float, v0: float, v1: float, spread
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if unshaded else BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	# lit softly by the sun and sky, so it's pale by day and dims at night (unshaded, it glowed white
+	# against the dark), and no shadows of its own
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	mat.roughness = 1.0
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	mesh.material = mat
 	p.mesh = mesh
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.direction = Vector3.UP
 	p.spread = spread
 	p.initial_velocity_min = v0

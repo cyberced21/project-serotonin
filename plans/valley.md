@@ -172,6 +172,13 @@ and its land hash is unchanged.
     average, 37% at its steepest. Now it's a switchback, south along the ridge's foot, one hairpin,
     then a long traverse back up: 63 m at 10% on average, 19% at its steepest. (The road router,
     `route: true`, didn't help: on its 4 m grid it went nearly straight.)
-- **Not done yet:** the pick for smoke and lit windows (needs in-game day and dusk shots). Playing it
+- **Smoke and lit windows (picked 2026-12-19):** on the page
+  https://claude.ai/artifact/W4rL2f3SN2czm7pCkmjXTa, from in-game shots at noon and 23:00. Smoke D,
+  a thin tall wisp (~22 m, bending in the breeze, softly lit so it dims at night): today's 3 m of
+  grey cubes didn't show from the pass. Windows B, warm and bright: glass three times as bright
+  (Building.WINDOW_BRIGHT) and a lamp left in the window from dusk till the villager's home asleep.
+  Found on the way: anything glowing made at night stayed dark till dawn (DayNightSky.make_glow).
+  From the pass no window look reads: day-one houses are tier-1 huts without glass.
+- **Not done yet:** playing it
   again.
 
