@@ -106,12 +106,76 @@ func _tile_text(tile: Control) -> String:
 	return ""
 
 
+func _strip() -> Node:
+	return get_first_node_in_group("hud").get("strip")
+
+
 func _check_hud() -> void:
-	pass
+	var inv := root.get_node("Inventory")
+	var satchel := root.get_node("Satchel")
+	var strip := _strip()
+	_check(strip.call("pin_count") == 0, "nothing is pinned in a fresh world")
+	inv.call("add", &"oak", 2)
+	await process_frame
+	inv.call("add", &"oak", 3)
+	await process_frame
+	var texts: Array = strip.call("toast_texts")
+	_check(texts.has("+5  Oak logs"), "gathering oak twice shows one toast adding up (%s)" % [texts])
+	for i in 60 * 6:
+		await process_frame
+	_check(not (strip.call("toast_texts") as Array).has("+5  Oak logs"), "...and it fades after a few seconds")
+	inv.call("spend", {&"oak": 1})
+	await process_frame
+	_check((strip.call("toast_texts") as Array).is_empty(), "spending shows no toast")
+	for item in [&"wood", &"birch", &"oak", &"ore", &"stone", &"coal"]:
+		inv.call("add", item, 1)
+		satchel.call("set_pinned", item, true)
+	await process_frame
+	_check(strip.call("pin_count") == 5 and not satchel.call("is_pinned", &"coal"), "pins stop at five")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(satchel.call("to_dict")))
+	satchel.call("from_dict", {})
+	await process_frame
+	_check(strip.call("pin_count") == 0, "(cleared)")
+	satchel.call("from_dict", saved)
+	await process_frame
+	_check(strip.call("pin_count") == 5, "pins survive a save and load")
+	for item in [&"wood", &"birch", &"oak", &"ore", &"stone"]:
+		satchel.call("set_pinned", item, false)
+	await process_frame
+	_check(strip.call("pin_count") == 0, "unpinning clears them")
 
 
 func _check_tracked() -> void:
-	pass
+	var inv := root.get_node("Inventory")
+	var satchel := root.get_node("Satchel")
+	var projects := root.get_node("Projects")
+	var strip := _strip()
+	var target: Dictionary = {}
+	for p in projects.call("all"):
+		if not p["done"] and not projects.call("is_locked", p["id"]):
+			target = p
+			break
+	_check(not target.is_empty(), "there's an open project to track")
+	if target.is_empty():
+		return
+	satchel.call("set_pinned", &"stone", true)
+	satchel.call("track", target["id"])
+	await process_frame
+	var cost: Dictionary = target["cost"]
+	_check(strip.call("pin_count") == mini(cost.size() + 1, 5), "tracking pins its needs, and the hand pin stays")
+	var first := _pin_text(strip, 0)
+	_check(first.contains("/ %d" % int(cost.values()[0])), "a need reads have / need (%s)" % first)
+	for item in cost:
+		inv.call("add", item, int(cost[item]))
+	_check(projects.call("pay", target["id"]), "paying for it")
+	await process_frame
+	_check(satchel.get("tracked") == &"" and strip.call("pin_count") == 1, "paying clears the tracked pins")
+	satchel.call("set_pinned", &"stone", false)
+
+
+func _pin_text(strip: Node, i: int) -> String:
+	var pins: Node = strip.get("_pins")
+	return (pins.get_child(i).get_child(1) as Label).text
 
 
 func _check(ok: bool, what: String) -> void:

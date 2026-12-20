@@ -20,6 +20,10 @@ func _ready() -> void:
 	SaveGame.register(&"satchel", self)
 	Inventory.changed.connect(_on_inventory)
 	Projects.completed.connect(_on_project_done)
+	Projects.changed.connect(func() -> void:  # (done some other way, e.g. the debug menu)
+		if tracked != &"" and Projects.is_done(tracked):
+			tracked = &""
+			pins_changed.emit())
 	_mark_held()
 
 
