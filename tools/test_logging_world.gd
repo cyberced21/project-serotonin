@@ -30,6 +30,7 @@ func _run() -> void:
 	_spot = player.global_position
 	for path in TREES:
 		await _test_plain(path)
+	await _test_v("res://scenes/birch_tree.tscn")
 	await _test_both_sides("res://scenes/tree.tscn")
 	await _test_knot("res://scenes/tree.tscn")
 	_finish()
@@ -66,14 +67,49 @@ func _plant_plain(path: String) -> Node3D:
 	return tree
 
 
-## A swing from `dir`: the first at the notch's height, the rest a little above its mouth (plain,
-## not clean cuts: those are aimed into it).
+## A swing from `dir`: the first at the notch's height, the rest at its ring, the V's middle (plain
+## swings, cutting both faces: plans/v-cut.md), from out on the bark (not clean cuts: those are
+## aimed into the mouth).
 func _swing(tree: Node3D, dir: Vector3) -> Object:
 	var carve: RefCounted = tree.get("_carve")
-	var at := tree.global_position + Vector3.UP * (1.3 if carve.is_started() else 1.0) + dir * 0.3
+	var y := 1.0
+	if carve.is_started():
+		y = ((tree.get("_trunk") as Node3D).global_transform * Vector3(0.0, carve.ring, 0.0)).y - tree.global_position.y
+	var at := tree.global_position + Vector3.UP * y + dir * 0.3
 	var info: Object = _hit_info.new(at, dir, tree, at + dir * 1.4)
 	tree.call("hit", info)
 	return info
+
+
+## The V (plans/v-cut.md): strokes at its lips in turn, upper then lower, fell a tree in well
+## under a plain chop's swings, and pop clean wedges as they go.
+func _test_v(path: String) -> void:
+	var tree := await _plant_plain(path)
+	var name := path.get_file().get_basename()
+	var max_hits: int = tree.get("max_hits")
+	var dir := Vector3(1, 0, 0.2).normalized()
+	var trunk := tree.get("_trunk") as Node3D
+	var carve: RefCounted = tree.get("_carve")
+	var swings := 0
+	var cleans := 0
+	while int(tree.get("hits_left")) > 0 and swings < 3 * max_hits:
+		var y := 1.0
+		if carve.is_started():
+			var ring := (trunk.global_transform * Vector3(0.0, carve.ring, 0.0)).y - tree.global_position.y
+			y = ring + (0.09 if swings % 2 == 1 else -0.09)
+		var at := tree.global_position + Vector3.UP * y + dir * 0.3
+		var info: Object = _hit_info.new(at, dir, tree, at + dir * 1.4)
+		tree.call("hit", info)
+		swings += 1
+		if tree.get("_clean"):
+			cleans += 1
+		if int(tree.get("hits_left")) > 0:
+			tree.call("pull", info)
+	_check(swings <= roundi(max_hits * 0.7), "%s: lip strokes in turn fell it in %d swings (plain: %d)" % [name, swings, max_hits])
+	_check(cleans >= 3, "%s: ...popping clean wedges as they go (%d)" % [name, cleans])
+	_check(carve.is_clean(dir), "%s: ...and leave a clean V" % name)
+	print("  %s: V felled in %d swings of %d, %d clean wedges" % [name, swings, max_hits, cleans])
+	await _clear(tree)
 
 
 func _test_plain(path: String) -> void:

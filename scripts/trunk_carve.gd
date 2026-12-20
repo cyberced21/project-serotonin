@@ -19,6 +19,13 @@ extends RefCounted
 ## of the layer). The wood layers share the depth down to `fall_share` of the radius; past it the
 ## heartwood goes on in layers as thick as the last. The tree stands on the wood left at the ring
 ## (stability()).
+##
+## The V (plans/v-cut.md): the notch is two faces, cut separately. An upper stroke (aimed above the
+## ring, at the upper lip) deepens the upper face, sloping down into the trunk; a lower stroke (aimed
+## below it) the lower face, sloping up. A swing at the middle cuts both, half each, with a smaller
+## bite. A layer only comes out (as a wedge) once both faces are through it, so balanced
+## strokes pop wedges and a lopsided V just slits one face deeper. The tree stands on the wood behind
+## the V: where the faces meet, plus a little credit for the deeper face's overcut (MESSY_CREDIT).
 
 ## How deep the notch is, per direction round the trunk (bins over a full turn).
 const BINS := 32
@@ -38,9 +45,22 @@ const BARK_LAYERS := 2
 ## How far a hit dents a layer it hasn't cut through (share of the layer, at its full toughness).
 const DENT := 0.3
 ## How much shallower the notch gets per metre above / below its ring: the upper face slopes
-## (about 45 degrees), the lower one is nearly flat.
+## (about 45 degrees), the lower one flatter.
 const SLOPE_UP := 1.1
-const SLOPE_DOWN := 3.0
+const SLOPE_DOWN := 1.7
+## The V's strokes (plans/v-cut.md), in cuts of `pace`: a stroke at a lip, and one at the middle
+## (half to each face). A plain chop (all middle swings) takes both faces through every layer on
+## the tree's last cut, as before the V; lip strokes, alternating, get there in about 60% of that.
+## How far either side of the ring counts as the middle (m).
+const STROKE_BITE := 3.3
+const MIDDLE_BITE := 2.0
+const MIDDLE := 0.025
+## How much of the deeper face's lead over the other counts toward the depth the tree stands on.
+const MESSY_CREDIT := 0.48
+## A V is clean while its shallower face is at least this share of the deeper one.
+const CLEAN_BALANCE := 0.7
+## The strokes.
+enum { STROKE_MIDDLE, STROKE_UPPER, STROKE_LOWER }
 ## How far round the trunk one hit carves: the weight is cos(angle off the hit)^SPREAD.
 const SPREAD := 1.6
 ## The core is never carved thinner than this share of the trunk's radius.
@@ -72,9 +92,17 @@ const GRAIN := [
 var original: ArrayMesh
 ## The notch's ring height (mesh space), or NAN before the first hit.
 var ring := NAN
+## The depth the tree stands on behind the V, per direction (from its two faces: see `depth_up`).
 var depth := PackedFloat32Array()
-## The work put in per direction (bins as `depth`, in cuts): `depth` is worked out from it.
+## The work put in per direction (bins as `depth`, in cuts): the two faces' (`depth_up`, `depth_low`
+## are worked out from them), and `work`, the joint work the layers come out by (the lesser face's).
 var work := PackedFloat32Array()
+var work_up := PackedFloat32Array()
+var work_low := PackedFloat32Array()
+var depth_up := PackedFloat32Array()
+var depth_low := PackedFloat32Array()
+## The face the last hit cut (STROKE_*): upper, lower, or a middle swing.
+var last_stroke := STROKE_MIDDLE
 ## How deep the wood layers reach between them (share of the radius: the depth the tree falls at).
 var fall_share := 0.65
 ## How much work one cut puts in at full weight (set so a tree's max_hits cuts reach fall_share).
@@ -114,6 +142,10 @@ func _init(mesh: ArrayMesh, band: Vector2, bark_thickness := 0.03, fall := 0.65,
 	pace = total / maxf(max_hits, 1)
 	_band = band
 	work.resize(BINS)
+	work_up.resize(BINS)
+	work_low.resize(BINS)
+	depth_up.resize(BINS)
+	depth_low.resize(BINS)
 	_arrays = mesh.surface_get_arrays(0)
 	_verts = _arrays[Mesh.ARRAY_VERTEX]
 	_normals = _arrays[Mesh.ARRAY_NORMAL]
@@ -147,6 +179,10 @@ func reset() -> void:
 	ring = NAN
 	depth.fill(0.0)
 	work.fill(0.0)
+	work_up.fill(0.0)
+	work_low.fill(0.0)
+	depth_up.fill(0.0)
+	depth_low.fill(0.0)
 	blaze.fill(0.0)
 	_radius.clear()
 
@@ -171,20 +207,38 @@ func radius_at(y: float, dir: Vector3) -> float:
 ## cut) it also takes the rest of the layer it has reached straight in. Returns the layers that came
 ## off straight in (their indices, out to in; past LAYERS, more heartwood).
 func hit(y: float, dir: Vector3, cuts: float, finish := false) -> PackedInt32Array:
-	if not is_started():
+	var first := not is_started()
+	if first:
 		_set_ring(_nearest_ring(y))
 	var at := atan2(dir.z, dir.x)
 	var centre := roundi(fposmod(at, TAU) / TAU * BINS) % BINS
 	var before := layers_through(centre)
-	var amount := cuts * pace
+	# which face: above the ring the upper, below it the lower; a swing at the middle (and the very
+	# first) cuts both, half each
+	last_stroke = stroke_at(y)
+	var upper := last_stroke == STROKE_UPPER
+	var both := first or last_stroke == STROKE_MIDDLE
+	var amount := cuts * pace * (STROKE_BITE if last_stroke != STROKE_MIDDLE else MIDDLE_BITE)
 	# (the spread is scaled so the bin nearest the hit takes it whole, wherever it lands between bins)
 	var w_centre := pow(cos(angle_difference(at, _bin_angle(centre))), SPREAD)
-	if finish:
-		amount += _left_in_layer(work[centre] + amount)
+	# a clean cut (into the V's mouth) finishes the layer on both faces: the wedge comes out
+	var finish_up := _left_in_layer(work_up[centre]) if finish else 0.0
+	var finish_low := _left_in_layer(work_low[centre]) if finish else 0.0
 	for b in BINS:
 		var off := angle_difference(at, _bin_angle(b))
-		work[b] += amount * minf(pow(maxf(cos(off), 0.0), SPREAD) / w_centre, 1.0)
-		depth[b] = _depth_of(work[b], b)
+		var share := amount * minf(pow(maxf(cos(off), 0.0), SPREAD) / w_centre, 1.0)
+		var w := minf(pow(maxf(cos(off), 0.0), SPREAD) / w_centre, 1.0)
+		if finish:
+			work_up[b] += finish_up * w
+			work_low[b] += finish_low * w
+		if both:
+			work_up[b] += share * 0.5
+			work_low[b] += share * 0.5
+		elif upper:
+			work_up[b] += share
+		else:
+			work_low[b] += share
+		_update_bin(b)
 		# the bark comes away round it, a little further each hit, and clear of the notch where
 		# that's cut deeper than the bark (its shallow wings just tear through it)
 		var reach := pow(maxf(cos(off), 0.0), BLAZE_SPREAD)
@@ -196,7 +250,72 @@ func hit(y: float, dir: Vector3, cuts: float, finish := false) -> PackedInt32Arr
 	return out
 
 
-## How many layers are cut right through toward bin `b`.
+## Which stroke a swing landing at height `y` (mesh space) makes.
+func stroke_at(y: float) -> int:
+	if not is_started() or absf(y - ring) <= MIDDLE:
+		return STROKE_MIDDLE
+	return STROKE_UPPER if y > ring else STROKE_LOWER
+
+
+## Bin `b`'s faces' depths, the joint work, and the depth the tree stands on behind them.
+func _update_bin(b: int) -> void:
+	work[b] = minf(work_up[b], work_low[b])
+	depth_up[b] = _depth_of(work_up[b], b)
+	depth_low[b] = _depth_of(work_low[b], b)
+	var meet := minf(depth_up[b], depth_low[b])
+	depth[b] = meet + MESSY_CREDIT * (maxf(depth_up[b], depth_low[b]) - meet)
+
+
+## Whether a swing at `y` from `dir` worth `cuts` would be a clean V stroke (plans/v-cut.md): a lip
+## stroke that brings its face through a layer the other face is already through, so the wedge
+## between them comes out whole, leaving the V even. (Nothing changes: a look ahead.)
+func would_pop_wedge(y: float, dir: Vector3, cuts: float) -> bool:
+	if not is_started():
+		return false
+	var stroke := stroke_at(y)
+	if stroke == STROKE_MIDDLE:
+		return false
+	var b := roundi(fposmod(atan2(dir.z, dir.x), TAU) / TAU * BINS) % BINS
+	var amount := cuts * pace * STROKE_BITE
+	var up := work_up[b] + (amount if stroke == STROKE_UPPER else 0.0)
+	var low := work_low[b] + (amount if stroke == STROKE_LOWER else 0.0)
+	if _layers_in(minf(up, low)) <= _layers_in(work[b]):
+		return false
+	var du := _depth_of(up, b)
+	var dl := _depth_of(low, b)
+	return minf(du, dl) >= CLEAN_BALANCE * maxf(du, dl)
+
+
+func _layers_in(amount: float) -> int:
+	var k := 0
+	while amount >= _tough(k) - 0.0001 and k < 64:
+		amount -= _tough(k)
+		k += 1
+	return k
+
+
+## Whether the V toward `dir` is clean: both faces cut past the bark, the shallower at least
+## CLEAN_BALANCE of the deeper.
+func is_clean(dir: Vector3) -> bool:
+	var up := _toward(depth_up, dir)
+	var low := _toward(depth_low, dir)
+	return minf(up, low) > bark and minf(up, low) >= CLEAN_BALANCE * maxf(up, low)
+
+
+## How even the V is toward `dir`: the shallower face over the deeper (1 = even, 0 = one face only).
+func balance(dir: Vector3) -> float:
+	var up := _toward(depth_up, dir)
+	var low := _toward(depth_low, dir)
+	return minf(up, low) / maxf(up, low) if maxf(up, low) > 0.0 else 1.0
+
+
+## The heights (mesh space) of the V's lips toward `dir`: where its upper and lower faces meet the
+## bark. {"upper": y, "lower": y}
+func lips(dir: Vector3) -> Dictionary:
+	return {"upper": ring + _toward(depth_up, dir) / SLOPE_UP, "lower": ring - _toward(depth_low, dir) / SLOPE_DOWN}
+
+
+## How many layers are cut right through toward bin `b` (both faces: the wedges out so far).
 func layers_through(b: int) -> int:
 	var left := work[b]
 	var k := 0
@@ -236,7 +355,6 @@ func stability() -> float:
 func plain_chop(y: float, dir: Vector3, cuts: int) -> PackedFloat32Array:
 	var scratch := TrunkCarve.new(original, _band, bark, fall_share, 1)
 	scratch.pace = pace
-	scratch._set_ring(scratch._nearest_ring(y))
 	var out := PackedFloat32Array([1.0])
 	for i in cuts:
 		scratch.hit(y, dir, 1.0)
@@ -247,7 +365,7 @@ func plain_chop(y: float, dir: Vector3, cuts: int) -> PackedFloat32Array:
 func to_dict() -> Dictionary:
 	var snap := func(v: float) -> float: return snappedf(v, 0.001)
 	var d := {"ring": snappedf(ring, 0.001), "depth": Array(depth).map(snap), "work": Array(work).map(snap),
-		"blaze": Array(blaze).map(snap)}
+		"up": Array(work_up).map(snap), "low": Array(work_low).map(snap), "blaze": Array(blaze).map(snap)}
 	if not is_nan(knot_angle):
 		d["knot"] = [snappedf(knot_angle, 0.001), snappedf(knot_y, 0.001), knot_gone]
 	return d
@@ -264,9 +382,14 @@ func from_dict(d: Dictionary) -> void:
 	_set_ring(_nearest_ring(float(d["ring"])))  # (snapped back onto a ring, in case the model changed)
 	var saved: Array = d.get("work", [])
 	var old: Array = d["depth"]  # (a save from before the layers: its depth turned back into work)
+	var up: Array = d.get("up", [])
+	var low: Array = d.get("low", [])
 	for b in BINS:
-		work[b] = float(saved[b]) if b < saved.size() else _work_for(float(old[b]) if b < old.size() else 0.0, b)
-		depth[b] = _depth_of(work[b], b)
+		var w := float(saved[b]) if b < saved.size() else _work_for(float(old[b]) if b < old.size() else 0.0, b)
+		# (a save from before the V: an even V as deep as the old notch)
+		work_up[b] = float(up[b]) if b < up.size() else w
+		work_low[b] = float(low[b]) if b < low.size() else w
+		_update_bin(b)
 	saved = d.get("blaze", [])
 	for b in BINS:  # (a save from before the bark had layers: stripped just round the notch)
 		blaze[b] = float(saved[b]) if b < saved.size() else (depth[b] / SLOPE_UP + 0.03 if depth[b] > bark else 0.0)
@@ -462,7 +585,7 @@ func _carved_verts() -> PackedVector3Array:
 		var torn := 0.7 + 0.6 * fposmod(sin(float(i) * 12.9898) * 43758.5453, 1.0)
 		var in_band := v.y >= _band.x - 0.01 and v.y <= _band.y + 0.01
 		var under := in_band and absf(dy) < blaze_toward(flat) * torn
-		var push := depth_toward(flat) - (dy * SLOPE_UP if dy > 0.0 else -dy * SLOPE_DOWN)
+		var push := _toward(depth_up, flat) - dy * SLOPE_UP if dy > 0.0 else _toward(depth_low, flat) + dy * SLOPE_DOWN
 		if under:
 			_stripped[i] = 1
 			push = maxf(push, bark)

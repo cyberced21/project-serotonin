@@ -584,7 +584,7 @@ func hit(info: HitInfo) -> bool:
 	if weak:
 		_weak_hit_feedback(info)
 	if _carve:
-		_carve_hit(info, took, _clean)
+		_carve_hit(info, took)  # (a clean V stroke pops its wedge by itself: no layer to finish)
 		hits_left = _hits_from_stability()  # (the notch decides when a tree goes, not the count)
 		_tree_reacts(info, 1.0 - float(hits_left) / max_hits)
 	SaveGame.mark_dirty()
@@ -1379,20 +1379,15 @@ func _peel_bark(dir: Vector3, slab := false) -> void:
 		out + Vector3.UP * 0.3, debris_speed * randf_range(0.4, 0.7))
 
 
-## A clean cut: the swing is aimed into the mouth of a notch that's already well started, from
-## (about) the side it was cut from.
+## A clean cut (plans/v-cut.md): a stroke at one of the V's lips that brings its face level with the
+## other, so the wedge between them pops out whole and the V stays even.
 func _is_clean_cut(info: HitInfo) -> bool:
 	if not _carve.is_started():
 		return false
 	var to_trunk := _trunk.global_transform.affine_inverse()
 	var dir := to_trunk.basis * (info.from - info.position)
 	dir.y = 0.0
-	var full := _carve.radius_at(_carve.ring, dir) * notch_depth
-	var deep := _carve.depth_toward(dir)
-	if deep < full * clean_cut_after:
-		return false
-	var mouth := _trunk.global_transform * (_carve.bite_point(dir) + dir.normalized() * deep * 0.5)
-	return _aimed_near(info, mouth, clean_cut_radius * _window_scale())
+	return _carve.would_pop_wedge((to_trunk * info.position).y, dir, 1.0)
 
 
 ## A wood chip flying out of the notch as the axe comes free: a flat wedge of cut wood, thick along
