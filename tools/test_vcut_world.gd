@@ -47,6 +47,7 @@ func _run() -> void:
 	_check(down["swings"] < plain["swings"] and up["swings"] > plain["swings"],
 			"a V cut down the lean falls sooner (%d), against it later (%d; none %d)" % [down["swings"], up["swings"], plain["swings"]])
 	await _check_cue()
+	await _check_aim()
 	await _check_grove()
 	print("test_vcut_world: %s" % ("all passed" if _fails == 0 else "%d FAILED" % _fails))
 	quit(1 if _fails > 0 else 0)
@@ -142,3 +143,30 @@ func _check_grove() -> void:
 	for f in feels:
 		var plain := await _fell(BIRCH, [0.0], 0, Vector3.ZERO, f["feel"])
 		_check(absi(plain["swings"] - plain["max"]) <= 1, "%s: middle swings still take about the plain count (%d of %d)" % [f["name"], plain["swings"], plain["max"]])
+
+
+## The aim help (plans/v-cut.md): a chalk line before the first swing, then the lip you'd hit,
+## nothing at the middle.
+func _check_aim() -> void:
+	var tree := await _plant(BIRCH)
+	var dir := Vector3(-1, 0, 0)
+	var eye := tree.global_position + dir * 1.5 + Vector3.UP * 1.6
+	tree.call("aim_hint", tree.global_position + Vector3.UP * 1.0 + dir * 0.15, eye)
+	var mark: Node3D = tree.get("_aim_mark")
+	_check(mark != null and mark.visible and tree.get("_aim_mark_mat").albedo_color.a < 0.5, "a chalk line shows where the V will start")
+	var at := tree.global_position + Vector3.UP * 1.0 + dir * 0.3
+	var info: Object = _hit_info.new(at, dir, tree, at + dir * 1.4)
+	tree.call("hit", info)
+	tree.call("pull", info)
+	var ring := _ring_y(tree)
+	tree.call("aim_hint", tree.global_position + Vector3.UP * (ring + LIP) + dir * 0.15, eye)
+	var trunk := tree.get("_trunk") as Node3D
+	var mark_y: float = (trunk.global_transform * mark.position).y - tree.global_position.y
+	_check(mark.visible and mark_y > ring, "aiming high lights the upper lip (%.2f over the ring %.2f)" % [mark_y, ring])
+	tree.call("aim_hint", tree.global_position + Vector3.UP * (ring - LIP) + dir * 0.15, eye)
+	mark_y = (trunk.global_transform * mark.position).y - tree.global_position.y
+	_check(mark.visible and mark_y < ring, "aiming low lights the lower lip")
+	tree.call("aim_hint", tree.global_position + Vector3.UP * ring + dir * 0.15, eye)
+	_check(not mark.visible, "nothing at the middle")
+	tree.call("set_highlighted", false)
+	tree.queue_free()

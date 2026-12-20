@@ -95,3 +95,10 @@ how you cut, and it should still be fun on the hundredth tree.
   0.82: about half through before the tree goes); big chunky wedges (the rings out on one stroke
   fly as one wedge, ×1.5, a lazier arc, lying 5 s); grove rows now A as built, B slow and chunky
   (stroke 5.4: a birch in ~5), C neat pays, D rhythm, E no beat.
+- **More tweaks** (2026-12-20): light popups on trees (no beat text; a small "Clean" on a popped
+  wedge; one word at the fall: "Clean V!", "Splintered" or "Timber!"); subtle aim help
+  (`aim_hint`: a faint chalk line, charcoal on pale bark, where the V will start; then a soft warm
+  edge on the lip you'd hit, none at the middle); the fall (a 1.1 s first lean to 7°, a hitch as
+  the hinge's fibres tear with a crack, a groan and splinters, then over; a heavier landing: more
+  earth puffs and twigs, ×1.4 shake). Sounds: CC0 candidates on the "V cut sounds" page
+  (E:\Godot\downloads\vcut_sounds), waiting for the pick.

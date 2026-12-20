@@ -43,7 +43,7 @@ func _run() -> void:
 	await _shot("grove")
 	player.call("teleport", p.global_position, p.global_position + Vector3(10, 0, 0))
 	await _wait(0.5)
-	await _cut(player, "res://scenes/birch_tree.tscn", "birch", [0.09, -0.09], [2, 4, 6])
+	await _cut(player, "res://scenes/birch_tree.tscn", "birch", [0.09, -0.09], [0, 2, 4, 6, 30, "fall"])
 	await _cut(player, "res://scenes/oak_tree.tscn", "oak", [0.09, -0.09], [3, 6, 9])
 	await _cut(player, "res://scenes/birch_tree.tscn", "birch_lopsided", [0.09], [4, 8])
 	quit()
@@ -77,7 +77,12 @@ func _cut(player: Node3D, path: String, tag: String, ys: Array, shots_at: Array)
 	var swings := 0
 	var popped_shot := false
 	var start := player.global_position
-	var last: int = shots_at[shots_at.size() - 1]
+	var last: int = shots_at.filter(func(x: Variant) -> bool: return x is int).max()
+	if 0 in shots_at:  # before the first swing: the chalk line (the crosshair on the band)
+		player.call("teleport", tree.global_position + dir * 1.35 + dir.cross(Vector3.UP) * 0.15, tree.global_position + Vector3.UP * 1.0)
+		await _wait(0.8)
+		_hide_overlays()
+		await _shot("%s_0_chalk" % tag)
 	while swings < last and int(tree.get("hits_left")) > 0:
 		var y := 1.0
 		if carve.is_started():
@@ -98,6 +103,16 @@ func _cut(player: Node3D, path: String, tag: String, ys: Array, shots_at: Array)
 			_hide_overlays()
 			await _shot("%s_pop" % tag)
 		await _wait(0.35)
+		if int(tree.get("hits_left")) == 0 and "fall" in shots_at:  # the fall, from aside
+			var side := dir.cross(Vector3.UP)
+			player.call("teleport", tree.global_position + dir * 4.0 + side * 7.0, tree.global_position + Vector3.UP * 3.0)
+			var waited := 0.0
+			for t in [0.5, 1.0, 3.2]:
+				await _wait(t - waited)
+				waited = t
+				_hide_overlays()
+				await _shot("%s_fall_%.1f" % [tag, t])
+			break
 		if swings in shots_at and int(tree.get("hits_left")) >= 0:
 			var ring := trunk.global_transform * Vector3(0.0, carve.ring, 0.0)
 			var feet := tree.global_position + dir * 1.35 + dir.cross(Vector3.UP) * 0.15

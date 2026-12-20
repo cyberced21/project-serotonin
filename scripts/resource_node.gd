@@ -56,6 +56,10 @@ const BACK_CUT_TIMES := 4
 const V_BEAT_STEP := 0.25
 ## A clean V stroke (popping its wedge) bites this much more (in cuts).
 const CLEAN_V_BITE := 0.35
+## The V's aim help: a faint chalk line before the first swing, a soft warm edge on the lip you'd hit.
+const AIM_CHALK := Color(1.0, 1.0, 0.95, 0.35)
+const AIM_CHARCOAL := Color(0.12, 0.1, 0.09, 0.45)
+const AIM_LIP := Color(1.0, 0.82, 0.48, 0.45)
 ## Growth rings under the bark, by the wood a tree gives (plans/v-cut.md): the big trees have more.
 const RINGS := {&"wood": 12, &"birch": 12, &"pine": 20, &"oak": 24}
 ## Every tree different (plans/v-cut.md): how far a tree can lean (degrees, shown), how much sooner
@@ -124,8 +128,12 @@ const FELLED_CROWN_SCALE := 0.35
 ## A felled tree: the torn fibres left standing on the stump (and off the log's end), the puffs of
 ## earth and leaves along it where it lands (share of its height), and the twigs that snap off.
 const HINGE_FIBRES := 14
-const LANDING_PUFFS: Array[float] = [0.2, 0.45, 0.7, 0.9]
-const LANDING_TWIGS := 6
+## The fall (plans/v-cut.md): splinters off the hinge as its fibres tear, and how much harder the
+## landing shakes than it did.
+const FIBRE_SPLINTERS := 7
+const LANDING_SHAKE := 1.4
+const LANDING_PUFFS: Array[float] = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]  # (heavier: plans/v-cut.md)
+const LANDING_TWIGS := 10
 const LANDING_EARTH := Color(0.42, 0.34, 0.25)
 ## A piece split off along a crack moves at this times debris_speed (gently: it's big).
 const SPLIT_SPEED := 0.7
@@ -255,8 +263,8 @@ const STONE_DROPS := Vector2i(1, 3)
 ## on the hinge for `fell_pause` (s) before it goes.
 @export_range(0.0, 1.0) var sway_after := 0.6
 @export var sway_degrees := 1.6
-@export var fell_pause := 0.4
-@export var fell_lean_degrees := 4.0
+@export var fell_pause := 1.1  # (plans/v-cut.md: a slow first lean, creaking, the hinge fibres tearing)
+@export var fell_lean_degrees := 7.0
 ## The trunk creaking as it sways and leans (and, quieter, as the notch nears the limit), and the
 ## whoosh of it falling.
 @export var creak_layers: SoundLayers
@@ -371,6 +379,8 @@ var _plain := PackedFloat32Array()  # ... the stability after each cut of a plai
 var v_beat_step := V_BEAT_STEP
 var v_beat_max := V_BEAT_MAX
 var clean_v_bite := CLEAN_V_BITE
+var _aim_mark: MeshInstance3D  # the V's aim help (aim_hint)
+var _aim_mark_mat: StandardMaterial3D
 var _lean_quat := Quaternion.IDENTITY  # the tree's lean, shown (plans/v-cut.md)
 var _fell_bonus := 0  # logs a clean (+1) or messy (-1) V adds at the fall
 var _fall_at := 0.0  # ... the stability it falls at: between a plain chop's last two cuts
@@ -566,6 +576,8 @@ func _window_scale() -> float:
 func set_highlighted(on: bool) -> void:
 	for s in _surfaces:
 		s.set_instance_shader_parameter("highlight", 1.0 if on else 0.0)
+	if not on and _aim_mark:
+		_aim_mark.visible = false
 	if on and _weak and not _weak.visible and can_gather():  # got a better tool since it was hidden
 		_place_weak_point()
 
@@ -637,13 +649,15 @@ func hit(info: HitInfo) -> bool:
 		PopupText.spawn(get_parent(), _popup_pos() + Vector3(0, 0.35, 0), "Sharp!", SHARP_COLOR, 9)
 	if talent.has("say"):
 		PopupText.spawn(get_parent(), _popup_pos() + Vector3(0, 0.95, 0), talent["say"], TALENT_COLOR, 10)
-	if _clean:
+	if _clean and _carve:  # (the V: light words, plans/v-cut.md: a small "Clean" as its wedge pops)
+		PopupText.spawn(get_parent(), _popup_pos() + Vector3(0, 0.5, 0), "Clean", clean_cut_color, 7)
+	elif _clean:
 		PopupText.spawn(get_parent(), _popup_pos() + Vector3(0, 0.6, 0), "Clean cut!", clean_cut_color, 10)
 	elif not bit:  # under-levelled, and this one didn't bite: say why
 		PopupText.spawn(get_parent(), _popup_pos(), under_text(), UNDER_COLOR, 7)
 	if spot:
 		_spot_feedback(info)
-	if info.beat > 0:
+	if info.beat > 0 and not _carve:  # (on a V the beat speaks by its glint and pitch alone)
 		_beat_feedback(info)
 	_award_xp(xp_per_hit * (2 if double else 1) * (2 if weak or tip or _clean or spot else 1))
 
@@ -1064,7 +1078,7 @@ func _topple(info: HitInfo, away: Vector3, log_mesh: Mesh = null, fibres := Pack
 	get_parent().add_child(felled)
 	felled.global_transform = global_transform.orthonormalized()
 	felled.reset_physics_interpolation()
-	if log_mesh:
+	if log_mesh and _fell_bonus == 0:  # (a clean or splintered V has already said its word)
 		PopupText.spawn(get_parent(), _popup_pos() + Vector3.UP * 0.9, "Timber!", Skills.color(skill), 12)
 	if log_mesh and fell_pause > 0.0:
 		await _lean_on_hinge(felled, away, hinge)
@@ -1103,7 +1117,7 @@ func _topple(info: HitInfo, away: Vector3, log_mesh: Mesh = null, fibres := Pack
 	var falloff := 1.0
 	if player:
 		falloff = clampf(1.0 - player.global_position.distance_to(top) / 20.0, 0.0, 1.0)
-	Juice.shake(shake_land * falloff)
+	Juice.shake(shake_land * LANDING_SHAKE * falloff)  # (a heavy landing: plans/v-cut.md)
 	if log_mesh:
 		_landing_debris(felled, height, away)
 
@@ -1184,10 +1198,36 @@ func _lean_on_hinge(felled: RigidBody3D, away: Vector3, hinge: float) -> void:
 		var turn := Transform3D(Basis(axis, angle), pivot) * Transform3D(Basis.IDENTITY, -pivot)
 		felled.global_transform = turn * start
 	var t := felled.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	t.tween_method(lean, 0.0, deg_to_rad(fell_lean_degrees), fell_pause).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# a slow first lean, a hitch as the hinge's fibres tear (a crack, splinters flying from the
+	# hinge, a second groan), then on over (plans/v-cut.md)
+	var tear := deg_to_rad(fell_lean_degrees) * 0.45
+	t.tween_method(lean, 0.0, tear, fell_pause * 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_callback(_fibres_tear.bind(pivot, away))
+	t.tween_interval(fell_pause * 0.12)
+	t.tween_method(lean, tear, deg_to_rad(fell_lean_degrees), fell_pause * 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await t.finished
 	if is_instance_valid(felled):
 		felled.freeze = false
+
+
+## The hinge's last fibres tearing as a felled tree leans (plans/v-cut.md): a crack, a groan, and
+## splinters flying off the hinge (at `pivot`, the tree going toward `away`).
+func _fibres_tear(pivot: Vector3, away: Vector3) -> void:
+	if clean_layers:
+		Sfx.play_at(clean_layers, pivot, 0.7, 2.0)
+	_groan(pivot, 0.7, 0.0)
+	Juice.shake(shake_land * 0.25)
+	for i in FIBRE_SPLINTERS:
+		var sliver := MeshInstance3D.new()
+		var stick := BoxMesh.new()
+		stick.size = Vector3(0.012, 0.012, randf_range(0.08, 0.2))
+		sliver.mesh = stick
+		sliver.material_override = NODE_SURFACE
+		sliver.set_instance_shader_parameter("albedo", Color("e8c08e").darkened(randf_range(0.0, 0.25)))
+		var side := away.cross(Vector3.UP).normalized() * randf_range(-0.25, 0.25)
+		var rot := Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU)
+		_throw(sliver, Transform3D(rot, pivot + side - away * 0.15), -away + side * 2.0 + Vector3.UP * 0.4,
+			debris_speed * randf_range(0.4, 0.8))
 
 
 ## The tree reacts to a hit: the canopy shakes and drops a few leaves, and late in the chop
@@ -1424,6 +1464,50 @@ func _peel_bark(dir: Vector3, slab := false) -> void:
 	var out := (_trunk.global_basis * side).normalized()
 	_throw(flake, Transform3D(Basis.looking_at(-out), _trunk.global_transform * at + out * 0.02),
 		out + Vector3.UP * 0.3, debris_speed * randf_range(0.4, 0.7))
+
+
+## The V's aim help (plans/v-cut.md), from the player each frame you look at the tree (`point` where
+## the crosshair meets it, `from` your eye): before the first swing, a faint chalk line on the bark
+## where the V will start; once cut, a soft warm edge on the lip you'd strike (none at the middle).
+func aim_hint(point: Vector3, from: Vector3) -> void:
+	if not _carve or hits_left <= 0 or not can_gather():
+		if _aim_mark:
+			_aim_mark.visible = false
+		return
+	var to_trunk := _trunk.global_transform.affine_inverse()
+	var y := (to_trunk * point).y
+	var dir := to_trunk.basis * (from - point)
+	dir.y = 0.0
+	if dir.length_squared() < 0.0001:
+		return
+	dir = dir.normalized()
+	var at_y := y
+	var chalk := not _carve.is_started()
+	if chalk:  # (where the first swing would set the V: in the chopping band)
+		at_y = clampf(y, notch_band.x, notch_band.y)
+	else:
+		dir = _notch_from if _notch_from != Vector3.ZERO else dir
+		var stroke := _carve.stroke_at(y)
+		if stroke == TrunkCarve.STROKE_MIDDLE:
+			if _aim_mark:
+				_aim_mark.visible = false
+			return
+		at_y = _carve.lips(dir)["upper" if stroke == TrunkCarve.STROKE_UPPER else "lower"]
+	if _aim_mark == null:
+		_aim_mark = MeshInstance3D.new()
+		_aim_mark.mesh = BoxMesh.new()
+		_aim_mark_mat = StandardMaterial3D.new()
+		_aim_mark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_aim_mark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_aim_mark.material_override = _aim_mark_mat
+		_aim_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_trunk.add_child(_aim_mark)
+	var r := _carve.radius_at(at_y, dir)
+	(_aim_mark.mesh as BoxMesh).size = Vector3(r * 1.25, 0.006 if chalk else 0.009, 0.004)
+	# (chalk on dark bark, charcoal on pale: a birch is white)
+	_aim_mark_mat.albedo_color = (AIM_CHARCOAL if bark_color.get_luminance() > 0.55 else AIM_CHALK) if chalk else AIM_LIP
+	_aim_mark.transform = Transform3D(Basis.looking_at(-dir), Vector3(0.0, at_y, 0.0) + dir * (r + 0.004))
+	_aim_mark.visible = true
 
 
 ## The beat's cue (plans/v-cut.md), from the player the moment their tool is ready again: a glint
@@ -3275,11 +3359,11 @@ func _judge_v() -> float:
 		return 1.0
 	if _carve.is_clean(_notch_from):
 		_fell_bonus = 1
-		PopupText.spawn(get_parent(), _popup_pos() + Vector3.UP * 0.35, "Clean V!", GatherSkill.BEAT_COLOR, 10, 0.1)
+		PopupText.spawn(get_parent(), _popup_pos() + Vector3.UP * 0.9, "Clean V!", GatherSkill.BEAT_COLOR, 12, 0.1)
 		return 1.5
 	if _carve.balance(_notch_from) < MESSY_FELL:
 		_fell_bonus = -1
-		PopupText.spawn(get_parent(), _popup_pos() + Vector3.UP * 0.35, "Splintered", Color(0.85, 0.75, 0.6), 8, 0.1)
+		PopupText.spawn(get_parent(), _popup_pos() + Vector3.UP * 0.9, "Splintered", Color(0.85, 0.75, 0.6), 10, 0.1)
 	return 1.0
 
 
@@ -3619,8 +3703,9 @@ func _beat_feedback(info: HitInfo) -> void:
 
 ## A run of beats ending on the felling or breaking hit.
 func _beat_finish(info: HitInfo) -> void:
-	PopupText.spawn(get_parent(), _popup_pos() + Vector3(0, 0.9, 0), "Finish! ×%d" % info.beat,
-		GatherSkill.BEAT_COLOR, 13)
+	if not _carve:  # (a tree's fall has its own word: the V's verdict)
+		PopupText.spawn(get_parent(), _popup_pos() + Vector3(0, 0.9, 0), "Finish! ×%d" % info.beat,
+			GatherSkill.BEAT_COLOR, 13)
 	Juice.shake(shake_break * 0.5)
 	_hit_effects(info, 2.5)
 

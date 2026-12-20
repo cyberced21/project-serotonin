@@ -1166,6 +1166,8 @@ func _update_target() -> void:
 		_target = node
 		if _target:
 			_target.set_highlighted(true)
+	if _target and _target.has_method("aim_hint") and hit.has("position"):  # (the V's aim help: plans/v-cut.md)
+		_target.aim_hint(hit["position"], camera.global_position)
 	if _target or _talk_target or _farm_on:
 		spearfishing.clear_target()
 		rodfishing.clear_target()
