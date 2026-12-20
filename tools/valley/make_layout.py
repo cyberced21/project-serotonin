@@ -65,7 +65,8 @@ ADDED = {
     # picked 2026-12-19; tools/blender/clock_tower.py)
     "clock_tower": {"id": "clock_tower", "type": "clock_tower", "name": "The clock tower", "pad": 5.0},
 }
-PLACES = {"watermill": (196, 278, 180), "orchard": (122, 128, 0), "haven": (244, 196, 0)}
+# (the haven: at the Pinewood's heart, plans/pinewood-alive.md, found by following its brook)
+PLACES = {"watermill": (196, 278, 180), "orchard": (122, 128, 0), "haven": (288, 240, 0)}
 
 # --- the rest ------------------------------------------------------------------------------------
 FIELD = (124, 362, 46)         # Goldmeadow: centre, radius (between the canyon ridge and the pass road)
@@ -77,6 +78,11 @@ FOREST = [(236, 6), (330, 6), (330, 466), (246, 466), (236, 330), (226, 230), (2
 # the Pinewood's heart (where it's thickest, the oasis in it) and its sunlit clearings (x, z, radius)
 PINE_HEART = (288, 240)
 PINE_CLEARINGS = [(262, 150, 9), (300, 330, 10), (276, 400, 8)]
+# the haven's brook: its line (from the haven's edge to the river), where it steps down, its water heights
+BROOK = [(280, 236), (272, 234), (264, 230), (258, 229), (253, 228), (248, 228), (243, 227), (238, 226), (232, 225),
+         (224, 226), (212, 230)]
+BROOK_STEPS = [3, 4, 5, 6, 7, 8, 9]
+BROOK_LEVELS = [26.8, 22.6, 18.8, 15.0, 11.2, 7.6, 4.6, 3.2]
 CANYON = [(4, 96), (66, 100), (72, 200), (68, 330), (52, 392), (6, 396)]
 # the canyon inside it (BasinGenerator.configure): its floor's height, the mesas (x, z, radius,
 # top), the ramp from the gap down the east wall, and the cave into mesa 1 (x, over the floor, z, r)
@@ -133,7 +139,10 @@ LANE_END_TREES = [(132, 304, "oak"), (148, 304, "birch"),
 RIDGE_PATHS = [
     # up the wooded ridge from the haven: north along the flank, a hairpin, back up to a lookout
     # over the whole valley and the clock tower
-    ("lookout_path", "The path up to the lookout", [(244, 190), (246, 166), (246, 144), (247, 128), (252, 122), (256, 136), (258, 164), (260, 192)]),
+    # (from the lane's end north along the ridge's foot, then the hairpin: the haven that it once
+    # started from is at the forest's heart now, and its brook runs where the old switchback went)
+    ("lookout_path", "The path up to the lookout", [(226, 212), (230, 196), (235, 178), (240, 160), (244, 142), (247, 128),
+                                                    (252, 122), (256, 136), (258, 164), (260, 192)]),
     # along the canyon ridge's top from the gap, either way: the canyon on one side, the valley on the other
     # (from the lane at the gap, x 86: clear of the smithy's and the prospector's ground)
     ("rim_walk_south", "The canyon rim walk", [(86, 216), (85, 244), (85, 280), (84, 310), (82, 350), (80, 380)]),
@@ -357,6 +366,10 @@ def main():
          "depth": MERE[3], "level": round(floor_at(RIVER[RIVER_STEPS[-1]][1]) - 0.6, 2), "fish": ["perch", "perch", "trout"],
          "lilies": 10, "reeds": 14, "stones": 8, "seed": 33},
     ]
+    # the haven's brook (plans/pinewood-alive.md): from its spring west across the ridge top, down the
+    # flank in seven 4 m cascades (under Falls.TALL: babbling, no roar), into the river below the bridge
+    terrain.append({"id": "haven_brook", "name": "The haven's brook", "type": "river", "width": 1.6, "depth": 0.4,
+                    "fish": False, "vale": 3, "points": [w(p) for p in BROOK], "steps": BROOK_STEPS, "levels": BROOK_LEVELS})
     falls, cave, falls_path = moved_falls(hearth, lake_level)
     terrain += falls
     terrain.append(falls_path)
@@ -368,8 +381,6 @@ def main():
         ("lake_path", "The path to Stillwater", "path", [(140, 150), (144, 134), (150, 124)]),
         # up the wooded ridge's steep flank (~32 degrees) by a switchback: south along its foot, one
         # hairpin, then a long traverse back up to the haven (62 m for 6 m: ~10%; straight up was 49%)
-        ("haven_path", "The path to the haven", "path",
-         [(226, 212), (228, 226), (231, 236), (236, 226), (240, 214), (241, 204), (240, 200)]),
         ("mill_path", "The path to the mill", "path", [(170, 214), (184, 248), (190, 272)]),
     ]
     for rid, name, kind, pts in roads:
@@ -387,7 +398,7 @@ def main():
 
     patches = [
         {"area": "pinewood", "biome": "pinewood", "id": "forest", "name": "Pinewood Trees", "shape": "polygon", "stand": True,
-         "points": [w(p) for p in FOREST], "count": 1530, "spacing": 3.2, "fringe": 16, "ground": ["forest"],
+         "points": [w(p) for p in FOREST], "count": 1460, "spacing": 3.2, "fringe": 16, "ground": ["forest"],
          # thicker toward the heart (plans/pinewood-alive.md): 2 m apart there, 3.2 m from 70 m out, and
          # three sunlit clearings kept open
          "heart": w(PINE_HEART) + [70], "heart_spacing": 2.0, "clearings": [w(c[:2]) + [c[2]] for c in PINE_CLEARINGS],

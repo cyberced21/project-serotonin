@@ -214,6 +214,18 @@ func _water_and_wood() -> void:
 		var heart_gap := _mean_gap(spots, Vector2(288, 240) + OFF, 20.0)
 		var edge_gap := _mean_gap(spots, Vector2(240, 300) + OFF, 20.0)
 		_check(heart_gap < edge_gap * 0.8, "it's thicker at its heart (%.1f m between trees) than at its edge (%.1f m)" % [heart_gap, edge_gap])
+	# the haven at the forest's heart, its brook running from it down to the river
+	var haven := current_scene.get_node_or_null("Places/Haven") as Node3D
+	var heart := Vector2(288, 240) + OFF
+	_check(haven != null and Vector2(haven.global_position.x, haven.global_position.z).distance_to(heart) < 2.0,
+			"the haven is at the Pinewood's heart (%s)" % (haven.global_position if haven else Vector3.ZERO))
+	var wb: GDScript = load("res://scripts/water_body.gd")
+	var dry := PackedStringArray()
+	for p: Vector2 in [Vector2(272, 234), Vector2(255, 228.5), Vector2(240, 226.5), Vector2(226, 226), Vector2(216, 229)]:
+		var q := p + OFF
+		if float(wb.depth_at(self, Vector3(q.x, 0, q.y))) <= 0.05:
+			dry.append(str(p))
+	_check(dry.is_empty(), "its brook has water all the way down to the river (dry at %s)" % ", ".join(dry))
 
 
 ## The mean distance from each tree within `r` m of `c` to its nearest neighbour (m).
