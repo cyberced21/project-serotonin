@@ -205,7 +205,37 @@ func _water_and_wood() -> void:
 	var trees := 0
 	for n in get_nodes_in_group("forest_stand"):
 		trees += int(n.call("size"))
-	_check(trees > 300 or get_nodes_in_group("forest_stand").is_empty(), "the Pinewood stand has its trees (%d)" % trees)
+	_check(trees > 1200 or get_nodes_in_group("forest_stand").is_empty(), "the Pinewood stand has its trees (%d)" % trees)
+	# thicker toward its heart (plans/pinewood-alive.md): the mean gap to the nearest tree there and out by the edge
+	for n in get_nodes_in_group("forest_stand"):
+		if String(n.name) != "Forest":
+			continue
+		var spots: PackedVector3Array = n.get("spots")
+		var heart_gap := _mean_gap(spots, Vector2(288, 240) + OFF, 20.0)
+		var edge_gap := _mean_gap(spots, Vector2(240, 300) + OFF, 20.0)
+		_check(heart_gap < edge_gap * 0.8, "it's thicker at its heart (%.1f m between trees) than at its edge (%.1f m)" % [heart_gap, edge_gap])
+
+
+## The mean distance from each tree within `r` m of `c` to its nearest neighbour (m).
+func _mean_gap(spots: PackedVector3Array, c: Vector2, r: float) -> float:
+	var near: Array[Vector2] = []
+	for p in spots:
+		var q := Vector2(p.x, p.z)
+		if q.distance_to(c) < r + 6.0:
+			near.append(q)
+	var sum := 0.0
+	var n := 0
+	for a in near:
+		if a.distance_to(c) >= r:
+			continue
+		var best := INF
+		for b in near:
+			if b != a:
+				best = minf(best, a.distance_to(b))
+		if best < INF:
+			sum += best
+			n += 1
+	return sum / maxf(n, 1)
 
 
 ## The highest point of what `n` shows (its meshes' world boxes).

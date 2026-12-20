@@ -593,8 +593,16 @@ func _stand(p: Dictionary, sp: Node3D, parent: Node3D, centre: Vector2) -> void:
 		entries.append(e)
 	stand.set("save_prefix", id)
 	world.add_child(stand)
+	var heart := Vector3.ZERO  # (thicker toward a heart point, clearings kept open: plans/pinewood-alive.md)
+	var h: Array = p.get("heart", [])
+	if h.size() >= 3:
+		heart = Vector3(float(h[0]), float(h[1]), float(h[2]))
+	var clearings: Array[Vector3] = []
+	for c: Array in p.get("clearings", []):
+		clearings.append(Vector3(float(c[0]), float(c[1]), float(c[2])))
 	await stand.place(sp.get("polygon"), sp.get("ring"), count, float(p.get("spacing", 3.5)),
-		int(p.get("seed", hash(id))), sp.get("allowed_ids"), float(p.get("fringe", 0.0)))
+		int(p.get("seed", hash(id))), sp.get("allowed_ids"), float(p.get("fringe", 0.0)),
+		heart, float(p.get("heart_spacing", 0.0)), clearings)
 	sp.free()
 	var copy := Node3D.new()
 	# "farm" ticked (plans/goldmeadow-farm.md): a wood to clear and farm, its outline kept

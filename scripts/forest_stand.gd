@@ -334,8 +334,12 @@ static func _near_cell(p: Vector3) -> Vector2i:
 ## and outer radius), `spacing` apart, on `allowed` ground ids (empty = anything not bare), thinning
 ## out over the last `fringe` metres to the edge. Run in the world it'll stand in, after
 ## everything it must keep clear of.
+## `heart` (x, z, reach; reach 0: none): the trees close in toward it, their spacing easing from
+## `spacing` at `reach` m out to `heart_spacing` at it (plans/pinewood-alive.md: thicker toward the
+## heart). `clearings`: [Vector3(x, z, radius)] kept open (sunlit glades).
 func place(polygon: PackedVector2Array, ring: Vector4, count: int, spacing: float, rng_seed: int,
-		allowed: Array[int], fringe: float) -> void:
+		allowed: Array[int], fringe: float, heart := Vector3.ZERO, heart_spacing := 0.0,
+		clearings: Array[Vector3] = []) -> void:
 	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
 	ids.clear()
 	spots.clear()
@@ -372,7 +376,14 @@ func place(polygon: PackedVector2Array, ring: Vector4, count: int, spacing: floa
 		var edge := _to_edge(p, polygon, ring)
 		if edge < 0.0 or (fringe > 0.0 and thin < (1.0 - smoothstep(0.0, fringe, edge)) * 0.85):
 			continue
-		if _crowded(taken, p, spacing):
+		var gap := spacing
+		if heart.z > 0.0 and heart_spacing > 0.0:
+			gap = lerpf(heart_spacing, spacing, smoothstep(0.0, heart.z, p.distance_to(Vector2(heart.x, heart.y))))
+		var open := false
+		for c in clearings:
+			if p.distance_to(Vector2(c.x, c.y)) < c.z:
+				open = true
+		if open or _crowded(taken, p, gap, spacing):
 			continue
 		var at: Variant = _place(terrain, ground, p, 1.0, yaw)
 		if at == null:
@@ -405,12 +416,15 @@ static func _to_edge(p: Vector2, polygon: PackedVector2Array, ring: Vector4) -> 
 	return best
 
 
-static func _crowded(taken: Dictionary[Vector2i, PackedVector2Array], p: Vector2, spacing: float) -> bool:
-	var c := Vector2i((p / spacing).floor())
+## Whether a tree stands within `gap` m of `p` (the trees are filed in `cell` m squares, gap <= cell).
+static func _crowded(taken: Dictionary[Vector2i, PackedVector2Array], p: Vector2, gap: float, cell := -1.0) -> bool:
+	if cell <= 0.0:
+		cell = gap
+	var c := Vector2i((p / cell).floor())
 	for y in range(c.y - 1, c.y + 2):
 		for x in range(c.x - 1, c.x + 2):
 			for q in taken.get(Vector2i(x, y), PackedVector2Array()):
-				if p.distance_squared_to(q) < spacing * spacing:
+				if p.distance_squared_to(q) < gap * gap:
 					return true
 	return false
 

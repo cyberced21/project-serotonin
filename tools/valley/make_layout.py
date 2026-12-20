@@ -74,6 +74,9 @@ FARM_WOOD = [(94, 322), (140, 320), (146, 340), (150, 372), (156, 398), (120, 40
 FARM_KIT = (156, 366)
 FIELD_OAKS = [(94, 300), (150, 300), (154, 414), (98, 414)]
 FOREST = [(236, 6), (330, 6), (330, 466), (246, 466), (236, 330), (226, 230), (224, 150), (212, 80)]
+# the Pinewood's heart (where it's thickest, the oasis in it) and its sunlit clearings (x, z, radius)
+PINE_HEART = (288, 240)
+PINE_CLEARINGS = [(262, 150, 9), (300, 330, 10), (276, 400, 8)]
 CANYON = [(4, 96), (66, 100), (72, 200), (68, 330), (52, 392), (6, 396)]
 # the canyon inside it (BasinGenerator.configure): its floor's height, the mesas (x, z, radius,
 # top), the ramp from the gap down the east wall, and the cave into mesa 1 (x, over the floor, z, r)
@@ -384,7 +387,10 @@ def main():
 
     patches = [
         {"area": "pinewood", "biome": "pinewood", "id": "forest", "name": "Pinewood Trees", "shape": "polygon", "stand": True,
-         "points": [w(p) for p in FOREST], "count": 650, "spacing": 3.5, "fringe": 16, "ground": ["forest"],
+         "points": [w(p) for p in FOREST], "count": 1530, "spacing": 3.2, "fringe": 16, "ground": ["forest"],
+         # thicker toward the heart (plans/pinewood-alive.md): 2 m apart there, 3.2 m from 70 m out, and
+         # three sunlit clearings kept open
+         "heart": w(PINE_HEART) + [70], "heart_spacing": 2.0, "clearings": [w(c[:2]) + [c[2]] for c in PINE_CLEARINGS],
          "items": {"birch": 0.6, "pine": 2.4}, "seed": 4},
         {"area": "goldmeadow", "biome": "goldmeadow", "id": "goldmeadow_wood", "name": "Goldmeadow Wood", "shape": "polygon",
          "stand": True, "farm": True, "kit": w(FARM_KIT), "points": [w(p) for p in FARM_WOOD], "count": 80, "spacing": 4,
