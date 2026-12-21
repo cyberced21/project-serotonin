@@ -13,6 +13,21 @@ const BARE_TEXTURES: Array[int] = [WorldMap.TEX_PATH, WorldMap.TEX_ROAD, WorldMa
 	WorldMap.TEX_PACKED, WorldMap.TEX_COBBLE]  # (and the better roads: plans/road-travel.md)
 const PALETTE := preload("res://materials/node_palette.tres")
 const SWAY := preload("res://shaders/sway_instanced.gdshader")
+## Photo-scanned plants (models/plants/, plans/world-refine.md): their own texture, alpha-cut, swaying.
+const PLANT_PHOTO := preload("res://shaders/plant_photo.gdshader")
+## The old code-made plants each give way to photo-scanned ones (plans/world-refine.md): a layer of
+## one of these models is spread among its plants instead ([models/plants/ name, scale]).
+const PHOTO_SWAP := {
+	"res://models/scenery/grass_tuft.glb": [["grass_medium_01_a", 1.6], ["grass_medium_01_b", 1.8],
+		["grass_medium_01_c", 1.7], ["grass_medium_02_a", 1.6], ["grass_medium_02_b", 1.2],
+		["grass_bermuda_01_patch", 1.4], ["weed_plant_02_a", 1.8], ["weed_plant_02_b", 2.0]],
+	"res://models/scenery/flowers_warm.glb": [["dandelion_01_a", 2.2], ["dandelion_01_b", 2.5],
+		["celandine_01_a", 2.2], ["celandine_01_b", 2.4]],
+	"res://models/scenery/flowers_cool.glb": [["shrub_01_a", 1.4], ["shrub_01_b", 1.5]],
+	"res://models/scenery/fern.glb": [["fern_02_a", 1.5], ["fern_02_b", 1.8], ["moss_01_patch", 1.6]],
+	"res://models/scenery/bush_low.glb": [["shrub_04_a", 3.0], ["shrub_04_b", 3.6], ["nettle_plant_a", 2.8],
+		["nettle_plant_b", 3.2]],
+}
 const CELL := 32.0
 ## Ground lower than this is sand, pond bed or water (keep in sync with the terrain shader's sand_height).
 const SAND_HEIGHT := -0.04
@@ -93,10 +108,32 @@ func _scatter() -> void:
 				cells[key].append(xform)
 				if layer.collide:
 					shapes.append(xform)
-		_build_cells(layer, mesh, cells)
+		var swap: Array = PHOTO_SWAP.get(layer.model.resource_path, [])
+		if swap.is_empty():
+			_build_cells(layer, mesh, cells)
+		else:
+			_build_swapped(layer, swap, cells)
 		if layer.collide:
 			_build_collision(mesh, shapes, layer.collision_size)
 	_finish()
+
+
+## Layer `layer`'s spots shared among its photo plants (PHOTO_SWAP), each the same every run.
+func _build_swapped(layer: ScatterLayer, swap: Array, cells: Dictionary[Vector2i, Array]) -> void:
+	var by: Array = []
+	for v in swap:
+		by.append({} as Dictionary[Vector2i, Array])
+	for key in cells:
+		for xform: Transform3D in cells[key]:
+			var k := absi(hash(Vector2i(roundi(xform.origin.x * 10.0), roundi(xform.origin.z * 10.0)))) % swap.size()
+			var d: Dictionary[Vector2i, Array] = by[k]
+			if not d.has(key):
+				d[key] = []
+			d[key].append(Transform3D(xform.basis.scaled(Vector3.ONE * float(swap[k][1])), xform.origin))
+	for k in swap.size():
+		var mesh := _mesh_of(load("res://models/plants/%s.glb" % swap[k][0]))
+		if mesh != null and not (by[k] as Dictionary).is_empty():
+			_build_cells(layer, mesh, by[k])
 
 
 func _finish() -> void:
@@ -227,7 +264,15 @@ func _keep(at: Vector3, radius: float) -> void:
 func _build_cells(layer: ScatterLayer, mesh: Mesh, cells: Dictionary[Vector2i, Array]) -> void:
 	var material := PaletteMaterial.for_mesh(mesh)  # (weathered stones: the rock material)
 	var dressed := theme != null
-	if PaletteMaterial.has_cards(mesh):
+	var photo := _photo_texture(mesh)
+	if photo != null:
+		dressed = false
+		var plant := ShaderMaterial.new()
+		plant.shader = PLANT_PHOTO
+		plant.set_shader_parameter("albedo_tex", photo)
+		plant.set_shader_parameter("strength", layer.sway)
+		material = plant
+	elif PaletteMaterial.has_cards(mesh):
 		material = PaletteMaterial.FOLIAGE  # leaf cards: their own wind
 	elif layer.sway > 0.0:
 		dressed = false
@@ -295,3 +340,11 @@ static func _mesh_of(model: PackedScene) -> Mesh:
 	var mesh: Mesh = (found[0] as MeshInstance3D).mesh if not found.is_empty() else null
 	inst.free()
 	return mesh
+
+
+## A photo-textured model's colour texture (models/plants/: its material has one), else null.
+static func _photo_texture(mesh: Mesh) -> Texture2D:
+	if mesh == null or mesh.get_surface_count() == 0:
+		return null
+	var m := mesh.surface_get_material(0) as BaseMaterial3D
+	return m.albedo_texture if m != null else null

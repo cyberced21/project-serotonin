@@ -69,6 +69,7 @@ func _run() -> void:
 		["green", Vector3(140, 0, 244), Vector3(140, 4, 200)],
 		["village", Vector3(140, 6, 300), Vector3(140, 4, 214)],
 		["grass_close", Vector3(128, 0, 250), Vector3(120, -1.2, 262)],
+		["forest_floor", Vector3(270, -0.6, 262), Vector3(276, -1.6, 255)],
 		["pinewood", Vector3(262, 0, 270), Vector3(286, 1, 246)],
 		["valley_air", Vector3(160, 110, 540), Vector3(150, 0, 230)],
 		["east_ridge", Vector3(266, 0, 250), Vector3(120, 0, 214)],
