@@ -51,6 +51,12 @@ const LAMP_FADE := 10.0
 ## [0] it's drawn to [1] m away, smaller than [2] to [3] m; bigger, always. Times foliage_distance.
 const DETAIL_REACH := [0.6, 35.0, 2.0, 80.0]
 var _detail_queue: Array[GeometryInstance3D] = []
+## Leaves, grass and swaying scatter stay out of global illumination's picture of the world (its
+## SDF): SDFGI saw a tree's crown as a solid block, and the ground under it went black
+## (plans/lighting-2.md). Anything drawn with one of these shaders, by path.
+const GI_SKIP_SHADERS := ["res://shaders/node_foliage.gdshader", "res://shaders/sway.gdshader",
+		"res://shaders/sway_instanced.gdshader", "res://shaders/grass.gdshader"]
+var _gi_queue: Array[GeometryInstance3D] = []
 
 
 func _ready() -> void:
@@ -94,6 +100,10 @@ func _apply_all() -> void:
 
 
 func _on_node_added(n: Node) -> void:
+	if n is GeometryInstance3D:
+		if _gi_queue.is_empty():
+			_skip_gi_all.call_deferred()  # (once a frame: its mesh and materials are set by then)
+		_gi_queue.append(n)
 	if n is MeshInstance3D:
 		if _detail_queue.is_empty():
 			_reach_details.call_deferred()  # (once a frame: its mesh and place are set by then)
@@ -130,7 +140,8 @@ func _apply_to(n: Node) -> void:
 		env.volumetric_fog_enabled = get_value(&"volumetric_fog")
 		# Global illumination (SDFGI): sunlight bouncing off the ground and walls, so the shade
 		# under trees, in alleys and in the mine is lit by what's round it, not a flat grey.
-		# Heavy, so off in every preset (plans/lighting.md); the sky's ambient steps down under it.
+		# Leaves, grass and scatter are left out of it (GI_SKIP_SHADERS), or crowns black out the
+		# ground under them (plans/lighting-2.md). Heavy, so off in every preset for now.
 		var gi: bool = get_value(&"gi")
 		env.sdfgi_enabled = gi
 		if gi:
@@ -154,6 +165,37 @@ func _apply_to(n: Node) -> void:
 			lamp.distance_fade_begin = LAMP_REACH
 			lamp.distance_fade_length = LAMP_FADE
 		lamp.distance_fade_shadow = LAMP_SHADOW_REACH
+
+
+func _skip_gi_all() -> void:
+	for g in _gi_queue:
+		if is_instance_valid(g):
+			skip_gi(g)
+	_gi_queue.clear()
+
+
+## Leaves `g` out of global illumination if it's foliage (GI_SKIP_SHADERS); true if it did.
+static func skip_gi(g: GeometryInstance3D) -> bool:
+	if g.gi_mode == GeometryInstance3D.GI_MODE_DISABLED:
+		return true
+	var mats: Array[Material] = [g.material_override]
+	var mesh: Mesh = null
+	if g is MeshInstance3D:
+		var mi := g as MeshInstance3D
+		mesh = mi.mesh
+		for i in mi.get_surface_override_material_count():
+			mats.append(mi.get_surface_override_material(i))
+	elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+		mesh = (g as MultiMeshInstance3D).multimesh.mesh
+	if mesh:
+		for s in mesh.get_surface_count():
+			mats.append(mesh.surface_get_material(s))
+	for m in mats:
+		var sm := m as ShaderMaterial
+		if sm and sm.shader and sm.shader.resource_path in GI_SKIP_SHADERS:
+			g.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			return true
+	return false
 
 
 ## Gives the meshes added this frame a draw distance by their size, where they have none.
