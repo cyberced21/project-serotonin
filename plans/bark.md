@@ -29,7 +29,14 @@ the same trunks, C new bark on rounder trunks. Picked: **C for all four**.
 - Check without the game: `blender -b -P tools/blender/render_bark.py -- models TEX_DIR OUT built`.
 - Test: `tools/test_bark.gd`.
 
+- The oak's and starter's trunk tops round over where the limbs leave them (`shoulder`).
+
+## In the game (2026-12-21)
+`tools/bark_shots.gd` takes the pictures (docs/images/bark/) and measures the Pinewood. Four spots,
+1920x1080, main against this, two runs each: about 0.5 ms a frame dearer (0.4-0.6; 15.0-16.5 -> 15.3-17.0 ms,
+61-68 -> 59-65 fps), 2-11% more triangles in view.
+
 ## Open
-- Not seen in the game yet: colours under the game's light, and the Pinewood's frame time (trunks went
-  from about 900-1200 triangles to 2000-3100, before Godot's own LODs).
-- Dropped log items still have the old plain bark.
+- Not played yet.
+- Dropped log items still have the old plain bark, which now stands out beside the trees.
+- From below, a faint line still shows where the oak's trunk ends and its limbs begin.

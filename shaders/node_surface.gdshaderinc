@@ -315,10 +315,13 @@ void fragment() {
 		vec2 bump = texture(bark_normal, buv).rg;
 		if (slice == BIRCH_SLICE && v_detail_pos.y < birch_foot) {
 			// (by the mesh's own height, as `foot`: the stump keeps it, the log doesn't)
-			float ragged = theme_noise(v_detail_pos * vec3(9.0, 4.0, 9.0)) * 0.6 + theme_noise(v_detail_pos * 27.0) * 0.4;
-			float old = 1.0 - smoothstep(-0.1, 0.12, v_detail_pos.y / birch_foot - ragged);
+			// (it climbs its own cracks first, so the edge is torn like bark, not a smudge)
 			buv.z = OAK_SLICE;
-			base = mix(base, texture(bark_albedo, buv).rgb * birch_foot_tint, old);
+			vec3 dark = texture(bark_albedo, buv).rgb;
+			float crack = 1.0 - smoothstep(0.04, 0.3, dark.g);
+			float ragged = 0.15 + theme_noise(v_detail_pos * vec3(7.0, 2.0, 7.0)) * 0.4 + crack * 0.45;
+			float old = 1.0 - smoothstep(-0.04, 0.05, v_detail_pos.y / birch_foot - ragged);
+			base = mix(base, dark * birch_foot_tint, old);
 			bump = mix(bump, texture(bark_normal, buv).rg, old);
 		}
 		base *= albedo.rgb;

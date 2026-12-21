@@ -2181,10 +2181,11 @@ ROUND = 26
 FOOT_RINGS = (0.0, 0.05, 0.12, 0.2, 0.3, 0.42)
 
 
-def round_trunk(rng, sides, r_bottom, r_top, height, bark, flare=0.0, lobes=5, furrows=0.0, **kw):
+def round_trunk(rng, sides, r_bottom, r_top, height, bark, flare=0.0, lobes=5, furrows=0.0, shoulder=False, **kw):
     """ringed_trunk's column (same rings for the axe, lean, sway and lumps) made round: ROUND
     columns run smoothly through its `sides`, wrapped in bark. Its foot swells into `lobes`
-    buttresses (flare: how far, a share of the radius) that die away up the trunk."""
+    buttresses (flare: how far, a share of the radius) that die away up the trunk. shoulder: its top
+    rounds over where the limbs leave it, rather than ending in a flat, sawn-off collar."""
     # (`rng` draws just what the angular trunk always drew, so the crown built after it stays the same)
     same = random.Random()
     same.setstate(rng.getstate())
@@ -2235,6 +2236,11 @@ def round_trunk(rng, sides, r_bottom, r_top, height, bark, flare=0.0, lobes=5, f
             k += (mean - k) * 0.6 * (1.0 - off_axis) * min(max((z - 0.3) / 0.3, 0.0), 1.0)  # (nor thicker one way there)
             ring.append(bm.verts.new((c.x + way.x * k, c.y + way.y * k, z)))
         rings.append(ring)
+    if shoulder:
+        top = [v.co.copy() for v in rings[-1]]
+        c = sum(top, Vector()) / ROUND
+        for share, rise in ((0.93, 0.28), (0.76, 0.52), (0.5, 0.7)):
+            rings.append([bm.verts.new(c + (p - c) * share + UP * rise * r_top) for p in top])
     ends = [bm.faces.new(list(reversed(rings[0]))), bm.faces.new(rings[-1])]
     for f, swatch in zip(ends, (bark[2], bark[0])):
         for loop in f.loops:
@@ -2477,7 +2483,7 @@ def tree_round(name="tree_round", out_dir="designs"):
     up = r.tall  # (everything above the trunk's foot moves up with it)
     out, rise, girth = TREE_SIZE["tree"]
     trunk = round_trunk(rng, 12, 0.24 * girth, 0.15 * girth, lifted(rise)(2.9 + up), STARTER_BARK,
-                         flare=0.3, lean=(0.12 * r.lean * out, 0.05 * r.lean * out), furrows=0.03)
+                         flare=0.3, lean=(0.12 * r.lean * out, 0.05 * r.lean * out), furrows=0.03, shoulder=True)
     make_object("Body_Trunk", add_roots(trunk, rng, 3, 0.24 * girth, 0.35, STARTER_BARK))
     base = (0.1, 0.03, 2.5 + up)
     ends = fan(3, r.spread, 3.5 + up, rng, 0.4)
@@ -2573,7 +2579,7 @@ def oak_spreading(name="oak_spreading", out_dir="designs"):
     up = r.tall
     out, rise, girth = TREE_SIZE["oak"]
     trunk = round_trunk(rng, 12, 0.36 * girth, 0.26 * girth, lifted(rise)(2.4 + up), OAK_BARK,
-                         flare=0.5, lobes=6, lean=(0.08 * out, 0.0), furrows=0.05)
+                         flare=0.5, lobes=6, lean=(0.08 * out, 0.0), furrows=0.05, shoulder=True)
     make_object("Body_Trunk", add_roots(trunk, rng, 5, 0.36 * girth, 0.4, OAK_BARK))
     base = (0, 0, 2.1 + up)
     ends = fan(r.limbs, r.spread, 3.0 + up, rng, 0.5)
