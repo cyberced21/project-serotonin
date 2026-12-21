@@ -25,7 +25,7 @@ hit_layers = ExtResource("v_axe_hit")
 creak_layers = ExtResource("v_trunk_creak")
 land_layers = ExtResource("v_tree_land")
 popup_height = 2.2
-bark_color = Color(0.878, 0.878, 0.89, 1)
+bark_color = Color(0.82, 0.79, 0.75, 1)
 bark_thickness = 0.015
 
 [node name="CollisionShape3D" parent="." index="0"]

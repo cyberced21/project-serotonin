@@ -29,4 +29,4 @@ Asked 2026-12-20: refine the tree models, especially the leaves.
 - Frame time: the green is unchanged (about 10.5 ms). The Pinewood's densest spot is about 2 ms dearer (12.5 → 14.5 ms, 80 → 69 fps). Runs vary by about 1 ms. Turning off anisotropic filtering made no difference, so it stays on.
 
 ## Open
-- Trunks and bark are still the old smooth style.
+- Trunks and bark: done, see plans/bark.md.

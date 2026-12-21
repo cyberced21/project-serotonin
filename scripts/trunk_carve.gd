@@ -153,6 +153,9 @@ var _index: PackedInt32Array
 var _ring_heights: PackedFloat32Array
 var _winding := 1.0  # which way round the triangles go (sign of cross vs the outward normal)
 var _band: Vector2
+var _whole_verts := PackedVector3Array()  # the uncut trunk, a corner a vertex (_build)
+var _whole_normals := PackedVector3Array()
+var _whole_uvs := PackedVector2Array()
 var _bark_uv := Vector2.ZERO  # the bark's own swatch, for the bark round the end grain
 var _stripped := PackedByteArray()  # per vertex, set by _carved_verts(): bark gone there
 var _push := PackedFloat32Array()  # ... and how far in it was carved
@@ -697,16 +700,28 @@ func _carved_verts() -> PackedVector3Array:
 	_push.fill(0.0)
 	if not is_started():
 		return verts
+	# (nothing past the V's lips or the band moves: skip it)
+	var reach_up := 0.0
+	var reach_low := 0.0
+	for b in BINS:
+		reach_up = maxf(reach_up, depth_up[b])
+		reach_low = maxf(reach_low, depth_low[b])
+	var top := maxf(ring + reach_up / SLOPE_UP, _band.y + 0.01) + 0.001
+	var bottom := minf(ring - reach_low / SLOPE_DOWN, _band.x - 0.01) - 0.001
 	for i in verts.size():
 		var v := verts[i]
+		if v.y > top or v.y < bottom:
+			continue
 		var dy := v.y - ring
 		var flat := Vector3(v.x, 0.0, v.z)
 		var r := flat.length()
 		if r < 0.001:
 			continue
 		# bark stripped here? (the blaze's edge torn: each vertex a little in or out of it; only in
-		# the band, whose rings are close enough for a torn edge)
-		var torn := 0.7 + 0.6 * fposmod(sin(float(i) * 12.9898) * 43758.5453, 1.0)
+		# the band, whose rings are close enough for a torn edge; by where it is, not its index, so
+		# the two copies of a vertex on the bark's seam tear alike and leave no crack)
+		var torn := 0.7 + 0.6 * fposmod(sin(roundf(v.x * 500.0) * 12.9898 + roundf(v.y * 500.0) * 78.233
+				+ roundf(v.z * 500.0) * 37.719) * 43758.5453, 1.0)
 		var in_band := v.y >= _band.x - 0.01 and v.y <= _band.y + 0.01
 		var under := in_band and absf(dy) < blaze_toward(flat) * torn
 		var push := _toward(depth_up, flat) - dy * SLOPE_UP if dy > 0.0 else _toward(depth_low, flat) + dy * SLOPE_DOWN
@@ -742,9 +757,33 @@ func _cap_loop(verts: PackedVector3Array) -> PackedVector3Array:
 ## the cut across it facing `cap_up`: the bark round the rings out to in, the same way.
 func _build(verts: PackedVector3Array, index: PackedInt32Array, cap := PackedVector3Array(),
 		cap_up := Vector3.ZERO) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# (the trunk as it grew, corner by corner; only the triangles the axe has touched are worked out)
+	var whole := index.size() == _index.size()
+	if whole and _whole_verts.is_empty():
+		for i in _index:
+			_whole_verts.append(_verts[i])
+			_whole_normals.append(_normals[i])
+			_whole_uvs.append(_uvs[i])
+	var out_verts := _whole_verts.duplicate() if whole else PackedVector3Array()
+	var out_normals := _whole_normals.duplicate() if whole else PackedVector3Array()
+	var out_uvs := _whole_uvs.duplicate() if whole else PackedVector2Array()
+	var out_uv2s := PackedVector2Array()
+	out_verts.resize(index.size())
+	out_normals.resize(index.size())
+	out_uvs.resize(index.size())
+	out_uv2s.resize(index.size())
+	out_uv2s.fill(Vector2.ZERO)
 	for i in range(0, index.size(), 3):
+		var ia := index[i]
+		var ib := index[i + 1]
+		var ic := index[i + 2]
+		if _stripped[ia] + _stripped[ib] + _stripped[ic] == 0 and _push[ia] + _push[ib] + _push[ic] == 0.0:
+			if not whole:
+				for k in 3:
+					out_verts[i + k] = _verts[index[i + k]]
+					out_normals[i + k] = _normals[index[i + k]]
+					out_uvs[i + k] = _uvs[index[i + k]]
+			continue
 		var a := verts[index[i]]
 		var b := verts[index[i + 1]]
 		var c := verts[index[i + 2]]
@@ -760,10 +799,11 @@ func _build(verts: PackedVector3Array, index: PackedInt32Array, cap := PackedVec
 			# the bark keeps the model's smooth normals (flat ones would facet the whole trunk on
 			# the first hit), and so does the wood bared under it; the notch and the bark's torn
 			# edge are flat, so they read crisp
-			st.set_normal(n if cut or edge else _normals[index[i + k]])
-			st.set_uv(uv if uv.x >= 0.0 else _uvs[index[i + k]])
-			st.set_uv2(_ring_uv2(index[i + k], verts[index[i + k]], n.y < -0.05) if cut else Vector2.ZERO)
-			st.add_vertex(verts[index[i + k]])
+			out_verts[i + k] = verts[index[i + k]]
+			out_normals[i + k] = n if cut or edge else _normals[index[i + k]]
+			out_uvs[i + k] = uv if uv.x >= 0.0 else _uvs[index[i + k]]
+			if cut:
+				out_uv2s[i + k] = _ring_uv2(index[i + k], verts[index[i + k]], n.y < -0.05)
 	if cap.size() >= 3:
 		var centre := Vector3.ZERO
 		for p in cap:
@@ -776,8 +816,6 @@ func _build(verts: PackedVector3Array, index: PackedInt32Array, cap := PackedVec
 		# a fan from the centre: the bark (rings < 0) at the rim, the heart in the middle
 		var at_rim := Vector2(-3.0 + bark / t, rings)
 		var at_heart := Vector2(-3.0 - (radius - bark) / t, rings)
-		st.set_normal(cap_up)
-		st.set_uv(_bark_uv)
 		for k in cap.size():
 			var p := cap[k]
 			var q := cap[(k + 1) % cap.size()]
@@ -785,9 +823,19 @@ func _build(verts: PackedVector3Array, index: PackedInt32Array, cap := PackedVec
 			if signf(_face_normal(centre, p, q).dot(cap_up)) * _winding < 0.0:
 				corners = [[centre, at_heart], [q, at_rim], [p, at_rim]]
 			for cn in corners:
-				st.set_uv2(cn[1])
-				st.add_vertex(cn[0])
-	return st.commit()
+				out_verts.append(cn[0])
+				out_normals.append(cap_up)
+				out_uvs.append(_bark_uv)
+				out_uv2s.append(cn[1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = out_verts
+	arrays[Mesh.ARRAY_NORMAL] = out_normals
+	arrays[Mesh.ARRAY_TEX_UV] = out_uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = out_uv2s
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 ## A cut corner's UV2 for the node shader's rings: x = -3 - (how many rings in from the bark it

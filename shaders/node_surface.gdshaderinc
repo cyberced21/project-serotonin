@@ -20,6 +20,19 @@ uniform int detail_layer = -1;
 
 #include "res://shaders/detail.gdshaderinc"
 
+#ifndef ROCK
+// Bark (plans/bark.md): faces whose UV.x is past the palette (>= 2) show a slice of the bark
+// texture (tools/bark_real.py): UV.x = 2.5 + 8 * slice + tiles round the trunk, UV.y = tiles up it
+// (make_models.py bark_uv). Slices: 0 starter, 1 oak, 2 pine, 3 birch.
+global uniform sampler2DArray bark_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2DArray bark_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+const float BIRCH_SLICE = 3.0;
+const float OAK_SLICE = 1.0;
+// How far up a birch its old, dark, cracked foot reaches (m), and how dark it is.
+uniform float birch_foot = 0.75;
+uniform vec3 birch_foot_tint = vec3(0.4, 0.38, 0.37);
+#endif
+
 #ifdef FOLIAGE
 // Leaf cards (tools/blender/make_models.py leafy()): faces whose UV2.x >= 1 show a slice of the
 // cut-out leaf texture (art/textures/leaves.png); UV2 is (1 + slice + u, v) on them, (0, 0) else.
@@ -264,9 +277,54 @@ vec3 tree_rings(float rp, float n) {
 }
 #endif
 
+#ifndef ROCK
+// A normal map's normal (OpenGL, xy only) turned into view space with no tangents in the mesh (a
+// carved trunk has none): the way the UVs run across the pixel gives them. UV.y runs down the
+// texture and the map's green points up it, hence the minus.
+vec3 bark_bump(vec3 n, vec3 p, vec2 uv, vec2 map) {
+	vec3 px = dFdx(p);
+	vec3 py = dFdy(p);
+	vec2 ux = dFdx(uv);
+	vec2 uy = dFdy(uv);
+	vec3 a = cross(py, n);
+	vec3 b = cross(n, px);
+	vec3 t = a * ux.x + b * uy.x;
+	vec3 s = a * ux.y + b * uy.y;
+	float big = max(dot(t, t), dot(s, s));
+	if (big < 1e-20) {
+		return n;  // (no UVs to go by: one point of the texture)
+	}
+	float k = inversesqrt(big) * (dot(px, a) < 0.0 ? -1.0 : 1.0);
+	vec2 m = map * 2.0 - 1.0;
+	return normalize(t * k * m.x - s * k * m.y + n * sqrt(max(1.0 - dot(m, m), 0.05)));
+}
+#endif
+
 void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	vec3 base = texture(palette, UV).rgb * albedo.rgb;
+#ifndef ROCK
+	bool barked = UV.x > 1.5;
+#ifndef FOLIAGE
+	barked = barked && UV2.x > -3.0 + INNER_BARK_RINGS;  // (the notch's faces show their rings)
+#endif
+	if (barked) {
+		float slice = floor((UV.x - 2.0) / 8.0);
+		vec3 buv = vec3(UV.x - 2.5 - 8.0 * slice, UV.y, slice);
+		base = texture(bark_albedo, buv).rgb;
+		vec2 bump = texture(bark_normal, buv).rg;
+		if (slice == BIRCH_SLICE && v_detail_pos.y < birch_foot) {
+			// (by the mesh's own height, as `foot`: the stump keeps it, the log doesn't)
+			float ragged = theme_noise(v_detail_pos * vec3(9.0, 4.0, 9.0)) * 0.6 + theme_noise(v_detail_pos * 27.0) * 0.4;
+			float old = 1.0 - smoothstep(-0.1, 0.12, v_detail_pos.y / birch_foot - ragged);
+			buv.z = OAK_SLICE;
+			base = mix(base, texture(bark_albedo, buv).rgb * birch_foot_tint, old);
+			bump = mix(bump, texture(bark_normal, buv).rg, old);
+		}
+		base *= albedo.rgb;
+		NORMAL = bark_bump(NORMAL, VERTEX, UV, bump);
+	}
+#endif
 #if !defined(FOLIAGE) && !defined(ROCK)
 	if (UV2.x < -3.0 + INNER_BARK_RINGS) {
 		float rp = -UV2.x - 3.0;
@@ -292,12 +350,18 @@ void fragment() {
 		BACKLIGHT = base * translucency;
 		rim *= 0.25;  // (so many cards are seen edge-on that the highlight's rim would gild the crown)
 	} else {
-		base *= DETAIL(UV);
+		if (!barked) {
+			base *= DETAIL(UV);
+		}
 		ALPHA = 1.0;
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
-#else
+#elif defined(ROCK)
 	base *= detail_layer < 0 ? DETAIL(UV) : DETAIL_LAYER(detail_layer);
+#else
+	if (!barked) {
+		base *= detail_layer < 0 ? DETAIL(UV) : DETAIL_LAYER(detail_layer);
+	}
 #endif
 #ifdef ROCK
 	// weathered outside (the baked shade), fresh breaks (alpha 0) clean and a touch brighter
@@ -349,7 +413,7 @@ void fragment() {
 #else
 	// the palette's leaves row takes the leaves' colour; cut wood (the pale wood swatches the axe's
 	// notch and the end grain use, see TrunkCarve) stays as made
-	int row = int(floor(UV.y * 8.0));
+	int row = barked ? -1 : int(floor(UV.y * 8.0));
 	float cut_wood = float(row == 2 && UV.x >= 0.625);
 	if (foot > 0.0) {  // a ragged line of soil, going over to moss here and there
 		float n = theme_noise(v_world * 3.0);

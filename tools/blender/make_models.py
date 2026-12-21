@@ -2148,6 +2148,107 @@ def ringed_trunk(rng, sides, r_bottom, r_top, height, bark, wobble=0.035, flare=
     return bm
 
 
+# Bark (plans/bark.md): the trees' trunks and limbs show a tileable bark texture instead of a
+# palette swatch. Its coordinates are in the same UV layer, out past the palette's 0..1:
+# u = BARK_FROM + BARK_SLOT * slice + tiles round, v = tiles up (node_surface.gdshaderinc). A tile
+# is BARK_TILE metres (tools/bark_real.py). The notch (TrunkCarve) copies them like any UV.
+BARK_FROM = 2.5
+BARK_SLOT = 8.0
+BARK_TILE = (1.0, 2.0)
+
+
+def bark_uv(bark, u, v):
+    return (BARK_FROM + BARK_SLOT * bark[4] + u, v)
+
+
+def bark_wrap(bm, bark, tiles, shift=0.0):
+    """Wraps bark round an upright column on the Z axis: its sides only (the ends keep their paint)."""
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        if abs(f.normal.z) > 0.9:
+            continue
+        c = f.calc_center_median()
+        mid = math.atan2(c.y, c.x) % math.tau
+        for loop in f.loops:
+            a = math.atan2(loop.vert.co.y, loop.vert.co.x)
+            a += math.tau * round((mid - a) / math.tau)
+            loop[uv].uv = bark_uv(bark, max(a / math.tau, 0.0) * tiles, loop.vert.co.z / BARK_TILE[1] + shift)
+
+
+## A tree's trunk has this many columns, and these ring heights (m) under the chopping band, so its
+## outline is round and its foot eases into the ground.
+ROUND = 26
+FOOT_RINGS = (0.0, 0.05, 0.12, 0.2, 0.3, 0.42)
+
+
+def round_trunk(rng, sides, r_bottom, r_top, height, bark, flare=0.0, lobes=5, furrows=0.0, **kw):
+    """ringed_trunk's column (same rings for the axe, lean, sway and lumps) made round: ROUND
+    columns run smoothly through its `sides`, wrapped in bark. Its foot swells into `lobes`
+    buttresses (flare: how far, a share of the radius) that die away up the trunk."""
+    # (`rng` draws just what the angular trunk always drew, so the crown built after it stays the same)
+    same = random.Random()
+    same.setstate(rng.getstate())
+    ringed_trunk(rng, sides, r_bottom, r_top, height, bark, flare=flare, lobes=lobes, furrows=furrows, **kw).free()
+    kw.pop("marks", None)
+    old = ringed_trunk(same, sides, r_bottom, r_top, height, bark, lobes=lobes, **kw)
+    old.verts.ensure_lookup_table()
+    rows = [[v.co.copy() for v in old.verts[k:k + sides]] for k in range(0, len(old.verts), sides)]
+    old.free()
+    own = random.Random(round(rows[5][0].x * 1e6))
+    off = Vector((own.uniform(-50, 50), own.uniform(-50, 50), own.uniform(-50, 50)))
+    turn = own.uniform(0, math.tau)
+    shift = own.random()  # (which bit of the tile it shows)
+    rows = [[Vector((p.x, p.y, z)) for p in rows[0]] for z in FOOT_RINGS] \
+        + [row for row in rows if row[0].z >= CARVE_BAND[0] - 1e-4]
+    tiles = max(round(math.tau * r_bottom / BARK_TILE[0]), 1)  # (whole, so it meets itself)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+    rings = []
+    for row in rows:
+        z = row[0].z
+        c = sum(row, Vector()) / sides
+        radius = [math.hypot(p.x - c.x, p.y - c.y) for p in row]
+        # stood square on its axis up through the axe's band (its lean and sway start above): a
+        # trunk that bulges to one side falls sooner from there than from the others
+        off_axis = min(max((z - CARVE_BAND[1]) / 0.8, 0.0), 1.0)
+        c = c * off_axis
+        ring = []
+        reach = []
+        for i in range(ROUND):
+            a = i * math.tau / ROUND
+            s = i / ROUND * sides
+            j = int(s)
+            t = s - j
+            p0, p1, p2, p3 = (radius[(j + d) % sides] for d in (-1, 0, 1, 2))
+            k = 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t
+                       + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)  # (Catmull-Rom)
+            way = Vector((math.cos(a), math.sin(a), 0.0))
+            lobe = (0.5 + 0.5 * math.cos(lobes * a + turn + 1.2 * noise.noise(way + off))) ** 1.5
+            low = max(1.0 - z / 0.55, 0.0)
+            k *= 1.0 + flare * low ** 2.2 * (0.35 + 1.1 * lobe) + (0.03 + furrows) * (lobe - 0.4) * math.exp(-z * 0.8)
+            k *= 1.0 + 0.02 * noise.noise(Vector((way.x * 3, way.y * 3, z * 2.5)) + off)
+            reach.append((way, k))
+        lop = sum((way * k for way, k in reach), Vector()) * 2.0 / ROUND * (1.0 - off_axis)
+        mean = sum(k for _, k in reach) / ROUND
+        for way, k in reach:
+            k -= way.dot(lop)
+            k += (mean - k) * 0.6 * (1.0 - off_axis) * min(max((z - 0.3) / 0.3, 0.0), 1.0)  # (nor thicker one way there)
+            ring.append(bm.verts.new((c.x + way.x * k, c.y + way.y * k, z)))
+        rings.append(ring)
+    ends = [bm.faces.new(list(reversed(rings[0]))), bm.faces.new(rings[-1])]
+    for f, swatch in zip(ends, (bark[2], bark[0])):
+        for loop in f.loops:
+            loop[uv].uv = swatch_uv(swatch)
+    for lo, hi in zip(rings, rings[1:]):
+        for i in range(ROUND):
+            j = (i + 1) % ROUND
+            f = bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+            for loop, col in zip(f.loops, (i, i + 1, i + 1, i)):
+                loop[uv].uv = bark_uv(bark, col / ROUND * tiles, loop.vert.co.z / BARK_TILE[1] + shift)
+    bm.normal_update()
+    return bm
+
+
 def limb(a, b, r0, r1, rng, bark, sides=6, segments=5, arch=0.14):
     """A tapered branch from point a to point b, as a bmesh in place (not centred). It arches
     rather than running straight: it bows up off the line between its ends by about `arch` of its
@@ -2175,8 +2276,8 @@ def limb(a, b, r0, r1, rng, bark, sides=6, segments=5, arch=0.14):
     for k, p in enumerate(points):
         tangent = (points[min(k + 1, segments)] - points[max(k - 1, 0)]).normalized()
         # carried along from ring to ring, so the tube doesn't twist
-        if normal is None:
-            normal = tangent.orthogonal()
+        if normal is None:  # (its first column underneath, where the bark's seam is out of sight)
+            normal = -UP if len(bark) > 4 and abs(tangent.z) < 0.99 else tangent.orthogonal()
         normal = (normal - tangent * normal.dot(tangent)).normalized()
         binormal = tangent.cross(normal)
         r = r0 + (r1 - r0) * (k / segments) ** 0.8
@@ -2191,6 +2292,20 @@ def limb(a, b, r0, r1, rng, bark, sides=6, segments=5, arch=0.14):
     bm.faces.new(list(reversed(rings[0])))
     bm.faces.new(rings[-1])
     paint(bm, lambda f: strip[column[f]] if f in column else bark[1])
+    if len(bark) > 4:
+        uv = bm.loops.layers.uv.verify()
+        ring_of = {v: (k, i) for k, ring in enumerate(rings) for i, v in enumerate(ring)}
+        round_ = math.tau * (r0 + r1) * 0.5 / BARK_TILE[0]
+        shift = (a.x * 7.3 + b.y * 3.1) % 1.0
+        for f, i in column.items():
+            for loop in f.loops:
+                k, col = ring_of[loop.vert]
+                loop[uv].uv = bark_uv(bark, (col if col == i else i + 1) / sides * round_,
+                                      length * k / segments / BARK_TILE[1] + shift)
+        for f in bm.faces:
+            if f not in column:
+                for loop in f.loops:
+                    loop[uv].uv = bark_uv(bark, 0.1, shift)
     return bm
 
 
@@ -2207,14 +2322,15 @@ def jitter_in_place(bm, amount, rng):
 # a little lean or curve above the chopping band, a few branches, and the canopy as more, smaller
 # clumps on the branch ends.
 
-STARTER_BARK = ("wood.5", "wood.3", "wood.2", "wood.2")
+# (a bark's fifth entry is its slice of the bark texture, art/textures/bark_albedo.jpg: see bark_uv())
+STARTER_BARK = ("wood.5", "wood.3", "wood.2", "wood.2", 0)
 STARTER_LEAVES = ("leaves.5", "leaves.3", "leaves.1", "leaves.4")
-BIRCH_BARK = ("neutral.7", "neutral.6", "neutral.5", "neutral.7")
+BIRCH_BARK = ("neutral.7", "neutral.6", "neutral.5", "neutral.7", 3)
 BIRCH_LEAVES = ("leaves.4", "leaves.3", "leaves.1", "leaves.2")
 BIRCH_TWIGS = ("neutral.2", "neutral.1", "neutral.0", "neutral.2")  # (a birch's branches are dark; only its trunk is white)
-OAK_BARK = ("wood.3", "wood.1", "wood.0", "wood.2")
+OAK_BARK = ("wood.3", "wood.1", "wood.0", "wood.2", 1)
 OAK_LEAVES = ("leaves.3", "leaves.2", "leaves.0", "leaves.1")
-PINE_BARK = ("wood.3", "wood.1", "wood.0", "wood.2")
+PINE_BARK = ("wood.3", "wood.1", "wood.0", "wood.2", 2)
 PINE_NEEDLES = ("leaves.2", "leaves.1", "leaves.0", "leaves.2")
 
 
@@ -2260,12 +2376,15 @@ def add_roots(trunk, rng, count, r_base, reach, bark):
     `count` of them arching out of the flare and down into the ground, `reach` metres out. Kept
     under the chopping band, whose rings the notch reads."""
     mesh = bpy.data.meshes.new("roots")
+    own = random.Random(round(r_base * 1e6) + count + _variant * 101)
     for i in range(count):
         a = i * math.tau / count + rng.uniform(-0.35, 0.35)
         out = Vector((math.cos(a), math.sin(a), 0.0))
         far = r_base + reach * rng.uniform(0.7, 1.2)
-        bm = limb(out * r_base * 0.4 + Vector((0, 0, 0.2)), out * far + Vector((0, 0, -0.2)),
-                  r_base * 0.36, r_base * 0.12, rng, bark, segments=4, arch=0.08)
+        limb(out, out * far, 1.0, 1.0, rng, bark, segments=4).free()  # (as many numbers as roots always drew: the crowns stay as they were)
+        far = r_base + (far - r_base) * 1.25
+        bm = limb(out * r_base * 0.45 + Vector((0, 0, 0.14)), out * far + Vector((0, 0, -0.16)),
+                  r_base * 0.42, r_base * 0.1, own, bark, sides=9, segments=6, arch=0.07)
         for v in bm.verts:
             v.co.z = min(v.co.z, CARVE_BAND[0] - 0.08)
         bm.to_mesh(mesh)
@@ -2334,6 +2453,10 @@ def grow_crown(out, up):
         for v in o.data.vertices:
             p = m @ v.co
             v.co = inv @ Vector((p.x * out, p.y * out, lift(p.z)))
+        for d in o.data.uv_layers[0].data:  # their bark grows with them, not stretched
+            if d.uv.x > 1.5:
+                slot = BARK_FROM + BARK_SLOT * math.floor((d.uv.x - 2.0) / BARK_SLOT)
+                d.uv = (slot + (d.uv.x - slot) * out, d.uv.y * out)
 
 
 def cut_stump(r_bottom, r_top, bark, rng):
@@ -2341,6 +2464,7 @@ def cut_stump(r_bottom, r_top, bark, rng):
     the real cut stump otherwise, see TrunkCarve)."""
     bm = prism(12, r_bottom * 1.1, r_top, 0.4)
     paint(bm, lambda f: "wood.7" if f.normal.z > 0.9 else (bark[1] if rng.random() < 0.6 else bark[3]))
+    bark_wrap(bm, bark, max(round(math.tau * r_bottom / BARK_TILE[0]), 1))
     make_object("Rubble_Stump", bm, (0, 0, 0.2))
 
 
@@ -2352,7 +2476,7 @@ def tree_round(name="tree_round", out_dir="designs"):
     r = recipe(70, tall=(-0.3, 0.0, 0.45), spread=(0.8, 0.95, 1.2), bushy=(0.85, 1.0, 1.18), lean=(0.3, 1.0, 2.2))
     up = r.tall  # (everything above the trunk's foot moves up with it)
     out, rise, girth = TREE_SIZE["tree"]
-    trunk = ringed_trunk(rng, 12, 0.24 * girth, 0.15 * girth, lifted(rise)(2.9 + up), STARTER_BARK,
+    trunk = round_trunk(rng, 12, 0.24 * girth, 0.15 * girth, lifted(rise)(2.9 + up), STARTER_BARK,
                          flare=0.3, lean=(0.12 * r.lean * out, 0.05 * r.lean * out), furrows=0.03)
     make_object("Body_Trunk", add_roots(trunk, rng, 3, 0.24 * girth, 0.35, STARTER_BARK))
     base = (0.1, 0.03, 2.5 + up)
@@ -2397,9 +2521,9 @@ def birch_airy(name="birch_airy", out_dir="designs"):
     top = 4.3 * r.tall
     lean = (0.3 * r.lean, -0.1 * r.lean)
     out, rise, girth = TREE_SIZE["birch"]
-    trunk = ringed_trunk(rng, 10, 0.17 * girth, 0.09 * girth, lifted(rise)(top), BIRCH_BARK,
+    trunk = round_trunk(rng, 10, 0.17 * girth, 0.09 * girth, lifted(rise)(top), BIRCH_BARK,
                          flare=0.15, lobes=4, lean=(lean[0] * out, lean[1] * out), marks=("neutral.1", 0.16))
-    make_object("Body_Trunk", add_roots(trunk, rng, 3, 0.17 * girth, 0.2, ("neutral.4", "neutral.5", "neutral.4", "neutral.6")))
+    make_object("Body_Trunk", add_roots(trunk, rng, 3, 0.17 * girth, 0.2, BIRCH_BARK))
     pairs, ends = [], []
     n = 13
     for i in range(n):
@@ -2448,7 +2572,7 @@ def oak_spreading(name="oak_spreading", out_dir="designs"):
     r = recipe(74, tall=(-0.2, 0.0, 0.4), spread=(1.3, 1.6, 1.95), bushy=(0.88, 1.0, 1.15), limbs=(3, 4, 5))
     up = r.tall
     out, rise, girth = TREE_SIZE["oak"]
-    trunk = ringed_trunk(rng, 12, 0.36 * girth, 0.26 * girth, lifted(rise)(2.4 + up), OAK_BARK,
+    trunk = round_trunk(rng, 12, 0.36 * girth, 0.26 * girth, lifted(rise)(2.4 + up), OAK_BARK,
                          flare=0.5, lobes=6, lean=(0.08 * out, 0.0), furrows=0.05)
     make_object("Body_Trunk", add_roots(trunk, rng, 5, 0.36 * girth, 0.4, OAK_BARK))
     base = (0, 0, 2.1 + up)
@@ -2533,7 +2657,7 @@ def pine_classic(name="pine_classic", out_dir="designs"):
     shape = recipe(76, tall=(0.85, 1.0, 1.2), wide=(0.82, 1.0, 1.15))
     lift = lambda z: 2.65 + (z - 2.65) * shape.tall  # (the lowest rim stays put, above the chopping band)
     out, rise, girth = TREE_SIZE["pine"]
-    trunk = ringed_trunk(rng, 10, 0.3 * girth, 0.1 * girth, lifted(rise)(lift(5.45)), PINE_BARK,  # (ends inside the top cone)
+    trunk = round_trunk(rng, 10, 0.3 * girth, 0.1 * girth, lifted(rise)(lift(5.45)), PINE_BARK,  # (ends inside the top cone)
                          flare=0.25, lobes=5, furrows=0.04)
     make_object("Body_Trunk", add_roots(trunk, rng, 4, 0.3 * girth, 0.35, PINE_BARK))
     for i, (r, h, z) in enumerate(((1.9, 1.5, 2.65), (1.6, 1.4, 3.4), (1.25, 1.3, 4.1), (0.9, 1.2, 4.75), (0.5, 1.1, 5.4))):
@@ -3391,6 +3515,7 @@ def canopy_pine(name, seed, height, cones, needles):
             v.co.y *= 1.3
     jitter(bm, 0.05, rng)
     paint(bm, shade_by_normal("wood.2", "wood.1", "wood.0", rng, side_alt="wood.2"))
+    bark_wrap(bm, PINE_BARK, 2, height * 0.37)
     make_object("Trunk", bm, (0, 0, height / 2))
     for i, (r, h, z) in enumerate(cones):
         bm = needle_cone(rng, r, h)
@@ -3412,6 +3537,7 @@ def canopy_birch():
     jitter(bm, 0.03, rng)
     paint(bm, lambda f: "neutral.1" if abs(f.normal.z) < 0.9 and rng.random() < 0.16
           else ("neutral.7" if rng.random() < 0.6 else "neutral.6"))
+    bark_wrap(bm, BIRCH_BARK, 1)
     make_object("Trunk", bm, (0, 0, 2.3))
     pairs, ends = [], []
     for i in range(9):

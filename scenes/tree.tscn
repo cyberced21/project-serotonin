@@ -37,7 +37,7 @@ creak_layers = ExtResource("12_creak_layers")
 fall_layers = ExtResource("13_fall_layers")
 clean_layers = ExtResource("11_clean_layers")
 land_layers = ExtResource("14_land_layers")
-bark_color = Color(0.451, 0.31, 0.2, 1)
+bark_color = Color(0.4, 0.33, 0.265, 1)
 bark_thickness = 0.03
 lingering_rubble = 40
 

@@ -105,7 +105,20 @@ func _test_tree(path: String, bark: float, max_hits: int) -> void:
 	var one: RefCounted = _new(mesh, bark, max_hits)
 	var n_one := _swings_to_fall(one, dir, [LIP], fall_at, max_hits * 3)
 	_check(not one.is_clean(dir), "%s: upper strokes only make a messy V (balance %.2f)" % [name, one.balance(dir)])
-	_check(n_one > max_hits and n_one < max_hits * 2, "%s: ...which takes longer to fell than even a plain chop (%d swings; plain %d, alternating %d)" % [name, n_one, max_hits, n_alt])
+	_check(n_one >= max_hits and n_one < max_hits * 2, "%s: ...which is no quicker to fell than a plain chop (%d swings; plain %d, alternating %d)" % [name, n_one, max_hits, n_alt])
+	# (a slim birch loses only part of a swing by it, so count from every side: never quicker from
+	# any, slower over all of them; and a plain chop is fair, within a swing whichever side you stand)
+	var all_one := 0
+	var all_plain := 0
+	for side in 8:
+		var from := Vector3.RIGHT.rotated(Vector3.UP, side * TAU / 8.0)
+		var a := _swings_to_fall(_new(mesh, bark, max_hits), from, [LIP], fall_at, max_hits * 3)
+		var b := _swings_to_fall(_new(mesh, bark, max_hits), from, [0.0], fall_at, max_hits * 3)
+		_check(a >= b, "%s: one face only is no quicker from side %d (%d swings, plain %d)" % [name, side, a, b])
+		_check(absi(b - max_hits) <= 1, "%s: a plain chop from side %d takes about its count (%d of %d)" % [name, side, b, max_hits])
+		all_one += a
+		all_plain += b
+	_check(all_one > all_plain, "%s: one face only is slower than a plain chop (%d swings over 8 sides, plain %d)" % [name, all_one, all_plain])
 
 	# a plain chop still fells on its last swing
 	var mash: RefCounted = _new(mesh, bark, max_hits)
