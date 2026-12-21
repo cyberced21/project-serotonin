@@ -160,6 +160,8 @@ SMOOTH = [
     # trees: round trunks and limbs, hard cut ends
     ("tree", 70), ("oak", 70), ("birch", 70), ("pine", 70), ("designs/tree_*", 70),
     ("designs/oak_*", 70), ("designs/birch_*", 70), ("designs/pine_*", 70), ("scenery/canopy_*", 70),
+    # the logs they drop
+    ("items/wood", 60), ("items/oak", 60), ("items/birch", 60), ("items/pine", 60),
     # fish and plants
     ("fish/*", 60), ("scenery/bush_*", 60), ("scenery/fern", 60), ("scenery/mushrooms", 60),
     ("scenery/grass_tuft", 60), ("scenery/flowers_*", 60), ("scenery/reeds", 60),
@@ -3284,23 +3286,64 @@ def salmon():
 
 # --- item models (for icons, later maybe for pickups) -----------------------------------------
 
+def cut_log(bark, radius, length, seed, end=("wood.7", "wood.5", "wood.4")):
+    """The log a tree drops, lying down: round, in its tree's own bark (shrunk to fit once round a
+    log this slim), its two sawn ends ringed like the stump's (end: pale wood, the ring lines, the heart)."""
+    rng = seeded(seed)
+    sides = 14
+    off = Vector((rng.uniform(-50, 50), rng.uniform(-50, 50), 0.0))
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+    rows = []
+    for k in range(5):
+        z = (k / 4 - 0.5) * length
+        row = []
+        for i in range(sides):
+            way = Vector((math.cos(i * math.tau / sides), math.sin(i * math.tau / sides), 0.0))
+            lump = noise.noise(way * 1.3 + Vector((0, 0, z * 4)) + off)
+            row.append(bm.verts.new(way * radius * (1.0 - 0.05 * k / 4 + 0.09 * lump) + UP * z))
+        rows.append(row)
+    fit = BARK_TILE[0] / (math.tau * radius)
+    shift = rng.random()
+    for lo, hi in zip(rows, rows[1:]):
+        for i in range(sides):
+            j = (i + 1) % sides
+            f = bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+            for loop, col in zip(f.loops, (i, i + 1, i + 1, i)):
+                loop[uv].uv = bark_uv(bark, col / sides, loop.vert.co.z / BARK_TILE[1] * fit + shift)
+    pale, line, heart = end
+    bands = ((0.93, line), (0.74, pale), (0.68, line), (0.5, pale), (0.44, line), (0.26, pale))  # (each in to this far)
+    for row, up in ((rows[0], False), (rows[-1], True)):
+        c = sum((v.co for v in row), Vector()) / sides
+        rim = [v.co.copy() for v in row]
+        # (its own corners, not the bark's: a sharp sawn edge)
+        ring = [bm.verts.new(p) for p in rim]
+        for share, swatch in bands:
+            inner = [bm.verts.new(c + (p - c) * share) for p in rim]
+            for i in range(sides):
+                j = (i + 1) % sides
+                quad = (ring[i], ring[j], inner[j], inner[i])
+                f = bm.faces.new(quad if up else tuple(reversed(quad)))
+                for loop in f.loops:
+                    loop[uv].uv = swatch_uv(swatch)
+            ring = inner
+        f = bm.faces.new(ring if up else list(reversed(ring)))
+        for loop in f.loops:
+            loop[uv].uv = swatch_uv(heart)
+    bm.normal_update()
+    make_object("Item", bm, rotation=(math.pi / 2, 0, 0.3))  # lying down
+
+
 def log_item():
     reset()
-    rng = seeded(31)
-    bm = prism(6, 0.09, 0.085, 0.42)
-    jitter(bm, 0.05, rng)
-    paint(bm, lambda f: "wood.7" if abs(f.normal.z) > 0.9 else ("wood.3" if rng.random() < 0.6 else "wood.2"))
-    make_object("Item", bm, rotation=(math.pi / 2, 0, 0.3))  # lying down
+    cut_log(STARTER_BARK, 0.09, 0.42, 31)
     export(os.path.join("items", "wood"))
 
 
 def oak_item():
     reset()
+    cut_log(OAK_BARK, 0.12, 0.38, 33)
     rng = seeded(33)
-    bm = prism(6, 0.12, 0.115, 0.38)
-    jitter(bm, 0.05, rng)
-    paint(bm, lambda f: "wood.7" if abs(f.normal.z) > 0.9 else ("wood.2" if rng.random() < 0.6 else "wood.1"))
-    make_object("Item", bm, rotation=(math.pi / 2, 0, 0.3))  # lying down
     # a sprig of oak leaves on top, so it reads apart from an ordinary log
     for i, (x, y) in enumerate(((0.02, 0.02), (0.09, -0.04), (-0.05, -0.06))):
         bm = blob(0.05, rng, jitter_amount=0.15, squash=(1.4, 0.8, 0.3))
@@ -3314,14 +3357,16 @@ def iron_item():
     ore_chunk("iron", 34, ("wood.4", "wood.3"), "wood.4", ("ore.iron", "accent.0"), 0.6, size=0.14)
 
 
-def log_item_variant(name, seed, bark, end_grain, radius=0.09):
+def birch_item():
     reset()
-    rng = seeded(seed)
-    bm = prism(6, radius, radius * 0.95, 0.42)
-    jitter(bm, 0.05, rng)
-    paint(bm, lambda f: end_grain if abs(f.normal.z) > 0.9 else (bark[0] if rng.random() < 0.6 else bark[1]))
-    make_object("Item", bm, rotation=(math.pi / 2, 0, 0.3))  # lying down
-    export(os.path.join("items", name))
+    cut_log(BIRCH_BARK[:4] + (4,), 0.08, 0.42, 35)  # (4: birch with no dark foot)
+    export(os.path.join("items", "birch"))
+
+
+def pine_item():
+    reset()
+    cut_log(PINE_BARK, 0.1, 0.42, 36, end=("wood.6", "wood.4", "wood.3"))
+    export(os.path.join("items", "pine"))
 
 
 def ore_chunk(name, seed, skin, fresh, ore, ore_share, size=0.13):
@@ -3349,8 +3394,8 @@ def ore_chunk(name, seed, skin, fresh, ore, ore_share, size=0.13):
 
 
 def more_items():
-    log_item_variant("birch", 35, ("neutral.7", "neutral.5"), "wood.7", 0.08)
-    log_item_variant("pine", 36, ("wood.1", "wood.2"), "wood.6", 0.1)
+    birch_item()
+    pine_item()
     ore_chunk("coal", 37, ("neutral.3", "neutral.2"), "stone.5", ("ore.coal", "ore.coal"), 0.9)
     ore_chunk("gold", 38, ("wood.3", "wood.2"), "neutral.6", ("ore.gold", "accent.3"), 0.7)
 

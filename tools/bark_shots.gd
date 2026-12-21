@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1600x900 -s res://tools/bark_shots.gd -- --save-root=user://bark_shots --out=<folder>
 ## In the Playground: each species' trunk, its foot and its limbs, then a notch, and the stump and log.
 ##   ... -s res://tools/bark_shots.gd -- --map=valley --save-root=user://bark_shots --wood --out=<folder> [--no-pictures]
+## `--trees=a,b` for just some; `--logs` for just the log items they drop, side by side.
 ## In the valley's Pinewood: four views, each measured for 5 s ("WOOD" lines: fps, ms, 95th
 ## percentile, GPU ms, draws, triangles). Windowed: ask first.
 ## (No game class names: an -s script compiles before the autoloads exist.)
@@ -62,6 +63,9 @@ func _playground() -> void:
 			trees = a.trim_prefix("--trees=").split(",")
 	for n in current_scene.find_children("*", "Label3D", true, false):
 		n.set("visible", false)
+	if "--logs" in OS.get_cmdline_user_args():
+		await _logs(base)
+		return
 	for path: String in trees:
 		var tree := (load("res://scenes/%s.tscn" % path) as PackedScene).instantiate() as Node3D
 		tree.set("required_level", 0)
@@ -95,6 +99,21 @@ func _playground() -> void:
 		await _look(base + toward * 3.0 + Vector3.UP * 1.9, base + Vector3.UP * 0.4 - toward * 0.6, path + "_felled")
 		tree.queue_free()
 		await _wait(0.5)
+
+
+func _logs(at: Vector3) -> void:
+	var n := 0
+	for item: String in ["wood", "oak", "pine", "birch"]:
+		for turned in 2:  # its side, and its sawn end
+			var log := (load("res://models/items/%s.glb" % item) as PackedScene).instantiate() as Node3D
+			current_scene.add_child(log)
+			log.global_position = at + Vector3(0.65 * turned, 0.1, 0.62 * (n - 1.5))
+			log.rotation.y = 1.2 + 1.3 * turned
+			for m in log.find_children("*", "MeshInstance3D", true, false):
+				load("res://scripts/palette_material.gd").call("apply", m)
+		n += 1
+	await _look(at + Vector3(-1.7, 1.3, 0.0), at + Vector3(0.25, 0.0, 0.0), "logs")
+	await _look(at + Vector3(-3.2, 1.6, 1.0), at + Vector3(0.3, 0.3, 0.0), "logs_far")
 
 
 func _wood() -> void:

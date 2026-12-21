@@ -23,7 +23,8 @@ uniform int detail_layer = -1;
 #ifndef ROCK
 // Bark (plans/bark.md): faces whose UV.x is past the palette (>= 2) show a slice of the bark
 // texture (tools/bark_real.py): UV.x = 2.5 + 8 * slice + tiles round the trunk, UV.y = tiles up it
-// (make_models.py bark_uv). Slices: 0 starter, 1 oak, 2 pine, 3 birch.
+// (make_models.py bark_uv). Slices: 0 starter, 1 oak, 2 pine, 3 birch;
+// 4 is birch again without its dark foot, for the little logs it drops.
 global uniform sampler2DArray bark_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2DArray bark_normal : filter_linear_mipmap_anisotropic, repeat_enable;
 const float BIRCH_SLICE = 3.0;
@@ -310,7 +311,7 @@ void fragment() {
 #endif
 	if (barked) {
 		float slice = floor((UV.x - 2.0) / 8.0);
-		vec3 buv = vec3(UV.x - 2.5 - 8.0 * slice, UV.y, slice);
+		vec3 buv = vec3(UV.x - 2.5 - 8.0 * slice, UV.y, min(slice, BIRCH_SLICE));
 		base = texture(bark_albedo, buv).rgb;
 		vec2 bump = texture(bark_normal, buv).rg;
 		if (slice == BIRCH_SLICE && v_detail_pos.y < birch_foot) {

@@ -8,6 +8,7 @@ extends SceneTree
 ## (No game class names: an -s script compiles before the autoloads exist.)
 
 const SLICE := {"tree": 0, "oak": 1, "pine": 2, "birch": 3}
+const LOGS := {"wood": 0, "oak": 1, "pine": 2, "birch": 4}  # (4: birch with no dark foot, or a log on the ground is all foot)
 const BAND := Vector2(0.6, 1.4)
 
 var _fails := 0
@@ -20,6 +21,8 @@ func _initialize() -> void:
 		for v in range(1, 9):
 			_test_look("res://models/variants/%s_v%d.glb" % [tree, v], SLICE[tree])
 		_test_chop("res://models/%s.glb" % tree, SLICE[tree])
+	for item: String in LOGS:
+		_test_log(item, LOGS[item])
 	for name: String in ["bark_albedo", "bark_normal"]:
 		var tex := load("res://art/textures/%s.jpg" % name) as TextureLayered
 		_check(tex != null and tex.get_layers() == 4, name, "has a slice a species")
@@ -32,6 +35,27 @@ func _check(ok: bool, what: String, why: String) -> void:
 	if not ok:
 		_fails += 1
 		print("  FAIL %s: %s" % [what, why])
+
+
+## A dropped log: its tree's bark all round it, sawn ends off the palette, and drawn by the plain
+## palette material (a UV2 or colour layer would hand it to another).
+func _test_log(item: String, slice: int) -> void:
+	var scene := (load("res://models/items/%s.glb" % item) as PackedScene).instantiate()
+	var mesh := (scene.find_child("Item", true, false) as MeshInstance3D).mesh as ArrayMesh
+	scene.free()
+	var barked := 0
+	var ends := 0
+	var other := 0
+	for uv: Vector2 in mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]:
+		if _slice(uv) == slice:
+			barked += 1
+		elif _slice(uv) == -1:
+			ends += 1
+		else:
+			other += 1
+	_check(barked > 50 and ends > 50 and other == 0, "log " + item, "bark %d, ends %d, another tree's bark %d" % [barked, ends, other])
+	_check(load("res://scripts/palette_material.gd").call("for_mesh", mesh) == load("res://materials/node_palette.tres"),
+			"log " + item, "isn't drawn by the palette material")
 
 
 func _trunk(path: String) -> ArrayMesh:

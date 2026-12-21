@@ -25,6 +25,8 @@ the same trunks, C new bark on rounder trunks. Picked: **C for all four**.
 - The background trees' trunks and the regrowing stumps wear it too.
 - `TrunkCarve._build` only works out the triangles the axe has touched: about 2.2-2.5 ms a hit (2.7-3.3 before
   on the old trunks; 5.2-7.8 on the round ones without this). `tools/bench_carve.gd` times it.
+- The logs they drop (`cut_log`): round, their tree's bark shrunk to go once round, ringed sawn ends.
+  Birch logs use slice 4 (birch without the dark foot, or a log on the ground is all foot).
 - `bark_color` (flakes and chips) matches the new bark.
 - Check without the game: `blender -b -P tools/blender/render_bark.py -- models TEX_DIR OUT built`.
 - Test: `tools/test_bark.gd`.
@@ -38,5 +40,5 @@ the same trunks, C new bark on rounder trunks. Picked: **C for all four**.
 
 ## Open
 - Not played yet.
-- Dropped log items still have the old plain bark, which now stands out beside the trees.
+- The dropped logs are checked in Blender and by test_bark, not seen in the game yet (`bark_shots.gd -- --logs`).
 - From below, a faint line still shows where the oak's trunk ends and its limbs begin.
