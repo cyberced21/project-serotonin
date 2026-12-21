@@ -10,7 +10,7 @@ static var _active: SkyLook
 
 @export_group("Day")
 @export var day_top := Color(0.36, 0.47, 0.62)
-@export var day_horizon := Color(0.66, 0.74, 0.78)
+@export var day_horizon := Color(0.64, 0.73, 0.81)
 ## The sun's colour high in the sky (near the horizon it takes the sunrise / sunset light).
 @export var noon_light := Color(1.0, 0.97, 0.92)
 ## The sun's energy at noon, and when low.
@@ -106,12 +106,12 @@ static var _active: SkyLook
 @export_group("Fog")
 ## Distance haze: clear up to fog_begin metres, thickening to fog_haze (0..1, how much of a far
 ## thing it hides) at fog_end; fog_curve > 1 keeps the middle distance clearer.
-@export_range(0.0, 500.0, 5.0) var fog_begin := 140.0
-@export_range(50.0, 2000.0, 10.0) var fog_end := 650.0
-@export_range(0.0, 1.0, 0.01) var fog_haze := 0.7
-@export_range(0.2, 4.0, 0.05) var fog_curve := 1.2
+@export_range(0.0, 500.0, 5.0) var fog_begin := 60.0
+@export_range(50.0, 2000.0, 10.0) var fog_end := 520.0
+@export_range(0.0, 1.0, 0.01) var fog_haze := 0.62
+@export_range(0.2, 4.0, 0.05) var fog_curve := 1.5
 ## How much the haze takes the sky's colour behind it (aerial perspective) rather than a flat tint.
-@export_range(0.0, 1.0, 0.01) var fog_aerial := 0.6
+@export_range(0.0, 1.0, 0.01) var fog_aerial := 0.75
 ## Biomes' extra fog goes no higher than this many times the base.
 @export_range(1.0, 3.0, 0.05) var biome_cap := 1.2
 ## ... and their extra mist no higher than this (the pinewood's thick air catches the light shafts).
