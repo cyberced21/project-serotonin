@@ -65,9 +65,27 @@ scripts/sky_look.gd are the look) and show in the debug menu's Sky tab.
    `gi_mode` disabled as it enters the tree, so SDFGI's picture of the world has no crowns in it.
    (Trunks of individual trees go too: they share the crown's mesh.) Still off in every preset.
 
+## Phase 7: shots and tuning (2026-12-20)
+
+Shots in docs/images/lighting/: `v036` (main), `lighting2`, `lighting2_gi` (12 valley views,
+1280x720, High). tools/lighting_shots.gd takes `--look=`, `--gs=`, `--mood=` overrides and prints
+the biome, ambient and mist at each view.
+
+What the first shots taught:
+- The Pinewood barely answered its ambient: x4 ambient mostly brightened the mist. Under a crown
+  the shade is set by the crowns' own dark undersides and the grade, so the fix is the grade: the
+  Pinewood's `shadow_tint` (1.4, 1.55, 1.4) lifts its darks. Plus the sky's lower half (which
+  lights everything facing down) is a mossy bounce by day (`ground_light`, `ground_bounce`).
+- Contact shade at radius 1.0 / intensity 2.8 blacked out whole crowns: now 0.6 / 2.0, power 1.4,
+  light affect 0.1.
+- Golden hour needed more: low sun 1.15, sunset light (1, 0.62, 0.34), grades warmer.
+- The galaxy at 0.09 didn't show: 0.22.
+
+Frame rate (vsync off, High): green 88 (main) -> 115 -> 101 with GI; Pinewood 83 -> 89 -> 80 with GI.
+
+Pick page: https://claude.ai/artifact/8UysyRBF7mKBbasmDSs9CG (look, GI on High or not, forest shade).
+
 ## Open
 
-- Shots (phase 7) wait for the user's word: tools/lighting_shots.gd now takes valley views
-  (--map=valley); "before" from a worktree at main (.claude/worktrees/lighting-before).
-- With GI on, decide High's default by fps.
-- All numbers are first guesses until seen.
+- Picks: the overall look, GI on in High, the Pinewood's shade.
+- The lake-sunrise view is blocked by a building; move it if it's kept.
