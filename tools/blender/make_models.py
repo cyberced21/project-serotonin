@@ -2484,7 +2484,7 @@ def pine_classic(name="pine_classic", out_dir="designs"):
     shape = recipe(76, tall=(0.85, 1.0, 1.2), wide=(0.82, 1.0, 1.15))
     lift = lambda z: 2.65 + (z - 2.65) * shape.tall  # (the lowest rim stays put, above the chopping band)
     out, rise, girth = TREE_SIZE["pine"]
-    trunk = ringed_trunk(rng, 10, 0.3 * girth, 0.1 * girth, lifted(rise)(lift(5.9)), PINE_BARK,
+    trunk = ringed_trunk(rng, 10, 0.3 * girth, 0.1 * girth, lifted(rise)(lift(5.45)), PINE_BARK,  # (ends inside the top cone)
                          flare=0.25, lobes=5, furrows=0.04)
     make_object("Body_Trunk", add_roots(trunk, rng, 4, 0.3 * girth, 0.35, PINE_BARK))
     for i, (r, h, z) in enumerate(((1.9, 1.5, 2.65), (1.6, 1.4, 3.4), (1.25, 1.3, 4.1), (0.9, 1.2, 4.75), (0.5, 1.1, 5.4))):
