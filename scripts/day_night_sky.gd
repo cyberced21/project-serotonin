@@ -78,7 +78,7 @@ func _update() -> void:
 	if _sky:
 		_sky.set_shader_parameter("top_color", top)
 		_sky.set_shader_parameter("horizon_color", horizon)
-		_sky.set_shader_parameter("ground_color", horizon.darkened(0.5))
+		_sky.set_shader_parameter("ground_color", horizon.darkened(0.5).lerp(look.ground_light, look.ground_bounce * day))
 		_sky.set_shader_parameter("night", night)
 		_sky.set_shader_parameter("cloud_tint", look.sunrise_clouds if morning else look.sunset_clouds)
 		_sky.set_shader_parameter("cloud_tint_amount", dusk * look.clouds_tint)

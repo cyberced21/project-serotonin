@@ -15,9 +15,13 @@ static var _active: SkyLook
 @export var noon_light := Color(1.0, 0.97, 0.92)
 ## The sun's energy at noon, and when low.
 @export_range(0.0, 2.0, 0.01) var noon_energy := 1.25
-@export_range(0.0, 2.0, 0.01) var low_energy := 1.0
+@export_range(0.0, 2.0, 0.01) var low_energy := 1.15
 ## Ambient (sky) light by day: higher lifts the shadows (softer, less contrast).
 @export_range(0.0, 2.0, 0.01) var day_ambient := 0.72
+## The sky's lower half, which lights everything facing down (eaves, crowns' undersides) as if
+## by light bounced off the ground: this mossy colour by day, how much (0 = the old dark ground).
+@export var ground_light := Color(0.5, 0.52, 0.38)
+@export_range(0.0, 1.0, 0.01) var ground_bounce := 0.8
 ## How dark the sun's shadows get by day (1 = full).
 @export_range(0.0, 1.0, 0.01) var shadow_strength := 1.0
 ## The grade by day, away from sunrise and sunset: cool shade, faintly warm light (crisp, plans/lighting-2.md).
@@ -46,11 +50,11 @@ static var _active: SkyLook
 @export var sunrise_top := Color(0.42, 0.56, 0.74)
 @export var sunrise_horizon := Color(1.0, 0.78, 0.42)
 ## The light on the world, and the clouds' lit side (how much they take it: clouds_tint).
-@export var sunrise_light := Color(1.0, 0.76, 0.46)
+@export var sunrise_light := Color(1.0, 0.72, 0.4)
 @export var sunrise_clouds := Color(1.0, 0.86, 0.6)
 ## The grade: a tint for the darks and one for the brights.
 @export var sunrise_grade_dark := Color(0.95, 0.97, 1.05)
-@export var sunrise_grade_bright := Color(1.06, 1.0, 0.86)
+@export var sunrise_grade_bright := Color(1.08, 1.0, 0.84)
 
 ## Golden hour: how long the sun lingers low (1 = a plain arc; higher keeps it low longer,
 ## with long shadows, while noon stays as high), and how high it climbs before its light turns
@@ -62,10 +66,10 @@ static var _active: SkyLook
 ## Golden-orange going pink: a warm horizon under a lilac top, the light golden (plans/lighting-2.md).
 @export var sunset_top := Color(0.45, 0.38, 0.6)
 @export var sunset_horizon := Color(1.0, 0.6, 0.46)
-@export var sunset_light := Color(1.0, 0.68, 0.44)
+@export var sunset_light := Color(1.0, 0.62, 0.34)
 @export var sunset_clouds := Color(1.0, 0.68, 0.62)
 @export var sunset_grade_dark := Color(0.98, 0.93, 1.04)
-@export var sunset_grade_bright := Color(1.07, 0.98, 0.9)
+@export var sunset_grade_bright := Color(1.1, 0.98, 0.84)
 
 @export_group("Night")
 ## Moonlit and readable: paths and silhouettes show without a lantern; lamps are warm pools.
@@ -83,7 +87,7 @@ static var _active: SkyLook
 @export_range(0.0, 1.0, 0.01) var moon_glow := 0.18
 @export_range(0.0, 0.03, 0.0005) var stars := 0.009
 @export_range(0.0, 0.05, 0.001) var faint_stars := 0.012
-@export_range(0.0, 0.5, 0.01) var milky_way := 0.09
+@export_range(0.0, 0.5, 0.01) var milky_way := 0.22
 ## Lamps, lanterns and lit windows' light: its colour, how bright (times each lamp's own) and how
 ## far it reaches (times each lamp's own range): warm pools against the blue night.
 @export var lamp_color := Color(1.0, 0.64, 0.34)

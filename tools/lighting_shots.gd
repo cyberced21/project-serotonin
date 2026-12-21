@@ -8,6 +8,8 @@ extends SceneTree
 ## Then, vsync off, the frame time on the green and in the Pinewood.
 ## Saves to docs/images/lighting/<out>/. --only=a,b: just those; --no-perf: skip the frame time;
 ## --gi: with global illumination (SDFGI) on.
+## Overrides, for trying numbers: --look=prop:value,... (the SkyLook), --gs=key:value,... (graphics
+## settings), --mood=biome.prop:value,... (a BiomeMood). Values are parsed as GDScript (str_to_var).
 ## Views are in the valley design's frame (tools/valley/make_layout.py: world = local + OFF), as
 ## tools/valley_shots.gd. (No game class names: an -s script compiles before the autoloads exist.)
 
@@ -19,6 +21,9 @@ var out := "res://docs/images/lighting/before"
 var only: PackedStringArray = []
 var perf := true
 var gi := false
+var look_set := ""
+var gs_set := ""
+var mood_set := ""
 
 
 func _initialize() -> void:
@@ -31,6 +36,12 @@ func _initialize() -> void:
 			perf = false
 		elif a == "--gi":
 			gi = true
+		elif a.begins_with("--look="):
+			look_set = a.trim_prefix("--look=")
+		elif a.begins_with("--gs="):
+			gs_set = a.trim_prefix("--gs=")
+		elif a.begins_with("--mood="):
+			mood_set = a.trim_prefix("--mood=")
 	_run.call_deferred()
 
 
@@ -40,6 +51,14 @@ func _run() -> void:
 	root.get_node("GraphicsSettings").call("apply_preset", &"high")
 	if gi:
 		root.get_node("GraphicsSettings").call("set_value", &"gi", true)
+	for kv in _pairs(gs_set):
+		root.get_node("GraphicsSettings").call("set_value", StringName(kv[0]), kv[1])
+	var look: Resource = load("res://scripts/sky_look.gd").call("active")
+	for kv in _pairs(look_set):
+		look.set(kv[0], kv[1])
+	for kv in _pairs(mood_set):
+		var mood: Resource = load("res://data/biomes/%s.tres" % kv[0].get_slice(".", 0))
+		mood.set(kv[0].get_slice(".", 1), kv[1])
 	var t0 := Time.get_ticks_msec()
 	root.get_node("Worlds").call("play_fresh")
 	await process_frame
@@ -78,6 +97,8 @@ func _run() -> void:
 		_eye(s[2], s[3])
 		root.get_node("Biome").call("settle", player.global_position)
 		await _wait(2.0)
+		var env: Environment = player.get_viewport().find_world_3d().environment
+		print("AT %s: biome %s, ambient %.2f, mist %.4f" % [s[0], root.get_node("Biome").get("current"), env.ambient_light_energy, env.volumetric_fog_density])
 		await _shot(s[0])
 
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -102,6 +123,22 @@ func _run() -> void:
 		print("PERF %-18s %5.0f fps  mean %5.2f ms  p99 %5.2f ms" % [s[0], 1000.0 / mean, mean, times[int(times.size() * 0.99)]])
 	print("lighting shots done")
 	quit()
+
+
+## "a:1,b:Color(1,0,0,1)" -> [["a", 1], ["b", Color(1, 0, 0)]] (commas inside brackets kept).
+func _pairs(s: String) -> Array:
+	var out_pairs := []
+	var depth := 0
+	var cur := ""
+	for ch in s + ",":
+		if ch == "," and depth == 0:
+			if cur != "":
+				out_pairs.append([cur.get_slice(":", 0), str_to_var(cur.substr(cur.find(":") + 1))])
+			cur = ""
+			continue
+		depth += 1 if ch == "(" else -1 if ch == ")" else 0
+		cur += ch
+	return out_pairs
 
 
 func _eye(at: Vector3, look: Vector3) -> void:
