@@ -51,6 +51,35 @@ The page mislabelled two road cards; the user confirmed the pictures (pale grave
    with Poly Haven wood, stone and iron materials, in place of flat palette colours.
 6. **Check.** Touched tests, the GPU bench, before/after shots (windowed: ask first).
 
+## Status (2026-12-21)
+
+Phases 1-5 built and committed on `refine`, each checked in game shots (docs/images/refine/before,
+after: `tools/refine_shots.gd`), not played. What changed from the plan as it went:
+
+- **Ground:** the slices' borders now blend by the photos' heights (`blend_height`, `blend_depth`)
+  with wandering cell edges (`cell_wander`), and the old code-drawn `ground_tex` no longer jitters
+  the borders (its nearest-filtered texels drew blocky green squares into dirt). The terrain shader
+  doesn't read `ground_tex` any more; the voxel rock still does.
+- **Field soil** keeps the photo's colour (the palette's gold tinted it orange).
+- **Plants:** Poly Haven's 1k glTF scans are already game LODs (hundreds to a few thousand
+  triangles a plant), so no cards were needed: each scan's plants were split into variants
+  (`models/plants/<id>_<v>.glb`, 19 of them), the shrub rows cut into single shrubs, the lawn grass
+  and moss pieces gathered into tufts. SceneryScatter swaps them in for the old code-made plants
+  (`PHOTO_SWAP`) without touching the map layouts; they're scaled up 1.3-3.6x so they show over the
+  tall grass.
+- **Props:** remodelled in place by `make_village.photo_finish` at export: bevels, and wood
+  (light: wood.4-7, dark: wood.1-3) and stone swatches on photo materials. A vertex-colour tone per
+  part was tried and dropped (it didn't reach Godot reliably).
+- Frame time (noisy, the machine's other load varies): green ~13 ms / Pinewood ~15-16 ms after,
+  vs 16 / 23 ms in the before run; no clear cost either way.
+
+## Open
+
+- Play it: grass density/height, plant sizes, prop wood tones, road edging spacing, all by eye.
+- The photo textures tile at 2-3 m; watch for repetition from afar on big flat roads.
+- Buildings are still the painted Quaternius kit, now beside realistic ground and props.
+- `ground_tex` / tools/make_textures.py ground slices are only used by the voxel rock now.
+
 ## Notes
 
 - Sources (all CC0, polyhaven.com) are not in the repo; the tool's docstring says where to get them.

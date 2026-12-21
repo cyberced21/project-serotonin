@@ -230,6 +230,10 @@ func _edge(r: Dictionary, lvl: int) -> void:
 			next += step
 		walked += seg
 	var sets: Array = []
+	var holder := Node3D.new()  # (one node a road: Edging_<id>, its kinds of piece inside)
+	holder.name = "Edging_%s" % r["id"]
+	add_child(holder)
+	_edging.append(holder)
 	for k in names.size():
 		if places[k].is_empty():
 			continue
@@ -240,10 +244,9 @@ func _edge(r: Dictionary, lvl: int) -> void:
 		for j in places[k].size():
 			mm.set_instance_transform(j, places[k][j])
 		var inst := MultiMeshInstance3D.new()
-		inst.name = "Edging_%s_%s" % [r["id"], names[k]]
+		inst.name = names[k]
 		inst.multimesh = mm
-		add_child(inst)
-		_edging.append(inst)
+		holder.add_child(inst)
 		sets.append([mm, alongs[k], places[k]])
 	if _laying.has(r["id"]):
 		var e: Dictionary = _laying[r["id"]]
