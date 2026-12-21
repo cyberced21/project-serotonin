@@ -32,7 +32,7 @@ global uniform vec4 wind_gust;  // (Wind: a gust's front along the wind, its wid
 uniform float flutter = 0.05;
 uniform float crown_sway = 0.012;
 // How much light comes through backlit leaves.
-uniform float translucency = 0.35;
+uniform float translucency = 0.6;
 varying float v_card;
 #endif
 
