@@ -21,9 +21,12 @@ Asked 2026-12-20: refine the tree models, especially the leaves.
   - The `CARD_*` constants name the slices.
   - `hanging_leaves()` gives the weeping birch (choppable and background) thin dark branches (`BIRCH_TWIGS`) and darker greens.
   - Twigs use cheap tubes (`limbs(sides=, segments=)`).
-- Triangles are about 1.5× before (oak 3.5k → 5.2k, background pine 570 → 1170, background birch 310 → 960).
+- Leaf-card coverage, the real cost, is about 1.3–1.5× before. The first build was 2.3–4× and cost 9 ms a frame in the Pinewood, so the cards were thinned: broadleaf density 6.5, pine 4.2 (cards 0.88 m) on a bigger solid core (0.7), background pine 3.0, bushes 6.0, and 3–5 birch cards per twig.
 - Preview without the game: `blender -b -P tools/blender/render_trees.py -- models art/palette.png art/textures/leaves.png OUT 4`.
 
+## In the game (2026-12-21)
+- Shots are in docs/images/trees/before and docs/images/trees/after, from `tools/lighting_shots.gd --out=...` at 1920×1080. They were moved there afterwards.
+- Frame time: the green is unchanged (about 10.5 ms). The Pinewood's densest spot is about 2 ms dearer (12.5 → 14.5 ms, 80 → 69 fps). Runs vary by about 1 ms. Turning off anisotropic filtering made no difference, so it stays on.
+
 ## Open
-- In-game shots and an fps check in the Pinewood (alpha overdraw is the likely cost).
 - Trunks and bark are still the old smooth style.

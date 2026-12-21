@@ -243,7 +243,7 @@ def leafy(bm, rng, shades, card_size, density, kind=CARD_BROADLEAF, open_bottom=
     total = sum(a for a, _, _ in faces)
     top_z = max(v.co.z for v in bm.verts)
     bottom_z = min(v.co.z for v in bm.verts)
-    shrink = (0.6, 0.6, 0.85) if needle else (0.5, 0.5, 0.5)  # (a big core shows as dark slabs from below)
+    shrink = (0.7, 0.7, 0.88) if needle else (0.5, 0.5, 0.5)  # (a big core shows as dark slabs from below)
     for v in bm.verts:
         v.co = Vector((v.co.x * shrink[0], v.co.y * shrink[1], v.co.z * shrink[2]))
     uv = bm.loops.layers.uv.verify()
@@ -300,7 +300,7 @@ def hanging_leaves(rng, tips, shades, name="Body_Canopy"):
         cards = bm.loops.layers.uv.new("cards")
         way = Vector((g.x - centre.x, g.y - centre.y, 0.0))
         way = way.normalized() if way.length > 1e-4 else Vector((1, 0, 0))
-        for _ in range(rng.randint(5, 7)):
+        for _ in range(rng.randint(3, 5)):
             p = g + Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(-0.25, 0.15)))
             p = p.lerp(Vector((centre.x, centre.y, p.z)), rng.uniform(0.0, 0.45))
             facing = (Matrix.Rotation(rng.uniform(-1.1, 1.1), 3, "Z") @ way).normalized()
@@ -2222,7 +2222,7 @@ def clumps(rng, spots, leaves, name="Body_Canopy", kind=CARD_BROADLEAF):
     small dark core, see leafy())."""
     for i, (r, loc, squash) in enumerate(spots):
         bm = blob(r, rng, jitter_amount=0.2, squash=squash)
-        leafy(bm, rng, leaves, card_size=(0.55 + r * 0.45) * 0.95, density=11.7, kind=kind)
+        leafy(bm, rng, leaves, card_size=(0.55 + r * 0.45) * 0.95, density=6.5, kind=kind)
         spherical_normals(make_object(f"{name}{i}", bm, loc, (0, 0, rng.uniform(0, math.tau))), squash=squash)
 
 
@@ -2538,7 +2538,7 @@ def pine_classic(name="pine_classic", out_dir="designs"):
     for i, (r, h, z) in enumerate(((1.9, 1.5, 2.65), (1.6, 1.4, 3.4), (1.25, 1.3, 4.1), (0.9, 1.2, 4.75), (0.5, 1.1, 5.4))):
         r, h, z = r * shape.wide, h * shape.tall, lift(z)
         bm = needle_cone(rng, r, h, 0.06)
-        leafy(bm, rng, PINE_NEEDLES, card_size=1.05, density=10.0, kind=CARD_NEEDLES, open_bottom=True)
+        leafy(bm, rng, PINE_NEEDLES, card_size=0.88, density=4.2, kind=CARD_NEEDLES, open_bottom=True)
         spherical_normals(make_object(f"Body_Canopy{i}", bm, (0, 0, z), (0, 0, rng.uniform(0, math.tau))),
                           centre=(0, 0, -h * 0.3))
     grow_crown(out, rise)
@@ -3359,7 +3359,7 @@ def bush(name, seed, blobs, shades):
     rng = seeded(seed)
     for i, (loc, r) in enumerate(blobs):
         bm = blob(r, rng, jitter_amount=0.22, squash=(1.0, 1.0, 0.8))
-        leafy(bm, rng, shades, card_size=0.45, density=10.4)
+        leafy(bm, rng, shades, card_size=0.45, density=6.0)
         spherical_normals(make_object(f"Blob{i}", bm, loc), squash=(1.0, 1.0, 0.8))
     merge_all("Bush")
     export(os.path.join("scenery", name))
@@ -3393,7 +3393,7 @@ def canopy_pine(name, seed, height, cones, needles):
     make_object("Trunk", bm, (0, 0, height / 2))
     for i, (r, h, z) in enumerate(cones):
         bm = needle_cone(rng, r, h)
-        leafy(bm, rng, needles, card_size=1.25, density=5.5, kind=CARD_NEEDLES, open_bottom=True)
+        leafy(bm, rng, needles, card_size=1.0, density=3.0, kind=CARD_NEEDLES, open_bottom=True)
         spherical_normals(make_object(f"Cone{i}", bm, (0, 0, z), (0, 0, rng.uniform(0, math.tau))),
                           centre=(0, 0, -h * 0.3))
     merge_all("Pine")
