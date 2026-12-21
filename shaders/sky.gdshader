@@ -22,6 +22,12 @@ uniform float sun_glow = 0.08;
 uniform float sun_glow_low = 0.22;
 // Fraction of sky cells holding a star (lower = fewer).
 uniform float star_amount = 0.004;
+// A second, finer field of faint stars (fraction of its cells), thicker in the galaxy's band.
+uniform float faint_stars = 0.0;
+// The galaxy: a faint pale band of light across the night sky (0 = none).
+uniform float milky_way = 0.0;
+// The moon's wide soft glow (its halo in the air round it).
+uniform float moon_glow = 0.15;
 // Clouds: how much of the sky they cover, how big they are, and how fast they drift (and where).
 uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.45;
 uniform float cloud_scale = 0.9;
@@ -98,7 +104,25 @@ void sky() {
 				vec3 f = fract(p) - 0.5;
 				float star = smoothstep(0.32, 0.05, length(f));
 				float twinkle = 0.65 + 0.35 * sin(TIME * (1.5 + r * 4.0) + r * 60.0);
-				col += vec3(0.85, 0.9, 1.0) * star * twinkle * night * smoothstep(0.0, 0.2, d.y);
+				// a few bright ones, most dim; a few warm, a few blue
+				float r2 = hash(cell + 7.3);
+				float star_bright = 0.45 + 1.4 * r2 * r2 * r2;
+				vec3 tint = mix(vec3(1.0, 0.86, 0.72), vec3(0.78, 0.86, 1.0), hash(cell + 3.1));
+				col += tint * star * star_bright * twinkle * night * smoothstep(0.0, 0.2, d.y);
+			}
+			// the galaxy: a soft band across the sky, mottled, with fine faint stars crowded in it
+			vec3 band_n = normalize(vec3(0.35, 0.42, 0.84));
+			float across = dot(d, band_n);
+			float band = exp(-across * across / 0.03) * smoothstep(0.0, 0.35, d.y);
+			vec2 bp = vec2(atan(d.x, d.z) * 3.0, d.y * 6.0);
+			float mottle = smoothstep(0.35, 0.8, fbm(bp * 1.7));
+			col += vec3(0.55, 0.6, 0.78) * band * mottle * milky_way * night;
+			vec3 q = d * 420.0;
+			vec3 qc = floor(q);
+			float rq = hash(qc + 1.7);
+			if (rq > 1.0 - faint_stars * (1.0 + 3.0 * band)) {
+				float s2 = smoothstep(0.3, 0.0, length(fract(q) - 0.5));
+				col += vec3(0.8, 0.86, 1.0) * s2 * 0.35 * night * smoothstep(0.0, 0.25, d.y);
 			}
 		}
 		// the sun by day, the moon by night
@@ -110,6 +134,7 @@ void sky() {
 			col += (1.0 - night) * (vec3(1.0, 0.95, 0.85) * sun * sun_brightness + LIGHT0_COLOR * halo * sun_halo);
 			col = mix(col, vec3(0.92, 0.94, 1.0), moon * night);
 			col += vec3(0.5, 0.6, 0.9) * halo * 0.15 * night;
+			col += vec3(0.45, 0.55, 0.85) * exp(-a * 5.0) * moon_glow * night;
 		}
 	}
 	COLOR = col;

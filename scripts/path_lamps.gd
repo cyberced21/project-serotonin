@@ -179,7 +179,7 @@ func _process(delta: float) -> void:
 			var ph := float(light.get_instance_id() % 997)
 			var flicker := 1.0 + 0.1 * sin(t * 8.3 + ph) + 0.06 * sin(t * 21.7 + ph * 1.7)
 			light.visible = level > 0.01
-			light.light_energy = level * float(light.get_meta("night_energy", 1.0)) * flicker
+			light.light_energy = DayNightSky.lamp_energy(light, level * flicker)
 	_first = false
 	_place_crackle()
 

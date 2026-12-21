@@ -120,7 +120,7 @@ func _process(delta: float) -> void:
 		for l in _lights:
 			var ph := float(l.get_instance_id() % 997)
 			var flicker := 1.0 + 0.1 * sin(t * 8.3 + ph) + 0.06 * sin(t * 21.7 + ph * 1.7)
-			l.light_energy = level * float(l.get_meta("night_energy", 1.0)) * flicker
+			l.light_energy = DayNightSky.lamp_energy(l, level * flicker)
 
 
 func _bed(stream: AudioStream, db: float, at: Vector3, unit: float) -> LoopBed:

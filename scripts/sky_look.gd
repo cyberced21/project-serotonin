@@ -69,15 +69,26 @@ static var _active: SkyLook
 
 @export_group("Night")
 ## Moonlit and readable: paths and silhouettes show without a lantern; lamps are warm pools.
-@export var night_top := Color(0.05, 0.08, 0.17)
-@export var night_horizon := Color(0.15, 0.2, 0.32)
-@export var moon_light := Color(0.66, 0.74, 1.0)
-@export_range(0.0, 1.0, 0.01) var moon_energy := 0.26
-@export_range(0.0, 2.0, 0.01) var night_ambient := 0.3
+@export var night_top := Color(0.025, 0.04, 0.11)
+@export var night_horizon := Color(0.11, 0.16, 0.3)
+@export var moon_light := Color(0.6, 0.72, 1.0)
+@export_range(0.0, 1.0, 0.01) var moon_energy := 0.38
+@export_range(0.0, 2.0, 0.01) var night_ambient := 0.34
 ## Sky brightness at night (the background's energy).
 @export_range(0.0, 1.0, 0.01) var night_sky := 0.5
 @export var night_grade_dark := Color(0.84, 0.92, 1.14)
 @export var night_grade_bright := Color(0.92, 0.98, 1.08)
+## The moon's wide soft glow; stars: how many bright ones (fraction of sky cells), how many faint
+## ones, and the galaxy's band across the sky.
+@export_range(0.0, 1.0, 0.01) var moon_glow := 0.18
+@export_range(0.0, 0.03, 0.0005) var stars := 0.009
+@export_range(0.0, 0.05, 0.001) var faint_stars := 0.012
+@export_range(0.0, 0.5, 0.01) var milky_way := 0.09
+## Lamps, lanterns and lit windows' light: its colour, how bright (times each lamp's own) and how
+## far it reaches (times each lamp's own range): warm pools against the blue night.
+@export var lamp_color := Color(1.0, 0.64, 0.34)
+@export_range(0.5, 3.0, 0.05) var lamp_energy := 1.35
+@export_range(0.5, 2.0, 0.05) var lamp_reach := 1.25
 
 @export_group("Sun")
 ## The disc's angular radius (radians) and brightness.

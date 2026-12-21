@@ -88,6 +88,10 @@ func _update() -> void:
 		_sky.set_shader_parameter("sun_halo_falloff", look.sun_halo_falloff)
 		_sky.set_shader_parameter("sun_glow", look.sun_glow)
 		_sky.set_shader_parameter("sun_glow_low", look.sun_glow_low)
+		_sky.set_shader_parameter("star_amount", look.stars)
+		_sky.set_shader_parameter("faint_stars", look.faint_stars)
+		_sky.set_shader_parameter("milky_way", look.milky_way)
+		_sky.set_shader_parameter("moon_glow", look.moon_glow)
 	if environment:
 		var env := environment.environment
 		env.tonemap_mode = look.tonemapper as Environment.ToneMapper
@@ -133,7 +137,7 @@ func _update() -> void:
 			var light := l as Light3D
 			var ph := float(light.get_instance_id() % 997)
 			var flicker := 1.0 + 0.1 * sin(t * 8.3 + ph) + 0.06 * sin(t * 21.7 + ph * 1.7)
-			light.light_energy = _glow * float(light.get_meta("night_energy", 1.0)) * flicker
+			light.light_energy = lamp_energy(light, _glow * flicker)
 
 
 ## Rebuilds the colour-grading table when the grade (biome tints times the time of day's) moves.
@@ -155,6 +159,12 @@ func _update_grade(env: Environment, look: SkyLook, morning: bool, dusk: float, 
 	env.adjustment_color_correction = ColorGrade.make_lut(shadows, highlights, shape.x, shape.y, shape.z)
 
 
+## A lamp's light at glow `level` (0..1, flicker included): its own night energy times the look's
+## lamp_energy. For every lamp that flickers (here, PathLamps, the tavern).
+static func lamp_energy(light: Light3D, level: float) -> float:
+	return level * float(light.get_meta("night_energy", 1.0)) * SkyLook.active().lamp_energy
+
+
 static func _close(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) < 0.006 and absf(a.g - b.g) < 0.006 and absf(a.b - b.b) < 0.006
 
@@ -173,8 +183,8 @@ static func make_glow(mesh: MeshInstance3D, light := false) -> void:
 	mesh.set_instance_shader_parameter("glow", _glow_for(mesh, glow_level))
 	if light:
 		var omni := OmniLight3D.new()
-		omni.light_color = Color(1.0, 0.72, 0.42)
-		omni.omni_range = 9.0
+		omni.light_color = SkyLook.active().lamp_color
+		omni.omni_range = 9.0 * SkyLook.active().lamp_reach
 		omni.omni_attenuation = 1.3
 		omni.shadow_enabled = GraphicsSettings.get_value(&"light_shadows")
 		omni.set_meta("night_energy", 2.4)
