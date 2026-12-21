@@ -1,10 +1,12 @@
-"""The "real" leaf look's cards (plans/trees.md): twigs of separate, veined, serrated leaves at a
+"""The tree canopies' leaf cards, art/textures/leaves.png (make_textures.py writes it; plans/trees.md): twigs of separate, veined, serrated leaves at a
 believable size, each leaf its own shade and a little yellower or bluer, casting a soft shadow on
 the leaves behind it. RGB around grey (the palette's green multiplies it), alpha cut-out.
 
-    python tools/leaf_real.py OUT.png
+    python tools/leaf_real.py OUT.png    (a preview copy; make_textures.py writes the real one)
 
-Slices top to bottom: 0 broadleaf (the starter tree), 1 pine needles, 2 oak, 3 birch (hanging).
+Slices top to bottom, as make_models.py's CARD_* name them: 0 broadleaf (the starter tree, bushes),
+1 pine needles, 2 oak, 3 birch (hanging from the card's top edge). The other three grow from the
+bottom middle of the card.
 """
 import sys
 
@@ -180,11 +182,15 @@ def soft(a):
     return acc / 9
 
 
-if __name__ == "__main__":
+def leaf_cards():
+    """The four slices, stacked top to bottom, as RGBA bytes (S x 4S)."""
     R = np.random.default_rng
     cards = [broadleaf(R(41)), needles(R(42)), oak(R(43)), birch(R(44))]
     rgb = np.vstack([bleed(c.rgb, c.a) for c in cards])
     a = np.vstack([soft(c.a) for c in cards])
-    img = np.dstack([np.clip(rgb, 0, 1) * 255, a * 255]).astype(np.uint8)
-    Image.fromarray(img, "RGBA").save(sys.argv[1])
+    return np.dstack([np.clip(rgb, 0, 1) * 255, a * 255]).astype(np.uint8)
+
+
+if __name__ == "__main__":
+    Image.fromarray(leaf_cards(), "RGBA").save(sys.argv[1])
     print("wrote", sys.argv[1])

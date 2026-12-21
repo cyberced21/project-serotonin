@@ -202,40 +202,60 @@ def export(name, loose_edges=False):
 
 
 # --- leaf cards -------------------------------------------------------------------------------
-# Valheim-style canopies: a solid, darker inner core with leaf cards round it, small quads that
-# show a cut-out leaf cluster (art/textures/leaves.png, see tools/make_textures.py). A card's
+# Canopies of leaf cards round a small dark core: quads that show a cut-out twig of leaves
+# (art/textures/leaves.png, see tools/leaf_real.py), spread through the depth of a clump with
+# each twig's base toward its middle, so a crown has layers and gaps like a real one. A card's
 # palette colour is in the first UV layer like every face; the second layer, "cards", holds the
-# card's own 0..1 coordinates, offset by 1 + the leaves.png slice (CARD_BROADLEAF / CARD_NEEDLES),
-# so faces with u >= 1 there are cards (node_foliage.gdshader cuts them out) and anything else
-# (0, 0) is solid. Normals point out from the clump's centre, so the canopy lights softly as one.
+# card's own 0..1 coordinates, offset by 1 + the leaves.png slice (CARD_*), so faces with u >= 1
+# there are cards (node_foliage.gdshader cuts them out) and anything else (0, 0) is solid. Normals
+# point out from the clump's centre, so the canopy lights softly as one.
 
-CARD_BROADLEAF = 0
+CARD_BROADLEAF = 0  # (the starter tree, bushes)
 CARD_NEEDLES = 1
+CARD_OAK = 2
+CARD_BIRCH = 3  # (hangs from its top edge: see hanging_leaves)
 
 
-def leafy(bm, rng, shades, card_size, density, kind=CARD_BROADLEAF, core=(0.72, 0.72, 0.72), droop=0.0,
-          open_bottom=False):
-    """Turns a canopy shape into a darker core plus leaf cards spread over its surface.
+def card(bm, uv, cards, p, facing, up, w, h, swatch, kind, hang=False):
+    """One leaf card at p facing `facing`, its image's top toward `up` (the twig's tip; a birch
+    card's twig hangs from its top); `hang` puts p at the card's top edge instead of its middle."""
+    up = (up - facing * up.dot(facing)).normalized()
+    side = up.cross(facing)
+    base = p - up * h if hang else p - up * h * 0.5
+    corners = [base - side * w * 0.5, base + side * w * 0.5, base + side * w * 0.5 + up * h,
+               base - side * w * 0.5 + up * h]
+    face = bm.faces.new([bm.verts.new(c) for c in corners])
+    face.smooth = True
+    for loop, (cu, cv) in zip(face.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        loop[uv].uv = swatch_uv(swatch)
+        loop[cards].uv = (1 + kind + cu * 0.998, cv)
+
+
+def leafy(bm, rng, shades, card_size, density, kind=CARD_BROADLEAF, open_bottom=False):
+    """Turns a canopy shape into a small dark core plus leaf cards spread through it.
     shades: (top, side, bottom, side_alt) swatches; density: cards per m² of the shape's surface;
-    core: how far the shape shrinks (per axis) to become the core; droop: tilts cards downward
-    (pine boughs); open_bottom: drops the core's flat underside (a pine tier, seen from below)."""
+    kind: the leaves.png slice. Broadleaf cards fill the clump's depth, twigs pointing out; pine
+    (CARD_NEEDLES) shoots sit on a tier's surface pointing out from the trunk, the tier shrunk a
+    little for the core. open_bottom: drops the core's flat underside (a pine tier, seen from below)."""
+    needle = kind == CARD_NEEDLES
     bm.normal_update()
     faces = [(f.calc_area(), f.normal.copy(), [v.co.copy() for v in f.verts]) for f in bm.faces]
     total = sum(a for a, _, _ in faces)
     top_z = max(v.co.z for v in bm.verts)
     bottom_z = min(v.co.z for v in bm.verts)
+    shrink = (0.6, 0.6, 0.85) if needle else (0.5, 0.5, 0.5)  # (a big core shows as dark slabs from below)
     for v in bm.verts:
-        v.co = Vector((v.co.x * core[0], v.co.y * core[1], v.co.z * core[2]))
+        v.co = Vector((v.co.x * shrink[0], v.co.y * shrink[1], v.co.z * shrink[2]))
     uv = bm.loops.layers.uv.verify()
     for f in bm.faces:
         f.smooth = True
         for loop in f.loops:
             loop[uv].uv = swatch_uv(shades[2])  # the core: the darkest leaves, seen through gaps
     cards = bm.loops.layers.uv.new("cards")
-    weights = [a for a, _, _ in faces]
     if open_bottom:
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.9], context="FACES_ONLY")
-    for _ in range(max(4, round(total * density))):
+    weights = [a * (1.5 if n.z < -0.3 else 1.0) for a, n, _ in faces]  # more underneath, seen from below
+    for _ in range(max(6, round(total * density))):
         _, n, pts = rng.choices(faces, weights)[0]
         # a random point on that face (fan triangles from its first corner)
         i = rng.randrange(1, len(pts) - 1)
@@ -243,16 +263,20 @@ def leafy(bm, rng, shades, card_size, density, kind=CARD_BROADLEAF, core=(0.72, 
         if a + b > 1:
             a, b = 1 - a, 1 - b
         p = pts[0] + (pts[i] - pts[0]) * a + (pts[i + 1] - pts[0]) * b
-        p += n * rng.uniform(-0.05, 0.12) * card_size
-        rnd = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))
-        facing = (n + rnd * 0.5 + Vector((0, 0, -droop))).normalized()
-        t1 = facing.orthogonal().normalized()
-        t1.rotate(Matrix.Rotation(rng.uniform(0, math.tau), 3, facing))
-        t2 = facing.cross(t1)
-        size = card_size * rng.uniform(0.75, 1.25)
-        corners = [p + (t1 * sx + t2 * sy) * size * 0.5 for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-        face = bm.faces.new([bm.verts.new(c) for c in corners])
-        face.smooth = True
+        if needle:
+            out = Vector((p.x, p.y, 0.0))
+            out = out.normalized() if out.length > 1e-4 else Vector((1, 0, 0))
+            jit = Vector([rng.uniform(-0.3, 0.3) for _ in range(3)])
+            facing = (Vector((0, 0, 0.8)) + out * 0.4 + jit).normalized()
+            up = out + Vector((0, 0, -0.25))  # (shoots angle down a little, out from the trunk)
+        else:
+            p *= rng.uniform(0.62, 1.04)  # through the depth of the clump
+            out = p.normalized() if p.length > 1e-4 else Vector((0, 0, 1))
+            facing = (n + Vector([rng.uniform(-1, 1) for _ in range(3)]) * 0.6).normalized()
+            up = out + Vector((0, 0, 0.3))
+        if abs(up.normalized().dot(facing)) > 0.95:
+            facing = (facing + Vector((0.3, 0.2, 0))).normalized()
+        size = card_size * rng.uniform(0.8, 1.2)
         h = (p.z - bottom_z) / max(top_z - bottom_z, 1e-6)
         if h > 0.7:
             swatch = shades[0]
@@ -260,10 +284,31 @@ def leafy(bm, rng, shades, card_size, density, kind=CARD_BROADLEAF, core=(0.72, 
             swatch = shades[3] if rng.random() < 0.4 else shades[1]
         else:
             swatch = shades[1]
-        for loop, (cu, cv) in zip(face.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-            loop[uv].uv = swatch_uv(swatch)
-            loop[cards].uv = (1 + kind + cu * 0.998, cv)
+        card(bm, uv, cards, p, facing, up, size, size, swatch, kind)
     return bm
+
+
+def hanging_leaves(rng, tips, shades, name="Body_Canopy"):
+    """A birch's leaves: curtains of birch cards (CARD_BIRCH) hanging from each twig tip (world
+    points, built after the crown has grown so they aren't stretched), some further in, turned
+    out from the crown's middle; one object per tip, normals out from the crown's centre."""
+    tips = [Vector(t) for t in tips]
+    centre = sum(tips, Vector()) / len(tips)
+    for i, g in enumerate(tips):
+        bm = bmesh.new()
+        uv = bm.loops.layers.uv.verify()
+        cards = bm.loops.layers.uv.new("cards")
+        way = Vector((g.x - centre.x, g.y - centre.y, 0.0))
+        way = way.normalized() if way.length > 1e-4 else Vector((1, 0, 0))
+        for _ in range(rng.randint(5, 7)):
+            p = g + Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(-0.25, 0.15)))
+            p = p.lerp(Vector((centre.x, centre.y, p.z)), rng.uniform(0.0, 0.45))
+            facing = (Matrix.Rotation(rng.uniform(-1.1, 1.1), 3, "Z") @ way).normalized()
+            up = Vector((0, 0, 1)) + way * rng.uniform(0.0, 0.35)
+            w, h = rng.uniform(0.55, 0.75), rng.uniform(0.8, 1.15)
+            swatch = shades[0] if p.z > centre.z + 0.8 else shades[3] if rng.random() < 0.4 else shades[1]
+            card(bm, uv, cards, p, facing, up, w, h, swatch, CARD_BIRCH, hang=True)
+        spherical_normals(make_object(f"{name}{i}", bm), centre=tuple(centre), squash=(1, 1, 1.6))
 
 
 def spherical_normals(obj, centre=(0, 0, 0), squash=(1, 1, 1)):
@@ -2164,26 +2209,28 @@ def jitter_in_place(bm, amount, rng):
 STARTER_BARK = ("wood.5", "wood.3", "wood.2", "wood.2")
 STARTER_LEAVES = ("leaves.5", "leaves.3", "leaves.1", "leaves.4")
 BIRCH_BARK = ("neutral.7", "neutral.6", "neutral.5", "neutral.7")
-BIRCH_LEAVES = ("leaves.7", "leaves.6", "leaves.4", "leaves.5")
+BIRCH_LEAVES = ("leaves.4", "leaves.3", "leaves.1", "leaves.2")
+BIRCH_TWIGS = ("neutral.2", "neutral.1", "neutral.0", "neutral.2")  # (a birch's branches are dark; only its trunk is white)
 OAK_BARK = ("wood.3", "wood.1", "wood.0", "wood.2")
 OAK_LEAVES = ("leaves.3", "leaves.2", "leaves.0", "leaves.1")
 PINE_BARK = ("wood.3", "wood.1", "wood.0", "wood.2")
 PINE_NEEDLES = ("leaves.2", "leaves.1", "leaves.0", "leaves.2")
 
 
-def clumps(rng, spots, leaves, name="Body_Canopy"):
-    """Canopy clumps: (radius, (x, y, z), squash) each: lumpy leafy blobs (leaf cards round a
-    dark core, see leafy())."""
+def clumps(rng, spots, leaves, name="Body_Canopy", kind=CARD_BROADLEAF):
+    """Canopy clumps: (radius, (x, y, z), squash) each: lumpy leafy blobs (leaf cards through a
+    small dark core, see leafy())."""
     for i, (r, loc, squash) in enumerate(spots):
         bm = blob(r, rng, jitter_amount=0.2, squash=squash)
-        leafy(bm, rng, leaves, card_size=0.55 + r * 0.45, density=4.5)
+        leafy(bm, rng, leaves, card_size=(0.55 + r * 0.45) * 0.95, density=11.7, kind=kind)
         spherical_normals(make_object(f"{name}{i}", bm, loc, (0, 0, rng.uniform(0, math.tau))), squash=squash)
 
 
-def limbs(rng, pairs, bark, name="Body_Limb"):
-    """Branches: (from, to, base radius, tip radius) each."""
+def limbs(rng, pairs, bark, name="Body_Limb", sides=6, segments=5):
+    """Branches: (from, to, base radius, tip radius) each. Thin twigs can take fewer sides and
+    segments (a birch has dozens)."""
     for i, (a, b, r0, r1) in enumerate(pairs):
-        make_object(f"{name}{i}", limb(a, b, r0, r1, rng, bark))
+        make_object(f"{name}{i}", limb(a, b, r0, r1, rng, bark, sides=sides, segments=segments))
 
 
 def fork(rng, branches, reach, r0, count=(2, 3), rise=0.3):
@@ -2340,8 +2387,9 @@ def tree_tiered():
 
 
 def birch_airy(name="birch_airy", out_dir="designs"):
-    """Birch A (picked: the game's birch): a slim white trunk dashed with black, curving gently,
-    and small upright clumps hung along its upper half."""
+    """Birch A (the game's birch): a silver birch. A slim white trunk dashed with black, curving
+    gently; thin dark branches climbing at a slant up its top half, and curtains of small leaves
+    hanging from their twigs (no solid clumps: see hanging_leaves)."""
     reset()
     rng = seeded(72)
     r = recipe(72, tall=(0.85, 1.0, 1.18), lean=(0.3, 1.0, 1.8), bushy=(0.85, 1.0, 1.18), reach=(0.8, 1.0, 1.3))
@@ -2351,23 +2399,23 @@ def birch_airy(name="birch_airy", out_dir="designs"):
     trunk = ringed_trunk(rng, 10, 0.17 * girth, 0.09 * girth, lifted(rise)(top), BIRCH_BARK,
                          flare=0.15, lobes=4, lean=(lean[0] * out, lean[1] * out), marks=("neutral.1", 0.16))
     make_object("Body_Trunk", add_roots(trunk, rng, 3, 0.17 * girth, 0.2, ("neutral.4", "neutral.5", "neutral.4", "neutral.6")))
-    spots = []
-    pairs = []
-    for i, z in enumerate((2.3, 2.6, 2.9, 3.2, 3.5, 3.8)):  # (a tall birch: more of them)
-        z = 1.45 + (z - 1.45) * (top - 1.45) / (4.3 - 1.45)
-        a = i * 2.2 + rng.uniform(-0.3, 0.3)
+    pairs, ends = [], []
+    n = 13
+    for i in range(n):
+        z = 2.0 + (top - 0.15 - 2.0) * i / (n - 1)
+        a = i * 2.4 + rng.uniform(-0.3, 0.3)
         bend = ((z - 1.45) / (top - 1.45)) ** 2
         base = (lean[0] * bend, lean[1] * bend, z)
-        tip = (base[0] + math.cos(a) * 0.4 * r.reach, base[1] + math.sin(a) * 0.4 * r.reach, z + 0.4)
-        pairs.append((base, tip, 0.05, 0.025))
-        spots.append((0.42 * r.bushy, tip, (0.8, 0.8, 1.25)))
-        twigs, tips = fork(rng, [(base, tip)], 0.3, 0.025, count=(1, 2), rise=0.6)
-        pairs += twigs
-        spots += [(0.32 * r.bushy, t, (0.8, 0.8, 1.3)) for t in tips]
-    spots.append((0.5 * r.bushy, (0.32 * r.lean, lean[1], top + 0.25), (0.85, 0.85, 1.3)))
-    limbs(rng, pairs, BIRCH_BARK)
-    clumps(rng, spots, BIRCH_LEAVES)
+        reach = (0.75 - 0.35 * i / n) * r.reach * r.bushy
+        tip = (base[0] + math.cos(a) * reach, base[1] + math.sin(a) * reach, z + reach * 0.8)
+        pairs.append((base, tip, 0.035, 0.015))
+        twigs, tips = fork(rng, [(base, tip)], 0.4, 0.012, count=(3, 4), rise=0.05)
+        limbs(rng, twigs, BIRCH_TWIGS, name=f"Body_LimbTwig{i}_", sides=4, segments=2)
+        ends += [tip] + tips
+    limbs(rng, pairs, BIRCH_TWIGS, sides=5, segments=4)
     grow_crown(out, rise)
+    lift = lifted(rise)
+    hanging_leaves(rng, [(x * out, y * out, lift(z)) for x, y, z in ends], BIRCH_LEAVES)
     join_parts("Body_Limb", "Body_Limbs")
     join_parts("Body_Canopy", "Body_Canopy", 3)
     cut_stump(0.17 * girth, 0.16 * girth, BIRCH_BARK, rng)
@@ -2414,7 +2462,7 @@ def oak_spreading(name="oak_spreading", out_dir="designs"):
     spots += [(1.0 * r.bushy, (0.05, 0.0, 4.25 + up), (1.1, 1.1, 0.8))]
     # (grown this big, the crown wants filling in between the limbs' clumps)
     spots += [(0.75 * r.bushy, (e[0] * 0.55, e[1] * 0.55, e[2] + 0.45), (1.1, 1.1, 0.7)) for e in fan(r.limbs, r.spread, 3.0 + up, rng, 0.5 + math.pi / r.limbs)]
-    clumps(rng, spots, OAK_LEAVES)
+    clumps(rng, spots, OAK_LEAVES, kind=CARD_OAK)
     grow_crown(out, rise)
     join_parts("Body_Limb", "Body_Limbs")
     join_parts("Body_Canopy", "Body_Canopy", 3)
@@ -2438,7 +2486,7 @@ def oak_gnarled():
         spots += [(1.0, (end[0], end[1], end[2] + 0.15), (1.25, 1.25, 0.55))]
     spots.append((1.15, (top[0], top[1], 3.45), (1.3, 1.3, 0.5)))
     limbs(rng, pairs, OAK_BARK)
-    clumps(rng, spots, OAK_LEAVES)
+    clumps(rng, spots, OAK_LEAVES, kind=CARD_OAK)
     export(os.path.join("designs", "oak_gnarled"))
 
 
@@ -2490,8 +2538,7 @@ def pine_classic(name="pine_classic", out_dir="designs"):
     for i, (r, h, z) in enumerate(((1.9, 1.5, 2.65), (1.6, 1.4, 3.4), (1.25, 1.3, 4.1), (0.9, 1.2, 4.75), (0.5, 1.1, 5.4))):
         r, h, z = r * shape.wide, h * shape.tall, lift(z)
         bm = needle_cone(rng, r, h, 0.06)
-        leafy(bm, rng, PINE_NEEDLES, card_size=0.8, density=4.2, kind=CARD_NEEDLES, core=(0.72, 0.72, 0.92),
-              droop=0.5, open_bottom=True)
+        leafy(bm, rng, PINE_NEEDLES, card_size=1.05, density=10.0, kind=CARD_NEEDLES, open_bottom=True)
         spherical_normals(make_object(f"Body_Canopy{i}", bm, (0, 0, z), (0, 0, rng.uniform(0, math.tau))),
                           centre=(0, 0, -h * 0.3))
     grow_crown(out, rise)
@@ -3312,7 +3359,7 @@ def bush(name, seed, blobs, shades):
     rng = seeded(seed)
     for i, (loc, r) in enumerate(blobs):
         bm = blob(r, rng, jitter_amount=0.22, squash=(1.0, 1.0, 0.8))
-        leafy(bm, rng, shades, card_size=0.45, density=4.0, core=(0.75, 0.75, 0.75))
+        leafy(bm, rng, shades, card_size=0.45, density=10.4)
         spherical_normals(make_object(f"Blob{i}", bm, loc), squash=(1.0, 1.0, 0.8))
     merge_all("Bush")
     export(os.path.join("scenery", name))
@@ -3346,8 +3393,7 @@ def canopy_pine(name, seed, height, cones, needles):
     make_object("Trunk", bm, (0, 0, height / 2))
     for i, (r, h, z) in enumerate(cones):
         bm = needle_cone(rng, r, h)
-        leafy(bm, rng, needles, card_size=0.95, density=3.2, kind=CARD_NEEDLES, core=(0.72, 0.72, 0.92), droop=0.5,
-              open_bottom=True)
+        leafy(bm, rng, needles, card_size=1.25, density=5.5, kind=CARD_NEEDLES, open_bottom=True)
         spherical_normals(make_object(f"Cone{i}", bm, (0, 0, z), (0, 0, rng.uniform(0, math.tau))),
                           centre=(0, 0, -h * 0.3))
     merge_all("Pine")
@@ -3356,7 +3402,7 @@ def canopy_pine(name, seed, height, cones, needles):
 
 def canopy_birch():
     """A background birch in the game birch's look (birch_airy): a slim white trunk dashed with
-    black, small upright clumps up its top half; one merged mesh."""
+    black, thin dark branches up its top half hung with curtains of leaves; one merged mesh."""
     reset()
     rng = seeded(61)
     bm = prism(8, 0.16, 0.09, 4.6)
@@ -3366,12 +3412,18 @@ def canopy_birch():
     paint(bm, lambda f: "neutral.1" if abs(f.normal.z) < 0.9 and rng.random() < 0.16
           else ("neutral.7" if rng.random() < 0.6 else "neutral.6"))
     make_object("Trunk", bm, (0, 0, 2.3))
-    spots = [(0.55, (math.cos(i * 2.2) * 0.4, math.sin(i * 2.2) * 0.4, z)) for i, z in enumerate((2.9, 3.4, 3.85, 4.3))]
-    spots.append((0.55, (0.0, 0.0, 4.8)))
-    for i, (r, loc) in enumerate(spots):
-        bm = blob(r, rng, jitter_amount=0.2, squash=(0.8, 0.8, 1.25))
-        leafy(bm, rng, BIRCH_LEAVES, card_size=0.6, density=2.6)
-        spherical_normals(make_object(f"Canopy{i}", bm, loc), squash=(0.8, 0.8, 1.25))
+    pairs, ends = [], []
+    for i in range(9):
+        z = 2.4 + 2.0 * i / 8
+        a = i * 2.4 + rng.uniform(-0.3, 0.3)
+        reach = 0.8 - 0.35 * i / 9
+        tip = (math.cos(a) * reach, math.sin(a) * reach, z + reach * 0.8)
+        pairs.append(((0, 0, z), tip, 0.035, 0.015))
+        twigs, tips = fork(rng, [((0, 0, z), tip)], 0.4, 0.012, count=(2, 3), rise=0.05)
+        limbs(rng, twigs, BIRCH_TWIGS, name=f"Twig{i}_", sides=3, segments=1)
+        ends += [tip] + tips
+    limbs(rng, pairs, BIRCH_TWIGS, name="Limb", sides=4, segments=3)
+    hanging_leaves(rng, ends, BIRCH_LEAVES, name="Canopy")
     merge_all("Birch")
     export(os.path.join("scenery", "canopy_birch"))
 

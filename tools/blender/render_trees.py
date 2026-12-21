@@ -1,9 +1,9 @@
-"""Renders the choppable trees side by side, for picking a leaf look (plans/trees.md): Eevee, a warm
+"""Renders the choppable trees side by side, to check the leaf look without the game (plans/trees.md): Eevee, a warm
 sun, the palette on every face and leaf cards cut out of a leaf texture the way node_foliage does.
 
     blender -b -P tools/blender/render_trees.py -- MODELS_DIR art/palette.png LEAVES_PNG OUT_PREFIX [slices]
 
-MODELS_DIR holds tree.glb, birch.glb, oak.glb, pine.glb (make_models.py's output). LEAVES_PNG is
+MODELS_DIR holds tree.glb, birch.glb, oak.glb, pine.glb (make_models.py output, e.g. models). LEAVES_PNG is
 the leaf texture, its slices stacked top to bottom (`slices` of them, default 2). Writes
 OUT_PREFIX_row.png (all four, mid distance), OUT_PREFIX_close.png (the oak's crown up close) and
 OUT_PREFIX_under.png (looking up into the starter tree's crown) and OUT_PREFIX_birch.png.

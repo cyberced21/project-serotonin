@@ -23,7 +23,9 @@ uniform int detail_layer = -1;
 #ifdef FOLIAGE
 // Leaf cards (tools/blender/make_models.py leafy()): faces whose UV2.x >= 1 show a slice of the
 // cut-out leaf texture (art/textures/leaves.png); UV2 is (1 + slice + u, v) on them, (0, 0) else.
-global uniform sampler2DArray leaf_tex : filter_nearest_mipmap_anisotropic, repeat_disable;
+// The texture is coloured round grey (each leaf its own shade and hue), filtered smoothly so the
+// leaves' outlines stay clean.
+global uniform sampler2DArray leaf_tex : filter_linear_mipmap_anisotropic, repeat_disable;
 // Shared wind (Project Settings > Shader Globals; the grass uses it too).
 global uniform vec2 wind_direction;
 global uniform float wind_strength;
@@ -277,7 +279,7 @@ void fragment() {
 		float slice = floor(UV2.x - 1.0);
 		vec2 cuv = vec2((UV2.x - 1.0 - slice) / 0.998, UV2.y);
 		vec4 leaf = texture(leaf_tex, vec3(cuv, slice));
-		base *= 0.45 + 0.75 * leaf.r;
+		base *= 0.45 + 0.75 * leaf.rgb;
 		// mipmaps thin the cut-outs with distance: fatten them back up
 		float a = leaf.a * (1.0 + clamp(length(VERTEX) / 25.0, 0.0, 1.5));
 		// cards seen edge-on smear into streaks: fade them out (the true face, not the soft normal)
