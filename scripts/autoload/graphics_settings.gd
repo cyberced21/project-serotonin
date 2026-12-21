@@ -29,7 +29,7 @@ const PRESETS := {
 	},
 	&"high": {
 		&"msaa": 4, &"fxaa": false, &"ssao": true, &"ssil": true, &"glow": true,
-		&"volumetric_fog": true, &"gi": false, &"shadow_distance": 140.0, &"shadow_splits": 4,
+		&"volumetric_fog": true, &"gi": true, &"shadow_distance": 140.0, &"shadow_splits": 4,
 		&"shadow_size": 4096, &"soft_shadows": 3, &"grass_density": 1.0, &"foliage_distance": 1.0, &"light_shadows": true,
 	},
 }
@@ -141,7 +141,7 @@ func _apply_to(n: Node) -> void:
 		# Global illumination (SDFGI): sunlight bouncing off the ground and walls, so the shade
 		# under trees, in alleys and in the mine is lit by what's round it, not a flat grey.
 		# Leaves, grass and scatter are left out of it (GI_SKIP_SHADERS), or crowns black out the
-		# ground under them (plans/lighting-2.md). Heavy, so off in every preset for now.
+		# ground under them (plans/lighting-2.md). On in High only (about 10-15% of the frame rate).
 		var gi: bool = get_value(&"gi")
 		env.sdfgi_enabled = gi
 		if gi:
@@ -223,14 +223,15 @@ func _load() -> void:
 		return
 	var p := StringName(cfg.get_value(SECTION, "preset", String(DEFAULT_PRESET)))
 	values = PRESETS[p if PRESETS.has(p) else DEFAULT_PRESET].duplicate()
+	preset = p
+	if PRESETS.has(p):
+		return  # (a named preset takes its values as they are now: High gained GI in lighting 2)
 	for key in values.keys():
 		values[key] = cfg.get_value(SECTION, String(key), values[key])
-	preset = p
-	if p == &"custom" or not PRESETS.has(p):
-		preset = &"custom"
-		for name in PRESET_ORDER:
-			if PRESETS[name] == values:
-				preset = name
+	preset = &"custom"
+	for name in PRESET_ORDER:
+		if PRESETS[name] == values:
+			preset = name
 
 
 func _save() -> void:

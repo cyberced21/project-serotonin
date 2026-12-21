@@ -59,6 +59,11 @@ func _run() -> void:
 		print("FAIL gi skip multimesh")
 		fails += 1
 	mm.free()
+	# GI is on in High only (the user's pick, plans/lighting-2.md)
+	var presets: Dictionary = gs.PRESETS
+	if not presets[&"high"][&"gi"] or presets[&"medium"][&"gi"] or presets[&"low"][&"gi"]:
+		print("FAIL gi presets")
+		fails += 1
 	var lamp := OmniLight3D.new()
 	lamp.set_meta("night_energy", 2.0)
 	var sky: Script = load("res://scripts/day_night_sky.gd")

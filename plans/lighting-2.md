@@ -85,7 +85,11 @@ Frame rate (vsync off, High): green 88 (main) -> 115 -> 101 with GI; Pinewood 83
 
 Pick page: https://claude.ai/artifact/8UysyRBF7mKBbasmDSs9CG (look, GI on High or not, forest shade).
 
-## Open
+## Picks (2026-12-20)
 
-- Picks: the overall look, GI on in High, the Pinewood's shade.
+Keep Lighting 2 as it is; **GI on in High** (Medium and Low off); the Pinewood's shade as is.
+A saved named preset now loads that preset's current values (so High players get GI); only
+Custom keeps per-setting values.
+
+## Open
 - The lake-sunrise view is blocked by a building; move it if it's kept.
