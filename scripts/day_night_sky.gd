@@ -59,10 +59,10 @@ func _update() -> void:
 	if sun:
 		var d := DayNight.day_progress()
 		var across := d if d >= 0.0 else DayNight.night_progress()
-		var elev := sin(PI * across) * max_elevation + 0.04
+		var elev := pow(sin(PI * across), look.golden_linger) * max_elevation + 0.04
 		var yaw := sunrise_yaw + PI * across
 		sun.rotation = Vector3(-elev, yaw, 0.0)
-		var sun_color := tw_light.lerp(look.noon_light, clampf(h * 2.0, 0.0, 1.0))
+		var sun_color := tw_light.lerp(look.noon_light, smoothstep(0.0, look.golden_height, h))
 		sun.light_color = sun_color.lerp(look.moon_light, night).lerp(tw_light, afterglow) * Biome.sun_tint
 		var energy := lerpf(look.low_energy, look.noon_energy, clampf(h * 1.5, 0.0, 1.0))
 		sun.light_energy = lerpf(lerpf(look.moon_energy, look.low_energy, afterglow), energy, day)

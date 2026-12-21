@@ -15,7 +15,7 @@ static var _active: SkyLook
 @export var noon_light := Color(1.0, 0.97, 0.92)
 ## The sun's energy at noon, and when low.
 @export_range(0.0, 2.0, 0.01) var noon_energy := 1.25
-@export_range(0.0, 2.0, 0.01) var low_energy := 0.85
+@export_range(0.0, 2.0, 0.01) var low_energy := 1.0
 ## Ambient (sky) light by day: higher lifts the shadows (softer, less contrast).
 @export_range(0.0, 2.0, 0.01) var day_ambient := 0.72
 ## How dark the sun's shadows get by day (1 = full).
@@ -27,7 +27,7 @@ static var _active: SkyLook
 @export_group("Twilight")
 ## How far the sunrise / sunset colours reach into the day and into the night (fractions of a day;
 ## a day is 20 minutes). The colour is strong for about half of each.
-@export_range(0.01, 0.4, 0.005) var twilight_day_side := 0.12
+@export_range(0.01, 0.4, 0.005) var twilight_day_side := 0.17
 @export_range(0.01, 0.4, 0.005) var twilight_night_side := 0.18
 ## How far the sky's top and horizon go to the twilight palette at its peak.
 @export_range(0.0, 1.0, 0.01) var twilight_top := 0.7
@@ -46,20 +46,26 @@ static var _active: SkyLook
 @export var sunrise_top := Color(0.42, 0.56, 0.74)
 @export var sunrise_horizon := Color(1.0, 0.78, 0.42)
 ## The light on the world, and the clouds' lit side (how much they take it: clouds_tint).
-@export var sunrise_light := Color(1.0, 0.8, 0.5)
+@export var sunrise_light := Color(1.0, 0.76, 0.46)
 @export var sunrise_clouds := Color(1.0, 0.86, 0.6)
 ## The grade: a tint for the darks and one for the brights.
 @export var sunrise_grade_dark := Color(0.95, 0.97, 1.05)
 @export var sunrise_grade_bright := Color(1.06, 1.0, 0.86)
 
+## Golden hour: how long the sun lingers low (1 = a plain arc; higher keeps it low longer,
+## with long shadows, while noon stays as high), and how high it climbs before its light turns
+## from the twilight's gold to noon's white (0..1 of its noon height).
+@export_range(1.0, 2.0, 0.05) var golden_linger := 1.3
+@export_range(0.2, 1.0, 0.05) var golden_height := 0.65
+
 @export_group("Sunset")
-## Clearly pink: rose horizon under a lilac top.
+## Golden-orange going pink: a warm horizon under a lilac top, the light golden (plans/lighting-2.md).
 @export var sunset_top := Color(0.45, 0.38, 0.6)
-@export var sunset_horizon := Color(1.0, 0.58, 0.6)
-@export var sunset_light := Color(1.0, 0.74, 0.66)
-@export var sunset_clouds := Color(1.0, 0.7, 0.76)
+@export var sunset_horizon := Color(1.0, 0.6, 0.46)
+@export var sunset_light := Color(1.0, 0.68, 0.44)
+@export var sunset_clouds := Color(1.0, 0.68, 0.62)
 @export var sunset_grade_dark := Color(0.98, 0.93, 1.04)
-@export var sunset_grade_bright := Color(1.05, 0.96, 0.95)
+@export var sunset_grade_bright := Color(1.07, 0.98, 0.9)
 
 @export_group("Night")
 ## Moonlit and readable: paths and silhouettes show without a lantern; lamps are warm pools.
