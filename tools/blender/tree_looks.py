@@ -87,8 +87,136 @@ def leafy(bm, rng, shades, card_size, density, kind=mm.CARD_BROADLEAF, core=(0.7
     return bm
 
 
-if LOOK != "now":
+# --- real: twig cards through the crown's depth, twigs pointing out, a weeping birch -------------
+
+REAL_BIRCH = ("leaves.4", "leaves.3", "leaves.1", "leaves.2")
+BIRCH_TWIGS = ("neutral.2", "neutral.1", "neutral.0", "neutral.2")  # (the branches are dark, only the trunk is white)
+
+
+def card_quad(bm, uv, cards, p, facing, up, w, h, swatch, kind, hang=False):
+    """One card at p facing `facing`, its image's top toward `up`; `hang` puts p at its top edge."""
+    up = (up - facing * up.dot(facing)).normalized()
+    side = up.cross(facing)
+    base = p - up * h if hang else p - up * h * 0.5
+    corners = [base - side * w * 0.5, base + side * w * 0.5, base + side * w * 0.5 + up * h, base - side * w * 0.5 + up * h]
+    face = bm.faces.new([bm.verts.new(c) for c in corners])
+    face.smooth = True
+    for loop, (cu, cv) in zip(face.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        loop[uv].uv = swatch_uv(swatch)
+        loop[cards].uv = (1 + kind + cu * 0.998, cv)
+
+
+def leafy_real(bm, rng, shades, card_size, density, kind=mm.CARD_BROADLEAF, core=(0.72, 0.72, 0.72), droop=0.0,
+               open_bottom=False):
+    """Twig cards spread through the clump (not just over it), each twig's base toward the middle
+    and its leaves out, round a small dark core; pine shoots point out from the trunk."""
+    needle = kind == mm.CARD_NEEDLES
+    if not needle:
+        kind = 2 if shades == mm.OAK_LEAVES else 0
+    bm.normal_update()
+    faces = [(f.calc_area(), f.normal.copy(), [v.co.copy() for v in f.verts]) for f in bm.faces]
+    total = sum(a for a, _, _ in faces)
+    top_z = max(v.co.z for v in bm.verts)
+    bottom_z = min(v.co.z for v in bm.verts)
+    shrink = (0.6, 0.6, 0.85) if needle else (0.5, 0.5, 0.5)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * shrink[0], v.co.y * shrink[1], v.co.z * shrink[2]))
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        f.smooth = True
+        for loop in f.loops:
+            loop[uv].uv = swatch_uv(shades[2])
+    cards = bm.loops.layers.uv.new("cards")
+    if open_bottom:
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.9], context="FACES_ONLY")
+    weights = [a * (1.5 if n.z < -0.3 else 1.0) for a, n, _ in faces]
+    count = round(total * (10.0 if needle else density * 2.6))
+    for _ in range(max(6, count)):
+        _, n, pts = rng.choices(faces, weights)[0]
+        i = rng.randrange(1, len(pts) - 1)
+        a, b = rng.random(), rng.random()
+        if a + b > 1:
+            a, b = 1 - a, 1 - b
+        p = pts[0] + (pts[i] - pts[0]) * a + (pts[i + 1] - pts[0]) * b
+        if needle:
+            out = Vector((p.x, p.y, 0.0))
+            out = out.normalized() if out.length > 1e-4 else Vector((1, 0, 0))
+            facing = (Vector((0, 0, 1)) * 0.8 + out * 0.4 + Vector([rng.uniform(-0.3, 0.3) for _ in range(3)])).normalized()
+            up = out + Vector((0, 0, -0.25))
+            size = 1.05 * rng.uniform(0.8, 1.2)
+        else:
+            p *= rng.uniform(0.62, 1.04)  # through the depth of the clump
+            out = p.normalized() if p.length > 1e-4 else Vector((0, 0, 1))
+            facing = (n + Vector([rng.uniform(-1, 1) for _ in range(3)]) * 0.6).normalized()
+            up = out + Vector((0, 0, 0.3))
+            size = card_size * 0.95 * rng.uniform(0.8, 1.2)
+        if abs(up.normalized().dot(facing)) > 0.95:
+            facing = (facing + Vector((0.3, 0.2, 0))).normalized()
+        h = (p.z - bottom_z) / max(top_z - bottom_z, 1e-6)
+        swatch = shades[0] if h > 0.7 else (shades[3] if rng.random() < 0.4 else shades[1]) if h > 0.25 else shades[1]
+        card_quad(bm, uv, cards, p, facing, up, size, size, swatch, kind)
+    return bm
+
+
+def birch_real():
+    """A silver birch: the white trunk, light branches climbing at a slant, and curtains of thin
+    twigs hanging from them, small leaves all along (no solid clumps)."""
+    mm.reset()
+    rng = mm.seeded(72)
+    r = mm.recipe(72, tall=(0.85, 1.0, 1.18), lean=(0.3, 1.0, 1.8), bushy=(0.85, 1.0, 1.18), reach=(0.8, 1.0, 1.3))
+    top = 4.3 * r.tall
+    lean = (0.3 * r.lean, -0.1 * r.lean)
+    out, rise, girth = mm.TREE_SIZE["birch"]
+    trunk = mm.ringed_trunk(rng, 10, 0.17 * girth, 0.09 * girth, mm.lifted(rise)(top), mm.BIRCH_BARK,
+                            flare=0.15, lobes=4, lean=(lean[0] * out, lean[1] * out), marks=("neutral.1", 0.16))
+    mm.make_object("Body_Trunk", mm.add_roots(trunk, rng, 3, 0.17 * girth, 0.2,
+                                              ("neutral.4", "neutral.5", "neutral.4", "neutral.6")))
+    pairs, ends = [], []
+    n = 13
+    for i in range(n):
+        z = 2.0 + (top - 0.15 - 2.0) * i / (n - 1)
+        a = i * 2.4 + rng.uniform(-0.3, 0.3)
+        bend = ((z - 1.45) / (top - 1.45)) ** 2
+        base = (lean[0] * bend, lean[1] * bend, z)
+        reach = (0.75 - 0.35 * i / n) * r.reach
+        tip = (base[0] + math.cos(a) * reach, base[1] + math.sin(a) * reach, z + reach * 0.8)
+        pairs.append((base, tip, 0.035, 0.015))
+        twigs, tips = mm.fork(rng, [(base, tip)], 0.4, 0.012, count=(3, 4), rise=0.05)
+        pairs += twigs
+        ends += [tip] + tips
+    mm.limbs(rng, pairs, BIRCH_TWIGS)
+    mm.grow_crown(out, rise)
+    lift = mm.lifted(rise)
+    grown = [Vector((x * out, y * out, lift(z))) for x, y, z in ends]
+    centre = sum(grown, Vector()) / len(grown)
+    for i, g in enumerate(grown):
+        bm = bmesh.new()
+        uv = bm.loops.layers.uv.verify()
+        cards = bm.loops.layers.uv.new("cards")
+        way = Vector((g.x - centre.x, g.y - centre.y, 0.0))
+        way = way.normalized() if way.length > 1e-4 else Vector((1, 0, 0))
+        for k in range(rng.randint(5, 7)):
+            p = g + Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(-0.25, 0.15)))
+            p = p.lerp(Vector((centre.x, centre.y, p.z)), rng.uniform(0.0, 0.45))  # some hang further in
+            facing = (Matrix.Rotation(rng.uniform(-1.1, 1.1), 3, "Z") @ way).normalized()
+            up = Vector((0, 0, 1)) + way * rng.uniform(0.0, 0.35)
+            w, h = rng.uniform(0.55, 0.75), rng.uniform(0.8, 1.15)
+            swatch = REAL_BIRCH[0] if p.z > centre.z + 0.8 else REAL_BIRCH[3] if rng.random() < 0.4 else REAL_BIRCH[1]
+            card_quad(bm, uv, cards, p, facing, up, w, h, swatch, 3, hang=True)
+        obj = mm.make_object(f"Body_Canopy{i}", bm)
+        mm.spherical_normals(obj, centre=tuple(centre), squash=(1, 1, 1.6))
+    mm.join_parts("Body_Limb", "Body_Limbs")
+    mm.join_parts("Body_Canopy", "Body_Canopy", 3)
+    mm.cut_stump(0.17 * girth, 0.16 * girth, mm.BIRCH_BARK, rng)
+    mm.export("birch")
+
+
+builds = [mm.tree, mm.oak, mm.birch, mm.pine]
+if LOOK == "real":
+    mm.leafy = leafy_real
+    builds[2] = birch_real
+elif LOOK != "now":
     mm.leafy = leafy
 os.makedirs(mm.OUT_DIR, exist_ok=True)
-for build in (mm.tree, mm.oak, mm.birch, mm.pine):
+for build in builds:
     build()

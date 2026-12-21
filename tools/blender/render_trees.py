@@ -6,7 +6,7 @@ sun, the palette on every face and leaf cards cut out of a leaf texture the way 
 MODELS_DIR holds tree.glb, birch.glb, oak.glb, pine.glb (make_models.py's output). LEAVES_PNG is
 the leaf texture, its slices stacked top to bottom (`slices` of them, default 2). Writes
 OUT_PREFIX_row.png (all four, mid distance), OUT_PREFIX_close.png (the oak's crown up close) and
-OUT_PREFIX_under.png (looking up into the starter tree's crown).
+OUT_PREFIX_under.png (looking up into the starter tree's crown) and OUT_PREFIX_birch.png.
 """
 import math
 import os
@@ -101,18 +101,23 @@ def foliage_material():
     leaf.interpolation = "Linear"
     leaf.extension = "CLIP"
     L.new(comb.outputs[0], leaf.inputs["Vector"])
-    # base *= card ? 0.45 + 0.75 * leaf.r : 1
-    shade = math_node("ADD", math_node("MULTIPLY", leaf.outputs["Color"], 0.75), 0.45)
-    k = math_node("ADD", math_node("MULTIPLY", math_node("SUBTRACT", shade, 1.0), card), 1.0)
+    # base *= card ? 0.45 + 0.75 * leaf.rgb : 1 (a grey texture tints evenly; a coloured one shifts hue)
+    ma = N.new("ShaderNodeVectorMath")
+    ma.operation = "MULTIPLY_ADD"
+    L.new(leaf.outputs["Color"], ma.inputs[0])
+    ma.inputs[1].default_value = (0.75, 0.75, 0.75)
+    ma.inputs[2].default_value = (0.45, 0.45, 0.45)
+    kmix = N.new("ShaderNodeMix")
+    kmix.data_type = "RGBA"
+    L.new(card, kmix.inputs[0])
+    kmix.inputs[6].default_value = (1, 1, 1, 1)
+    L.new(ma.outputs[0], kmix.inputs[7])
     tint = N.new("ShaderNodeMix")
     tint.data_type = "RGBA"
     tint.blend_type = "MULTIPLY"
     tint.inputs[0].default_value = 1.0
     L.new(pal.outputs["Color"], tint.inputs[6])
-    grey = N.new("ShaderNodeCombineColor")
-    for i in range(3):
-        L.new(k, grey.inputs[i])
-    L.new(grey.outputs[0], tint.inputs[7])
+    L.new(kmix.outputs[2], tint.inputs[7])
     base = tint.outputs[2]
     L.new(base, bsdf.inputs["Base Color"])
     # alpha: 1 on solid faces, the leaf's cut-out on cards, clipped at 0.5
@@ -183,3 +188,5 @@ camera(scene, (6.5, -9.0, 5.5), (3.6, 0.0, 7.0), lens=35)
 shoot(scene, "close")
 camera(scene, (-3.6, -2.6, 1.7), (-5.0, 0.0, 7.0), lens=22)
 shoot(scene, "under")
+camera(scene, (15.5, -8.5, 3.2), (12.0, 0.0, 5.4), lens=40)
+shoot(scene, "birch")
