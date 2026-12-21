@@ -48,9 +48,30 @@ void vertex() {
 	NORMAL = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0));
 }
 
+// The tall meadow (plans/world-refine.md): each blade its own shade (UV.x), a few with straw tips;
+// the clump's flowers and clover (UV2.x: 1 flower head, 2 stalk, 3 clover; UV2.y the colour).
+uniform vec3 straw : source_color = vec3(0.72, 0.64, 0.40);
+uniform float straw_share = 0.28;
+const vec3 FLOWER_COLORS[4] = vec3[](vec3(0.85, 0.84, 0.78), vec3(0.86, 0.70, 0.16), vec3(0.50, 0.38, 0.70), vec3(0.80, 0.42, 0.50));
+
 void fragment() {
-	vec3 c = COLOR.rgb * mix(root_dark, 1.0, UV.y);
-	c = mix(c, c * tip_tint, smoothstep(0.6, 1.0, UV.y));
+	float part = UV2.x;
+	vec3 c;
+	if (part > 2.5) {
+		c = COLOR.rgb * vec3(0.78, 1.0, 0.72);  // clover: a bluer green
+	} else if (part > 1.5) {
+		c = COLOR.rgb * mix(root_dark, 0.9, UV.y);  // flower stalk
+	} else if (part > 0.5) {
+		c = FLOWER_COLORS[int(UV2.y + 0.5)];  // flower head (sRGB-ish; lit like the blades)
+	} else {
+		// a blade: its own shade, darker at the root, warm at the tip; a share go straw-tipped
+		float own = UV.x;
+		c = COLOR.rgb * mix(vec3(0.82, 0.92, 0.80), vec3(1.12, 1.06, 0.86), own);
+		c *= mix(root_dark, 1.0, UV.y);
+		c = mix(c, c * tip_tint, smoothstep(0.6, 1.0, UV.y));
+		float dry = step(1.0 - straw_share, fract(own * 7.31));
+		c = mix(c, straw * (0.75 + 0.4 * own), dry * smoothstep(0.35, 1.0, UV.y) * 0.85);
+	}
 	ALBEDO = c;
 	// straight up on both sides (a double-sided face's back would otherwise point down, dark)
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
