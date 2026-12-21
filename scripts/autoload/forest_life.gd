@@ -428,7 +428,7 @@ func _make_all() -> void:
 		n.scale = Vector3.ONE * 1.2  # (a red squirrel's ~25 cm)
 		add_child(n)
 		for m in n.find_children("*", "MeshInstance3D", true, false):  # (its colours: the palette, as the meadow's)
-			(m as MeshInstance3D).material_override = PaletteMaterial.for_mesh((m as MeshInstance3D).mesh)
+			PaletteMaterial.apply((m as MeshInstance3D))
 		var q := {"node": n}
 		_place_squirrel(q, at)
 		squirrels.append(q)

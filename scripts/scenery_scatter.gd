@@ -264,7 +264,12 @@ func _keep(at: Vector3, radius: float) -> void:
 func _build_cells(layer: ScatterLayer, mesh: Mesh, cells: Dictionary[Vector2i, Array]) -> void:
 	var material := PaletteMaterial.for_mesh(mesh)  # (weathered stones: the rock material)
 	var dressed := theme != null
-	var photo := _photo_texture(mesh)
+	var photo_mesh := PaletteMaterial.photo_mesh(mesh)  # (photo-finished props wear their own)
+	if photo_mesh != null:
+		mesh = photo_mesh
+		material = null
+		dressed = false
+	var photo := _photo_texture(mesh) if photo_mesh == null else null
 	if photo != null:
 		dressed = false
 		var plant := ShaderMaterial.new()

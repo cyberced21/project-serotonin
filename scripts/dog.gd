@@ -219,7 +219,7 @@ func _build_model() -> void:
 	for g in inst.find_children("*", "GeometryInstance3D", true, false):
 		var gi := g as GeometryInstance3D
 		if gi is MeshInstance3D:  # the palette's colours (as Prop does)
-			(gi as MeshInstance3D).material_override = PaletteMaterial.for_mesh((gi as MeshInstance3D).mesh)
+			PaletteMaterial.apply((gi as MeshInstance3D))
 		_surfaces.append(gi)
 		var b := (global_transform.affine_inverse() * gi.global_transform) * gi.get_aabb()  # (in our own space)
 		box = b if first else box.merge(b)
@@ -339,7 +339,7 @@ func _build_lantern(model: Node3D) -> void:
 	socket.add_child(_lantern)
 	for m in _lantern.find_children("*", "MeshInstance3D", true, false):
 		var mesh := m as MeshInstance3D
-		mesh.material_override = PaletteMaterial.for_mesh(mesh.mesh)
+		PaletteMaterial.apply(mesh)
 		if String(mesh.name).begins_with("Lamp"):
 			_lantern_glass.append(mesh)
 	_lantern_light = OmniLight3D.new()

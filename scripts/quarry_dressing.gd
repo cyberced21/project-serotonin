@@ -141,4 +141,4 @@ func _puddle() -> void:
 		stone.scale = Vector3.ONE * (0.6 + 0.35 * fmod(i * 0.618, 1.0))
 		add_child(stone)
 		for m in stone.find_children("*", "MeshInstance3D", true, false):
-			(m as MeshInstance3D).material_override = PaletteMaterial.for_mesh((m as MeshInstance3D).mesh)
+			PaletteMaterial.apply((m as MeshInstance3D))

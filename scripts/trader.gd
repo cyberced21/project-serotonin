@@ -69,7 +69,7 @@ func _ready() -> void:
 	add_child(_person)
 	for n in [_cart, _person]:
 		for m in (n as Node).find_children("*", "MeshInstance3D", true, false):
-			(m as MeshInstance3D).material_override = PaletteMaterial.for_mesh((m as MeshInstance3D).mesh)
+			PaletteMaterial.apply((m as MeshInstance3D))
 	for part: StringName in [&"WheelL", &"WheelR", &"Horse", &"Head", &"LegFL", &"LegFR", &"LegBL", &"LegBR"]:
 		var n := _cart.find_child(String(part), true, false) as Node3D
 		if n:

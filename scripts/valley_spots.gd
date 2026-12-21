@@ -125,7 +125,7 @@ func _log(s: Dictionary) -> void:
 	model.scale = Vector3.ONE * k
 	model.position = Vector3.UP * -0.03
 	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		m.material_override = PaletteMaterial.for_mesh(m.mesh)  # (its colours, as the Haven's fixture paints it)
+		PaletteMaterial.apply(m)  # (its colours, as the Haven's fixture paints it)
 	body.add_child(model)
 	var seat := Marker3D.new()
 	seat.position = Vector3(0.0, 0.6 * k, 0.0)

@@ -1248,7 +1248,7 @@ func place_lamp(at: Vector3, normal: Vector3) -> Node3D:
 	# the carried lantern's look (scripts/lantern.gd): palette colours, and the glass lit warm
 	for m in lantern.find_children("*", "MeshInstance3D", true, false):
 		var mesh := m as MeshInstance3D
-		mesh.material_override = PaletteMaterial.for_mesh(mesh.mesh)
+		PaletteMaterial.apply(mesh)
 		if String(mesh.name).begins_with("Lamp"):
 			mesh.set_instance_shader_parameter("glow", 1.0)
 	_fit(lantern, 0.3)

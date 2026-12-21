@@ -86,7 +86,7 @@ func _ready() -> void:
 	add_child(_model)
 	if _def.get("palette", false):
 		for m in _model.find_children("*", "MeshInstance3D", true, false):
-			(m as MeshInstance3D).material_override = PaletteMaterial.for_mesh((m as MeshInstance3D).mesh)
+			PaletteMaterial.apply((m as MeshInstance3D))
 	var players := _model.find_children("*", "AnimationPlayer", true, false)
 	_anim = players[0] as AnimationPlayer if not players.is_empty() else null
 	for role in ["graze", "idle", "walk_clip", "run_clip"]:

@@ -252,7 +252,7 @@ func _make_cart() -> void:
 	carter.position = CARTER_AT
 	carter.rotation.y = PI  # (the villagers face +Z too: he looks ahead, the reins in hand)
 	for m in carter.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).material_override = PaletteMaterial.for_mesh((m as MeshInstance3D).mesh)
+		PaletteMaterial.apply((m as MeshInstance3D))
 	_cart.add_child(carter)
 	_seat = Marker3D.new()
 	_seat.name = "Seat"

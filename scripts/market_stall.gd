@@ -20,7 +20,7 @@ func _ready() -> void:
 	add_child(keeper)
 	keeper.position = Vector3(0.3, 0.0, -0.75)  # behind the counter, facing the square
 	for m in keeper.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).material_override = PaletteMaterial.for_mesh((m as MeshInstance3D).mesh)
+		PaletteMaterial.apply((m as MeshInstance3D))
 
 
 ## Shown under the crosshair (player.gd treats anything with interact() like a villager).

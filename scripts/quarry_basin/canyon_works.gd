@@ -320,7 +320,7 @@ func _hang_lantern(parent: Node3D, hook: Vector3, light := true) -> void:
 	parent.add_child(lantern)
 	for m in lantern.find_children("*", "MeshInstance3D", true, false):
 		var mesh := m as MeshInstance3D
-		mesh.material_override = PaletteMaterial.for_mesh(mesh.mesh)
+		PaletteMaterial.apply(mesh)
 		if String(mesh.name).begins_with("Lamp"):
 			mesh.set_instance_shader_parameter("glow", 1.0)
 		mesh.visibility_range_end = FAR
@@ -833,7 +833,7 @@ func _materials() -> void:
 ## The mine kit's pieces in the game's palette (QuarryDressing's PALETTE_PIECES do the same).
 static func _palette(n: Node) -> void:
 	for m in n.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).material_override = PaletteMaterial.for_mesh((m as MeshInstance3D).mesh)
+		PaletteMaterial.apply((m as MeshInstance3D))
 
 
 func _holder(id: StringName) -> ProjectShown:

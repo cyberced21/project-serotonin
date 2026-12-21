@@ -184,7 +184,7 @@ def auto_smooth(angle):
             obj.data.set_sharp_from_angle(angle=math.radians(angle))
 
 
-def export(name, loose_edges=False):
+def export(name, loose_edges=False, photo=False):
     """Writes models/<name>.glb. With `loose_edges` (the breakable rocks), also the Seam_* lines and
     the "cut_mark" vertex colour (see mark_cut). Smooth-shades it first if SMOOTH says so."""
     angle = smooth_angle(name)
@@ -197,7 +197,8 @@ def export(name, loose_edges=False):
     path = os.path.join(OUT_DIR, name + ".glb")
     colours = {"export_vertex_color": "NAME", "export_vertex_color_name": "cut_mark"} if loose_edges else {}
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True,
-                              export_apply=True, export_materials="NONE", use_mesh_edges=loose_edges, **colours)
+                              export_apply=True, export_materials="EXPORT" if photo else "NONE",
+                              use_mesh_edges=loose_edges, **colours)  # (photo: the material names, make_village.photo_finish)
     print("exported", path)
 
 

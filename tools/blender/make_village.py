@@ -25,10 +25,92 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Matrix  # noqa: E402
-from make_models import (OUT_DIR, axe_head_shade, blob, box, bmesh, bpy, export, felling_head, weather_stonework,  # noqa: E402
-                         make_object, paint, prism, reset, Vector)
+from make_models import (OUT_DIR, SWATCHES, axe_head_shade, blob, box, bmesh, bpy, felling_head, weather_stonework,  # noqa: E402
+                         make_object, paint, prism, reset, swatch_uv, Vector)
+from make_models import export as export_plain  # noqa: E402
 
 VILLAGE_DIR = os.path.join(OUT_DIR, "village")
+
+# --- photo finish (plans/world-refine.md) -------------------------------------------------------
+# The props are remodelled for the realistic look: every edge bevelled, and their wood and stone
+# faces (by the palette swatch each was painted) wear the photo materials (materials/refine/
+# prop_wood.tres, prop_stone.tres: tools/make_prop_materials.py) on UVs in metres, the grain along
+# each piece's length, dark or light wood by the swatch's lightness. Paint, cloth, paper,
+# metal, leaves and soil stay on the palette. The material names (Godot: PaletteMaterial.apply)
+# say which is which.
+PHOTO_PROPS = {"bench", "lamp_post", "lamp_post_rustic", "noticeboard", "planter", "well", "fountain",
+               "barrel", "crates", "signpost", "market_stall", "trader_cart", "flower_basket",
+               "weathervane", "painted_cart", "terrace", "retaining_wall"}
+# swatch -> material: wood.1-3 the dark wood, wood.4-7 the light, stone the stone
+PHOTO_SWATCH = {**{f"wood.{i}": "prop_wood_dark" for i in (1, 2, 3)}, **{f"wood.{i}": "prop_wood" for i in (4, 5, 6, 7)},
+                **{f"stone.{i}": "prop_stone" for i in range(8)}}
+BEVEL = 0.009
+
+
+_UV_SWATCH = None
+
+
+def _nearest_swatch(uv):
+    global _UV_SWATCH
+    if _UV_SWATCH is None:
+        _UV_SWATCH = [(swatch_uv(n), n) for n in SWATCHES]
+    return min(_UV_SWATCH, key=lambda t: (t[0][0] - uv[0]) ** 2 + (t[0][1] - uv[1]) ** 2)[1]
+
+
+def photo_finish():
+    import random as _r
+    rnd = _r.Random(7)
+    for ob in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+        me = ob.data
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        dims = [max(v.co[i] for v in bm.verts) - min(v.co[i] for v in bm.verts) for i in range(3)] if bm.verts else [0, 0, 0]
+        if min(sorted(dims)[1:]) > BEVEL * 4:  # (not the thin bits: notes, pins, rope)
+            sharp = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(30)]
+            if sharp:
+                bmesh.ops.bevel(bm, geom=sharp, offset=min(BEVEL, min(d for d in dims if d > 0) * 0.15),
+                                segments=1, affect="EDGES", clamp_overlap=True)
+        uv = bm.loops.layers.uv.verify()
+        grain = max(range(3), key=lambda i: dims[i])
+        offset = (rnd.random() * 3.0, rnd.random() * 3.0)
+        names = ["palette"]
+        for f in bm.faces:
+            u = sum(l[uv].uv.x for l in f.loops) / len(f.loops)
+            v = sum(l[uv].uv.y for l in f.loops) / len(f.loops)
+            sw = _nearest_swatch((u, v))
+            if sw in PHOTO_SWATCH:
+                mat = PHOTO_SWATCH[sw]
+                ax = max(range(3), key=lambda i: abs(f.normal[i]))
+                plane = [i for i in range(3) if i != ax]
+                if grain in plane:  # the grain along V
+                    other = plane[0] if plane[1] == grain else plane[1]
+                    uvax = (other, grain)
+                else:
+                    uvax = tuple(plane)
+                for l in f.loops:
+                    l[uv].uv = (l.vert.co[uvax[0]] + offset[0], l.vert.co[uvax[1]] + offset[1])
+                if mat not in names:
+                    names.append(mat)
+                f.material_index = names.index(mat)
+            else:
+                su = swatch_uv(sw)
+                for l in f.loops:
+                    l[uv].uv = su
+                f.material_index = 0
+        me.materials.clear()  # (before the faces go back: clearing the slots resets their indices)
+        for n in names:
+            m = bpy.data.materials.get(n) or bpy.data.materials.new(n)
+            me.materials.append(m)
+        bm.to_mesh(me)
+        bm.free()
+
+
+def export(name, loose_edges=False):
+    """make_models.export; a prop in PHOTO_PROPS photo-finished first (photo_finish)."""
+    photo = os.path.dirname(name).endswith("props") and os.path.basename(name) in PHOTO_PROPS
+    if photo:
+        photo_finish()
+    export_plain(name, loose_edges, photo=photo)
 
 
 def export_building(name):

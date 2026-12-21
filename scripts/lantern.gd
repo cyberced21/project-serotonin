@@ -65,7 +65,7 @@ func _ready() -> void:
 	add_child(_model)
 	for m in _model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := m as MeshInstance3D
-		mesh.material_override = PaletteMaterial.for_mesh(mesh.mesh)
+		PaletteMaterial.apply(mesh)
 		mesh.layers = 2
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if String(mesh.name).begins_with("Lamp"):  # the glass glows, not the iron

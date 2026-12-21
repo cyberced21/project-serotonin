@@ -201,7 +201,7 @@ func _mushrooms() -> void:
 		m.global_position = Vector3(world.x, _ground_at(world), world.z)
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
 			var mesh_i := mi as MeshInstance3D
-			mesh_i.material_override = PaletteMaterial.for_mesh(mesh_i.mesh)
+			PaletteMaterial.apply(mesh_i)
 			DayNightSky.make_glow(mesh_i)  # lit after dark, as the lamps are: here a cool glow
 			mesh_i.set_instance_shader_parameter("glow_tint", MUSHROOM_GLOW)
 

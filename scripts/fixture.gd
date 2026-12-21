@@ -113,7 +113,7 @@ func _build() -> void:
 			_states[t].add_child(m)
 			var kit := Building._is_kit_piece(m)
 			if not kit:
-				m.material_override = PaletteMaterial.for_mesh(m.mesh)
+				PaletteMaterial.apply(m)
 			var piece := String(m.name).substr(3)
 			var door := kit and piece.begins_with("KitDoor") and not piece.begins_with("KitDoorFrame")
 			if door and doors_open:  # swung open about its hinge (its origin), no collision

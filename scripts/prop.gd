@@ -39,7 +39,7 @@ func _ready() -> void:
 	for m in inst.find_children("*", "MeshInstance3D", true, false):
 		var mesh := m as MeshInstance3D
 		if not own_materials:
-			mesh.material_override = PaletteMaterial.for_mesh(mesh.mesh)
+			PaletteMaterial.apply(mesh)
 		if String(mesh.name).begins_with("Lamp"):  # lamp posts light up after dark
 			DayNightSky.make_glow(mesh, true)
 		var box := global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()

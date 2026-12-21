@@ -104,6 +104,28 @@ func _run() -> void:
 		await _shot(rs[0] + "_edge")
 		print("ROAD %s = %s" % [rs[0], rs[1]["id"]])
 
+	# the props, each from a few metres in front (the first of each kind in the world)
+	for kind: String in ["noticeboard", "well", "bench", "lamp_post", "barrel", "crates", "market_stall", "fountain", "signpost", "planter"]:
+		var name: String = "prop_" + kind
+		if not only.is_empty() and not only.has(name):
+			continue
+		var found: Node3D = null
+		for p in get_nodes_in_group("prop"):
+			var m: PackedScene = p.get("model")
+			if m != null and m.resource_path.get_file() == kind + ".glb":
+				found = p
+				break
+		if found == null:
+			print("NO PROP ", kind)
+			continue
+		var at := found.global_position
+		var fwd := found.global_basis.z.normalized()
+		var side := found.global_basis.x.normalized()
+		var eye := at + fwd * 3.2 + side * 1.4
+		_eye(Vector3(eye.x, 0.2, eye.z), Vector3(at.x, 0.7, at.z))
+		await _settle()
+		await _shot(name)
+
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	for s: Array in ([shots[0], shots[3]] if perf else []):
 		_eye(s[1] + OFF, s[2] + OFF)

@@ -21,6 +21,8 @@ MATERIALS = {
     "barrel": ("wooden_barrel", 1.0, 1024, (1.0, 1.0, 1.0)),
     "grey_planks": ("wood_planks_grey", 1.6, 1024, (1.0, 1.0, 1.0)),
 }
+# The props' copies (tools/blender/make_village.py PHOTO_SWATCH): [material, its shade over the photo].
+PROP_VARIANTS = {"wood": [("prop_wood", 1.0), ("prop_wood_dark", 0.75)], "stone": [("prop_stone", 0.95)]}
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 TEX = os.path.join(ROOT, "art", "materials")
 MAT = os.path.join(ROOT, "materials", "refine")
@@ -63,6 +65,10 @@ def main():
             im.save(os.path.join(TEX, f"{name}_{out}.jpg"), quality=88)
         with open(os.path.join(MAT, name + ".tres"), "w", encoding="utf-8", newline="\n") as f:
             f.write(TRES.format(name=name, r=tint[0], g=tint[1], b=tint[2], s=round(1.0 / tile, 4)))
+        for prop_name, shade in PROP_VARIANTS.get(name, []):
+            with open(os.path.join(MAT, prop_name + ".tres"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(TRES.format(name=name, r=tint[0] * shade, g=tint[1] * shade, b=tint[2] * shade, s=round(1.0 / tile, 4))
+                        .replace('resource_name = "%s"' % name, 'resource_name = "%s"' % prop_name))
         print("wrote", name)
 
 

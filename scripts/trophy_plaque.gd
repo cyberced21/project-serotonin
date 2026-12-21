@@ -78,7 +78,7 @@ func trophies_changed() -> void:
 	_shown.set_meta(&"key", key)
 	add_child(_shown)
 	for m in _shown.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).material_override = PaletteMaterial.for_mesh((m as MeshInstance3D).mesh)
+		PaletteMaterial.apply((m as MeshInstance3D))
 	_shown.scale = Vector3.ONE * 0.01
 	_shown.create_tween().tween_property(_shown, "scale", Vector3.ONE * SCALE, 0.3) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

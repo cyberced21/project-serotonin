@@ -275,7 +275,7 @@ func _build_tiers() -> void:
 			m.transform = xform
 			var kit := _is_kit_piece(m)
 			if not kit:  # kit pieces (tools/blender/kit_buildings.py) keep their own textured materials
-				m.material_override = PaletteMaterial.for_mesh(m.mesh)  # (weathered stonework: the rock material)
+				PaletteMaterial.apply(m)  # (weathered stonework: the rock material)
 			_homes[m] = xform
 			var piece := String(m.name).substr(3)
 			if kit and piece.begins_with("KitFloor"):
@@ -358,7 +358,7 @@ func _add_addon_piece(n: Node, inst: Node) -> void:
 		# so they came out white); the kits' pieces keep their own named materials
 		var own := m.mesh.surface_get_material(0) if m.mesh.get_surface_count() > 0 else null
 		if own == null or own.resource_name == "":
-			m.material_override = PaletteMaterial.for_mesh(m.mesh)
+			PaletteMaterial.apply(m)
 		_homes[m] = xform
 		_mark_night_glow(m)
 		var aabb := m.get_aabb()
