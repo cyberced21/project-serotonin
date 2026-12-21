@@ -4,9 +4,11 @@
 //
 // The look: smooth normals from the heightmap; each vertex is covered by one surface (grass on
 // flats, dirt on slopes, rock on cliffs, sand low down, snow up high, and the biome surfaces and
-// paths the control map marks), coloured from the palette below and textured with a chunky,
-// nearest-filtered slice of art/textures/ground.png (global `ground_tex`, made by
-// tools/make_textures.py). Neighbouring surfaces meet in ragged, height-blended borders.
+// paths the control map marks), textured with a photo-scanned slice of `ground_albedo` /
+// `ground_normal` (plans/world-refine.md, made by tools/make_ground_photo.py). Growing ground is
+// tinted toward the palette below; roads, rock, sand and snow keep the photo's colour.
+// Neighbouring surfaces meet in ragged, height-blended borders. The old code-drawn `ground_tex`
+// (tools/make_textures.py) still jitters the borders.
 // Depth (plans/ground-depth.md): each slice's height (which also marks its second material) and
 // per-texel normals light tufts and pebbles and shade their gaps up close; a
 // coarser layer, colour patches, shaded hollows, rock ledges and a wandering snow line on top.
@@ -189,6 +191,12 @@ uniform float caustic_strength = 0.28;
 uniform float caustic_depth = 4.5;
 
 global uniform sampler2DArray ground_tex : filter_nearest_mipmap_anisotropic, repeat_enable;
+// The photo slices (tools/make_ground_photo.py SLICES): RGB colour + A height, and the normal's tilt.
+global uniform sampler2DArray ground_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2DArray ground_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+// How far growing ground (grass, forest floor, meadow) is tinted toward the palette's colour,
+// relative to its photo's own mean colour (0 = the photo as is).
+uniform float photo_tint : hint_range(0.0, 1.0) = 0.6;
 
 // ground_tex slices (tools/make_textures.py GROUND)
 const float LAYER_GRASS = 0.0;
@@ -201,6 +209,14 @@ const float LAYER_PATH = 6.0;
 const float LAYER_FIELD = 7.0;
 const float LAYER_PACKED = 8.0;
 const float LAYER_SETTS = 9.0;
+const float LAYER_GRAVEL = 10.0;
+// Each photo slice's size on the ground (m a tile), and its mean colour (linear, printed by
+// tools/make_ground_photo.py): the palette tints a slice by its colour over this.
+const float SLICE_SIZE[11] = float[](2.6, 2.5, 3.2, 2.5, 3.0, 2.4, 2.4, 2.5, 2.6, 2.0, 2.0);
+const vec3 LAYER_REF[11] = vec3[](vec3(0.316, 0.231, 0.099), vec3(0.173, 0.104, 0.045),
+		vec3(0.119, 0.058, 0.027), vec3(0.227, 0.17, 0.104), vec3(0.384, 0.384, 0.394),
+		vec3(0.276, 0.164, 0.038), vec3(0.173, 0.136, 0.072), vec3(0.096, 0.046, 0.017),
+		vec3(0.194, 0.128, 0.041), vec3(0.28, 0.227, 0.157), vec3(0.41, 0.389, 0.334));
 // Varyings & Types
 // Some are required for editor functions
 varying float v_vertex_xz_dist;
@@ -333,23 +349,6 @@ float ground(vec2 world_xz, float layer) {
 	return texture(ground_tex, vec3(world_xz * ground_scale, layer)).r;
 }
 
-// One slice texel: tone, height, and its normal's tilt (X and Z along the slice's columns and
-// rows, 0.5 = flat).
-vec4 ground_texel(vec2 p, float layer) {
-	return texture(ground_tex, vec3(p, layer));
-}
-
-// The second material a slice's mask marks, as a multiplier on the surface colour.
-vec3 second_tint(float layer) {
-	if (layer == LAYER_GRASS || layer == LAYER_FIELD) return tip_tint;
-	if (layer == LAYER_ROCK) return lichen_tint;
-	if (layer == LAYER_FOREST) return moss_tint;
-	if (layer == LAYER_SETTS) return joint_tint;
-	if (layer == LAYER_SAND) return vec3(0.82, 0.80, 0.78);
-	if (layer == LAYER_SNOW) return vec3(1.1, 1.12, 1.16);
-	return pebble_tint;
-}
-
 // What one terrain vertex is covered with, for the slope at this pixel: its colour, and the
 // ground_tex slice to texture it with (LAYER_*).
 void surface_at(vec2 cell, ivec3 c, float h, float hp, float slope, float wy, float snow_line, out vec3 col, out float layer) {
@@ -360,13 +359,13 @@ void surface_at(vec2 cell, ivec3 c, float h, float hp, float slope, float wy, fl
 	layer = LAYER_GRASS;
 	// (sand under the water and just above it is wet: darker, drying pale up the beach; judged by the
 	// pixel's true height, not the lifted one. A river's shallow shelves read as a pale strip else)
-	if (hp < sand_height) { col = mix(sand_color * wet_sand, sand_color, smoothstep(WATER_LEVEL - 0.03, WATER_LEVEL + 0.06, wy)); layer = LAYER_SAND; }
+	if (hp < sand_height) { col = LAYER_REF[3] * mix(wet_sand, vec3(1.0), smoothstep(WATER_LEVEL - 0.03, WATER_LEVEL + 0.06, wy)); layer = LAYER_SAND; }
 	if (hp < bed_height) { col = bed_color; layer = LAYER_DIRT; }
-	if (slope < dirt_slope) { col = dirt_color; layer = LAYER_DIRT; }
-	if (slope < rock_slope) { col = rock_color; layer = LAYER_ROCK; }
+	if (slope < dirt_slope) { col = LAYER_REF[1]; layer = LAYER_DIRT; }
+	if (slope < rock_slope) { col = LAYER_REF[2]; layer = LAYER_ROCK; }
 	// higher up, snow clings to steeper ledges
 	float cling = snow_cling * smoothstep(snow_line, snow_line + 10.0, h);
-	if (h > snow_line && slope >= rock_slope - cling) { col = snow_color; layer = LAYER_SNOW; }
+	if (h > snow_line && slope >= rock_slope - cling) { col = LAYER_REF[4]; layer = LAYER_SNOW; }
 
 	bool quarry = false;
 	if (c.z >= 0) {
@@ -376,29 +375,29 @@ void surface_at(vec2 cell, ivec3 c, float h, float hp, float slope, float wy, fl
 		int id = int(control >> 27u & 0x1Fu);
 		bool level = slope >= dirt_slope;
 		if (id == path_texture && slope >= rock_slope) {
-			col = path_color; layer = LAYER_PATH;
+			col = LAYER_REF[6]; layer = LAYER_PATH;
 		} else if (id == road_texture && slope >= rock_slope) {
-			col = road_color; layer = LAYER_PATH;
+			col = LAYER_REF[10]; layer = LAYER_GRAVEL;
 		} else if (id == packed_texture && slope >= rock_slope) {
-			col = packed_color; layer = LAYER_PACKED;
+			col = LAYER_REF[8]; layer = LAYER_PACKED;
 		} else if (id == cobble_texture && slope >= rock_slope) {
-			col = cobble_color; layer = LAYER_SETTS;
+			col = LAYER_REF[9]; layer = LAYER_SETTS;
 		} else if (id == forest_texture && slope >= rock_slope) {
 			bool litter = !level || vnoise(world / (patch_size * 0.5) + 17.0) < 0.22;
 			col = litter ? needle_color : mix(forest_color, forest_color_2, pick);
 			layer = LAYER_FOREST;
 		} else if (id == field_texture && slope >= rock_slope) {
-			col = level ? mix(field_color, field_color_2, pick) : dirt_color;
+			col = level ? mix(field_color, field_color_2, pick) : LAYER_REF[1];
 			layer = level ? LAYER_GRASS : LAYER_DIRT;
 		} else if (id == crop_texture && slope >= rock_slope) {
-			col = mix(crop_color, crop_color_2, step(0.5, hash(cell)));
+			col = LAYER_REF[7] * mix(vec3(1.0), crop_color_2 / crop_color, 0.25 * step(0.5, hash(cell)));
 			layer = LAYER_FIELD;
 		} else if (id == quarry_texture) {
 			// strata: banded by the pixel's own height, so a wall shows stripes
 			float band = mod(floor(wy / quarry_band), 2.0);
 			quarry = true;
 			col = level ? quarry_color : mix(quarry_rock, quarry_rock_2, band);
-			layer = level ? LAYER_PATH : LAYER_ROCK;
+			layer = level ? LAYER_GRAVEL : LAYER_ROCK;
 		}
 		// under the water: silt over the shelves, mud in the deep (not the quarry's pit)
 		if (hp < bed_height && id != quarry_texture && slope >= rock_slope) {
@@ -457,7 +456,6 @@ void fragment() {
 	// the snow line wanders
 	float snow_line = snow_height + (vnoise(w_vertex.xz / 23.0) - 0.5) * snow_wander;
 
-	vec2 p_top = w_vertex.xz * ground_scale;
 	// this pixel's height, for the shore's sand and bed (ragged, but not on the grid)
 	// (only ever lifted: dry grass never turns to sand, the sand only frays back from it)
 	float hp = w_vertex.y + ground(w_vertex.xz * 0.6, LAYER_SAND) * shore_jitter
@@ -466,13 +464,19 @@ void fragment() {
 	// Rock projected from three sides, so cliffs aren't smeared.
 	vec3 tw = pow(abs(w_normal), vec3(6.0));
 	tw /= tw.x + tw.y + tw.z;
-	vec4 tx = ground_texel(w_vertex.zy * ground_scale, LAYER_ROCK);
-	vec4 ty = ground_texel(p_top, LAYER_ROCK);
-	vec4 tz = ground_texel(w_vertex.xy * ground_scale, LAYER_ROCK);
+	float rs = 1.0 / SLICE_SIZE[2];
+	vec4 rock_c = texture(ground_albedo, vec3(w_vertex.zy * rs, LAYER_ROCK)) * tw.x
+			+ texture(ground_albedo, vec3(w_vertex.xz * rs, LAYER_ROCK)) * tw.y
+			+ texture(ground_albedo, vec3(w_vertex.xy * rs, LAYER_ROCK)) * tw.z;
 	// (its tilt kept as the world X and Z tilt, like the flat slices': each side tilts along the
 	// world axes it lies across)
-	vec4 rock_t = vec4((tx.rg * tw.x + ty.rg * tw.y + tz.rg * tw.z),
-			0.5 * tw.x + ty.b * tw.y + tz.b * tw.z, tx.b * tw.x + ty.a * tw.y + 0.5 * tw.z);
+	vec2 rock_n = vec2(0.5);
+	if (near > 0.0) {
+		vec2 nx = texture(ground_normal, vec3(w_vertex.zy * rs, LAYER_ROCK)).rg;
+		vec2 ny = texture(ground_normal, vec3(w_vertex.xz * rs, LAYER_ROCK)).rg;
+		vec2 nz = texture(ground_normal, vec3(w_vertex.xy * rs, LAYER_ROCK)).rg;
+		rock_n = vec2(0.5 * tw.x + ny.r * tw.y + nz.r * tw.z, nx.r * tw.x + ny.g * tw.y + 0.5 * tw.z);
+	}
 	float around = (hl + hr + hd + hu) * 0.25;  // (for the hollows, below)
 
 	// Blend them, each weighted by how far up its own texture pokes (height blending): tufts,
@@ -485,6 +489,9 @@ void fragment() {
 	float centre = 0.0;  // the land's height here, from the four vertices
 	float best = -1.0;
 	float main_layer = LAYER_GRASS;
+	float last_layer = -1.0;
+	vec4 t = vec4(0.0);
+	vec2 tn = vec2(0.5);
 	for (int i = 0; i < 4; i++) {
 		vec2 o = vec2(float(i & 1), float(i >> 1));
 		vec3 surface;
@@ -492,23 +499,31 @@ void fragment() {
 		float h = i == 0 ? h00 : i == 1 ? h10 : i == 2 ? h01 : h11;
 		surface_at(b + o, index_near(b, c0, inner, ivec2(i & 1, i >> 1)), h, hp, slope, w_vertex.y, snow_line,
 				surface, layer);
-		vec4 t = layer == LAYER_ROCK ? rock_t : ground_texel(p_top, layer);
-		// the second material: the top height level (on cobbles, the bottom: the joints)
-		bool setts = layer == LAYER_SETTS;
-		float second = setts ? step(t.g, 0.03) : step(0.97, t.g);
-		// gaps shade over: the lower the texel, the darker (cobbles' joints are dark already)
-		float shade = 0.35 + 0.65 * smoothstep(0.0, 0.6, t.g);
+		// one read per surface: corners of the same surface share it
+		if (layer != last_layer) {
+			last_layer = layer;
+			if (layer == LAYER_ROCK) {
+				t = rock_c; tn = rock_n;
+			} else {
+				vec3 pl = vec3(w_vertex.xz / SLICE_SIZE[int(layer)], layer);
+				t = texture(ground_albedo, pl);
+				tn = near > 0.0 ? texture(ground_normal, pl).rg : vec2(0.5);
+			}
+		}
+		// gaps shade over: the lower the texel, the darker
+		float shade = 0.35 + 0.65 * smoothstep(0.0, 0.6, t.a);
 		vec2 bw = mix(1.0 - f, f, o);
 		centre += h * bw.x * bw.y;
-		float w = pow(bw.x * bw.y * (0.25 + t.g), blend_sharpness);
-		// dark texels shift cool, light ones warm, around the surface's own colour; the mask
-		// paints in the second material
-		float k = clamp(0.5 + (t.r - 0.5) * 2.0 * texture_strength, 0.0, 1.0);
-		vec3 col = surface * mix(vec3(1.0), second_tint(layer), second * second_strength);
-		albedo += col * mix(shadow_tint, vec3(2.0) - shadow_tint, k) * w;
-		crevice += (setts ? max(shade, 0.6) : shade) * w;
-		tilt += t.ba * w;
-		green += float(layer == LAYER_GRASS || layer == LAYER_FOREST) * w;
+		float w = pow(bw.x * bw.y * (0.25 + t.a), blend_sharpness);
+		// the photo, tinted by the surface's colour over the photo's own mean (fully for the
+		// palette's tints of photo-coloured surfaces, partly for growing ground)
+		bool growing = layer == LAYER_GRASS || layer == LAYER_FOREST || layer == LAYER_FIELD;
+		vec3 k = clamp(surface / LAYER_REF[int(layer)], vec3(0.25), vec3(3.0));
+		vec3 col = t.rgb * (growing ? mix(vec3(1.0), k, photo_tint) : k);
+		albedo += col * w;
+		crevice += shade * w;
+		tilt += tn * w;
+		green += float(growing && layer != LAYER_FIELD) * w;
 		total += w;
 		if (w > best) { best = w; main_layer = layer; }
 	}
@@ -521,8 +536,9 @@ void fragment() {
 	float hollow = clamp((around - centre) / _vertex_spacing, -0.5, 0.5);
 
 	// A coarser copy of the main surface's slice over it: clumps of clumps.
-	float coarse = texture(ground_tex, vec3(p_top * coarse_scale, main_layer)).r;
-	albedo *= 1.0 + (coarse - 0.5) * coarse_strength;
+	vec3 coarse_c = texture(ground_albedo, vec3(w_vertex.xz * coarse_scale / SLICE_SIZE[int(main_layer)], main_layer)).rgb;
+	float coarse = dot(coarse_c / max(LAYER_REF[int(main_layer)], vec3(0.01)), vec3(0.333));
+	albedo *= 1.0 + clamp(coarse - 1.0, -0.6, 0.6) * coarse_strength;
 
 	// Crevices: the gaps between tufts and pebbles shade cool and dark, up close.
 	albedo *= mix(vec3(1.0), mix(crevice_tint, vec3(1.0), crevice), crevice_strength * near);
@@ -537,7 +553,8 @@ void fragment() {
 	albedo *= mix(vec3(1.0), hue, green);
 	float luma = dot(albedo, vec3(0.299, 0.587, 0.114));
 	float rich = main_layer == LAYER_SNOW || main_layer == LAYER_SAND || main_layer == LAYER_ROCK
-			|| main_layer == LAYER_SETTS ? 1.0 : saturation;
+			|| main_layer == LAYER_SETTS || main_layer == LAYER_GRAVEL || main_layer == LAYER_PACKED
+			|| main_layer == LAYER_PATH ? 1.0 : saturation;
 	albedo = max(mix(vec3(luma), albedo, rich), vec3(0.0));
 
 	// Per-texel normals: the sun lights the tops of tufts and pebbles and shades their sides.
