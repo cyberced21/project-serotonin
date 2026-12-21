@@ -10,4 +10,4 @@ milestone = 10
 style = &"feller"
 style_name = "Feller"
 display_name = "Chain cut"
-text = "Back-to-back clean cuts each count one extra hit, up to three. A miss resets it."
+text = "Clean wedges in a row each count one extra hit, up to three. A lopsided wedge resets it."

@@ -66,11 +66,15 @@ const SLOPE_DOWN := 1.7
 const STROKE_BITE := 2.9
 const MIDDLE_BITE := 2.0
 const MIDDLE := 0.025
-## How much of the deeper face's lead over the other counts toward the depth the tree stands on.
-const MESSY_CREDIT := 0.48
+## How much of the deeper face's lead over the other counts toward the depth the tree stands on;
+## once the deeper face has reached the core, its work beyond counts more and more, all of the lead
+## after MESSY_EXTRA times the work to get there: a lopsided V still fells a tree, slower than a
+## plain chop (without it, low credits never could).
+const MESSY_CREDIT := 0.43
+const MESSY_EXTRA := 3.2
 ## A V is clean while its shallower face is at least this share of the deeper one (twisted grain:
 ## TWISTED_BALANCE).
-const CLEAN_BALANCE := 0.7
+const CLEAN_BALANCE := 0.78
 const TWISTED_BALANCE := 0.82
 ## The strokes.
 enum { STROKE_MIDDLE, STROKE_UPPER, STROKE_LOWER }
@@ -238,7 +242,9 @@ func radius_at(y: float, dir: Vector3) -> float:
 ## band). Its work goes in straight in from there, less round the sides; with `finish` (a clean
 ## cut) it also takes the rest of the layer it has reached straight in. Returns the layers that came
 ## off straight in (their indices, out to in; past the last ring, more heartwood).
-func hit(y: float, dir: Vector3, cuts: float, finish := false) -> PackedInt32Array:
+## `even`: the beat's bonus (in cuts): it brings a lip stroke's face up toward the other face's, never
+## past it, so a stroke on the beat evens the V (plans/v-cut.md); at the middle it cuts both.
+func hit(y: float, dir: Vector3, cuts: float, finish := false, even := 0.0) -> PackedInt32Array:
 	var first := not is_started()
 	if first:
 		_set_ring(_nearest_ring(y))
@@ -251,6 +257,9 @@ func hit(y: float, dir: Vector3, cuts: float, finish := false) -> PackedInt32Arr
 	var upper := last_stroke == STROKE_UPPER
 	var both := first or last_stroke == STROKE_MIDDLE
 	var amount := cuts * pace * (stroke_bite if last_stroke != STROKE_MIDDLE else middle_bite)
+	var fill := even * pace * (stroke_bite if last_stroke != STROKE_MIDDLE else middle_bite)
+	if both:
+		amount += fill
 	# (the spread is scaled so the bin nearest the hit takes it whole, wherever it lands between bins)
 	var w_centre := pow(cos(angle_difference(at, _bin_angle(centre))), SPREAD)
 	# a clean cut (into the V's mouth) finishes the layer on both faces: the wedge comes out
@@ -267,9 +276,13 @@ func hit(y: float, dir: Vector3, cuts: float, finish := false) -> PackedInt32Arr
 			work_up[b] += share * 0.5
 			work_low[b] += share * 0.5
 		elif upper:
-			work_up[b] += share
+			var ul := _stroke_work(work_up[b], work_low[b], share, fill * w)
+			work_up[b] = ul.x
+			work_low[b] = ul.y
 		else:
-			work_low[b] += share
+			var lu := _stroke_work(work_low[b], work_up[b], share, fill * w)
+			work_low[b] = lu.x
+			work_up[b] = lu.y
 		_update_bin(b)
 		# the bark comes away round it, a little further each hit, and clear of the notch where
 		# that's cut deeper than the bark (its shallow wings just tear through it)
@@ -298,13 +311,19 @@ func _update_bin(b: int) -> void:
 	depth_up[b] = _depth_of(work_up[b], b)
 	depth_low[b] = _depth_of(work_low[b], b)
 	var meet := minf(depth_up[b], depth_low[b])
-	depth[b] = meet + messy_credit * (maxf(depth_up[b], depth_low[b]) - meet)
+	var deep := maxf(depth_up[b], depth_low[b])
+	var credit := messy_credit
+	if b < _radius.size():
+		var to_core := _work_for(_radius[b] * (1.0 - CORE), b)
+		var past := maxf(work_up[b], work_low[b]) / to_core - 1.0 if to_core > 0.0 else 0.0
+		credit = lerpf(messy_credit, 1.0, clampf(past / MESSY_EXTRA, 0.0, 1.0))
+	depth[b] = meet + credit * (deep - meet)
 
 
 ## Whether a swing at `y` from `dir` worth `cuts` would be a clean V stroke (plans/v-cut.md): a lip
 ## stroke that brings its face through a layer the other face is already through, so the wedge
 ## between them comes out whole, leaving the V even. (Nothing changes: a look ahead.)
-func would_pop_wedge(y: float, dir: Vector3, cuts: float) -> bool:
+func would_pop_wedge(y: float, dir: Vector3, cuts: float, even := 0.0) -> bool:
 	if not is_started():
 		return false
 	var stroke := stroke_at(y)
@@ -312,13 +331,33 @@ func would_pop_wedge(y: float, dir: Vector3, cuts: float) -> bool:
 		return false
 	var b := roundi(fposmod(atan2(dir.z, dir.x), TAU) / TAU * BINS) % BINS
 	var amount := cuts * pace * stroke_bite
-	var up := work_up[b] + (amount if stroke == STROKE_UPPER else 0.0)
-	var low := work_low[b] + (amount if stroke == STROKE_LOWER else 0.0)
+	var fill := even * pace * stroke_bite
+	var up := work_up[b]
+	var low := work_low[b]
+	if stroke == STROKE_UPPER:
+		var ul := _stroke_work(up, low, amount, fill)
+		up = ul.x
+		low = ul.y
+	else:
+		var lu := _stroke_work(low, up, amount, fill)
+		low = lu.x
+		up = lu.y
 	if _layers_in(minf(up, low)) <= _layers_in(work[b]):
 		return false
 	var du := _depth_of(up, b)
 	var dl := _depth_of(low, b)
 	return minf(du, dl) >= clean_balance * maxf(du, dl)
+
+
+## A lip stroke's work on its face (`own`) and the other: `amount` on its own, then the beat's
+## `fill` brings it up toward the other face, and what's left of that goes half to each: the beat
+## never makes the V more lopsided. (own, other) after.
+func _stroke_work(own: float, other: float, amount: float, fill: float) -> Vector2:
+	own += amount
+	var catch := minf(fill, maxf(other - own, 0.0))
+	own += catch
+	var rest := (fill - catch) * 0.5
+	return Vector2(own + rest, other + rest)
 
 
 func _layers_in(amount: float) -> int:

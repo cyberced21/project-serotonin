@@ -1,6 +1,6 @@
 extends SceneTree
 ## The V cut (plans/v-cut.md) on real trees, in the Playground: a birch set down by you, cut with
-## strokes at its lips in turn, falls in 8–12 swings and pops clean wedges; on the beat it falls
+## strokes at its lips in turn, falls in 6–9 swings and pops clean wedges; on the beat it falls
 ## sooner; middle swings fell on the plain chop's count; the beat's cue glints the V's lips.
 ##   godot --headless --path . -s res://tools/test_vcut_world.gd -- --save-root=user://tmp
 ## (No game class names: an -s script compiles before the autoloads exist.)
@@ -34,13 +34,19 @@ func _run() -> void:
 	# (within one: the playground's levels and perks can make a hit count twice now and then)
 	_check(absi(plain["swings"] - plain["max"]) <= 1, "middle swings fell it on about the plain chop's count (%d of %d)" % [plain["swings"], plain["max"]])
 	var v := await _fell(BIRCH, [LIP, -LIP], 0)
-	_check(v["swings"] >= 8 and v["swings"] <= 12, "lip strokes in turn fell a birch in %d swings (8–12)" % v["swings"])
+	_check(v["swings"] >= 6 and v["swings"] <= 9, "lip strokes in turn fell a birch in %d swings (6–9)" % v["swings"])
 	_check(v["cleans"] >= 3, "...popping clean wedges as they go (%d)" % v["cleans"])
 	var beat := await _fell(BIRCH, [LIP, -LIP], 1)
-	_check(beat["swings"] < v["swings"] and beat["swings"] >= 6, "on the beat it falls sooner (%d swings, off it %d)" % [beat["swings"], v["swings"]])
+	_check(beat["swings"] < v["swings"] and beat["swings"] >= 4, "on the beat it falls sooner (%d swings, off it %d)" % [beat["swings"], v["swings"]])
 	_check(v["bonus"] == 1, "a clean V at the fall gives a log more")
 	var one := await _fell(BIRCH, [LIP], 0)
 	_check(one["bonus"] == -1, "a one-sided V splinters a log away")
+	_check(one["swings"] >= v["swings"] + 4 and one["swings"] < 3 * one["max"],
+			"...and is slow but still fells it (%d swings, a neat V %d)" % [one["swings"], v["swings"]])
+	var pine := await _fell("res://scenes/pine_tree.tscn", [LIP, -LIP], 0)
+	var pine_beat := await _fell("res://scenes/pine_tree.tscn", [LIP, -LIP], 1)
+	_check(pine_beat["swings"] < pine["swings"] and pine_beat["cleans"] >= pine_beat["swings"] / 2,
+			"on the beat a pine's V stays neat and falls sooner (%d swings, %d clean; off it %d)" % [pine_beat["swings"], pine_beat["cleans"], pine["swings"]])
 	# every tree different: a lean down the V's side lets it go sooner, against it later
 	var down := await _fell(BIRCH, [0.0], 0, Vector3(-1, 0, 0))
 	var up := await _fell(BIRCH, [0.0], 0, Vector3(1, 0, 0))
@@ -49,6 +55,7 @@ func _run() -> void:
 	await _check_cue()
 	await _check_aim()
 	await _check_grove()
+	await _check_talents(v["swings"])
 	print("test_vcut_world: %s" % ("all passed" if _fails == 0 else "%d FAILED" % _fails))
 	quit(1 if _fails > 0 else 0)
 
@@ -91,6 +98,7 @@ func _fell(path: String, ys: Array, beat: int, lean := Vector3.ZERO, feel := {})
 	var max_hits: int = tree.get("max_hits")
 	var swings := 0
 	var cleans := 0
+	var chain := 0
 	while int(tree.get("hits_left")) > 0 and swings < 3 * max_hits:
 		var y: float = 1.0 if not tree.get("_carve").is_started() else _ring_y(tree) + float(ys[(swings - 1) % ys.size()])
 		var at: Vector3 = tree.global_position + Vector3.UP * y + dir * 0.3
@@ -100,11 +108,12 @@ func _fell(path: String, ys: Array, beat: int, lean := Vector3.ZERO, feel := {})
 		swings += 1
 		if tree.get("_clean"):
 			cleans += 1
+		chain = maxi(chain, int(tree.get("_chain")))
 		if int(tree.get("hits_left")) > 0:
 			tree.call("pull", info)
 	var bonus: int = tree.get("_fell_bonus")
 	tree.queue_free()
-	return {"swings": swings, "cleans": cleans, "max": max_hits, "bonus": bonus}
+	return {"swings": swings, "cleans": cleans, "max": max_hits, "bonus": bonus, "chain": chain}
 
 
 func _check_cue() -> void:
@@ -125,6 +134,49 @@ func _check_cue() -> void:
 	tree.queue_free()
 
 
+## The woodcutting talents on the V (plans/v-cut.md, phase 6): Chain cut runs on clean wedges and
+## fells sooner, a one-sided V never starts a run; Back cut cracks the hinge only behind a clean V.
+func _check_talents(v_swings: int) -> void:
+	var talents: Object = root.get_node("Skills").get("talents")
+	var picks: Dictionary = talents.get("picks")
+	var before: Dictionary = picks.get(&"woodcutting", {}).duplicate()
+	picks[&"woodcutting"] = {10: &"chain_cut"}
+	var chain := await _fell(BIRCH, [LIP, -LIP], 0)
+	_check(chain["chain"] >= 2 and chain["swings"] < v_swings,
+			"Chain cut: clean wedges run (to %d) and fell sooner (%d swings, without %d)" % [chain["chain"], chain["swings"], v_swings])
+	var lop := await _fell(BIRCH, [LIP], 0)
+	_check(lop["chain"] <= 1, "Chain cut: a one-sided V never builds a run (%d)" % lop["chain"])
+	picks[&"woodcutting"] = {10: &"back_cut"}
+	_check(await _back_cut_after([LIP, -LIP]), "Back cut: from behind a clean V it cracks the hinge")
+	_check(not await _back_cut_after([LIP]), "Back cut: behind a one-sided V it doesn't")
+	picks[&"woodcutting"] = before
+
+
+## Whether a swing from the far side counts as a Back cut once `ys` strokes have cut the V a third
+## of the way in.
+func _back_cut_after(ys: Array) -> bool:
+	var tree := await _plant(BIRCH)
+	var dir := Vector3(-1, 0, 0)
+	var carve: RefCounted = tree.get("_carve")
+	var swings := 0
+	while swings < 20 and int(tree.get("hits_left")) > 0:
+		var trunk_dir: Vector3 = (tree.get("_trunk") as Node3D).global_basis.inverse() * -dir
+		trunk_dir.y = 0.0
+		if carve.is_started() and carve.depth_toward(trunk_dir) >= carve.radius_at(carve.ring, trunk_dir) * float(tree.get("notch_depth")) * 0.33:
+			break
+		var y: float = 1.0 if not carve.is_started() else _ring_y(tree) + float(ys[(swings - 1) % ys.size()])
+		var at: Vector3 = tree.global_position + Vector3.UP * y + dir * 0.3
+		var info: Object = _hit_info.new(at, dir, tree, at + dir * 1.4)
+		tree.call("hit", info)
+		tree.call("pull", info)
+		swings += 1
+	var behind: Vector3 = tree.global_position + Vector3.UP * _ring_y(tree) - dir * 0.3
+	var back: Object = _hit_info.new(behind, -dir, tree, behind - dir * 1.4)
+	var ok: bool = tree.call("_is_back_cut", back)
+	tree.queue_free()
+	return ok
+
+
 ## The test grove (plans/v-cut.md): a row per feel, each a birch, an oak and a pine with its feel;
 ## a feel changes how fast lip strokes fell, but middle swings still take the plain count.
 func _check_grove() -> void:
@@ -138,7 +190,7 @@ func _check_grove() -> void:
 	var a := await _fell(BIRCH, [LIP, -LIP], 0, Vector3.ZERO, feels[0]["feel"])
 	var b := await _fell(BIRCH, [LIP, -LIP], 0, Vector3.ZERO, feels[1]["feel"])
 	_check(b["swings"] < a["swings"] and b["swings"] <= 6, "Slow and chunky fells in a few strokes (%d swings, as built %d)" % [b["swings"], a["swings"]])
-	var none := await _fell(BIRCH, [LIP, -LIP], 1, Vector3.ZERO, feels[4]["feel"])
+	var none := await _fell(BIRCH, [LIP, -LIP], 1, Vector3.ZERO, feels[3]["feel"])
 	_check(none["swings"] == a["swings"], "No beat: the beat changes nothing (%d swings on it, %d off)" % [none["swings"], a["swings"]])
 	for f in feels:
 		var plain := await _fell(BIRCH, [0.0], 0, Vector3.ZERO, f["feel"])

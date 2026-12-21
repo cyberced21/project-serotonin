@@ -48,6 +48,7 @@ var only: Array = []  # talent ids to run, empty = each milestone's pair
 var world_seed := 42
 
 var RN  # ResourceNode (the script)
+var TC  # TrunkCarve (the script)
 var player  # a player.gd instance (never in the tree): swing timing
 var perks  # Perks
 var talent_defs := {}  # id -> TalentDef
@@ -142,6 +143,7 @@ func _load() -> bool:
 		trees.append({"pos": Vector2(t["x"], t["z"]), "scene": t["scene"], "save_id": StringName(t["save_id"]),
 			"height": float(t["height"])})
 	RN = load("res://scripts/resource_node.gd")
+	TC = load("res://scripts/trunk_carve.gd")
 	perks = load("res://scripts/perks.gd")
 	player = load("res://scripts/player.gd").new()
 	for d in root.get_node("Skills").get("talents").get("defs").values():
@@ -153,6 +155,7 @@ func _load() -> bool:
 				"respawn": node.respawn_time, "drops": (node.drops_min + maxi(node.drops_min, node.drops_max)) * 0.5,
 				"xp_hit": node.xp_per_hit, "xp_break": node.xp_on_break, "clean_after": node.clean_cut_after,
 				"clean_extra": node.clean_cut_extra_hits, "name": t["scene"].get_file().get_basename()}
+			_trunk_of(node, _stats[t["scene"]])
 			node.free()
 	return true
 
@@ -368,11 +371,124 @@ func _crushed(i: int, dir: Vector2, eligible: Array[int], state: Array, t: float
 	return out
 
 
-## Chopping one tree down, swing by swing, as ResourceNode.hit counts it. The notch deepens by
-## each swing's hits over the tree's max; a swing into a notch that's clean_cut_after deep is a
-## clean cut (for a `human` share of them). Every tree has a knot (plans/logging.md): the bot spots
-## it a `human` share of the time (always when Heartwood makes it glow) and strikes it second swing.
+## A tree's trunk, for carving its V (ResourceNode._setup_carve): the mesh and the numbers its
+## TrunkCarve is built from, and the stability it falls at (a plain chop's last two cuts).
+func _trunk_of(node, s: Dictionary) -> void:
+	var trunk := node.find_child("Body_Trunk", true, false) as MeshInstance3D
+	if not node.carve_notch or trunk == null or not trunk.mesh is ArrayMesh:
+		return
+	var mh: int = node.max_hits
+	s["carve"] = [trunk.mesh, node.notch_band, node.bark_thickness, node.notch_depth, mh,
+		RN.RINGS.get(node.item, TC.RINGS)]
+	var c = _new_carve(s)
+	var plain: PackedFloat32Array = c.plain_chop((node.notch_band.x + node.notch_band.y) * 0.5, Vector3.RIGHT, mh)
+	s["fall_at"] = (plain[mh - 1] + plain[mh]) * 0.5
+	s["notch_depth"] = node.notch_depth
+
+
+func _new_carve(s: Dictionary):
+	var a: Array = s["carve"]
+	return TC.new(a[0], a[1], a[2], a[3], a[4], a[5])
+
+
+## Chopping one tree down, swing by swing, as ResourceNode.hit does it: a real TrunkCarve, carved a
+## V (plans/v-cut.md). The first swing starts it at the middle; then each swing is a lip stroke:
+## the one that pops a clean wedge if either does, else the shallower face; a `human` share of
+## them land as meant, the rest on the deeper face (lopsided). It falls once the wood left can't
+## hold it (stability under the plain chop's fall point). Every tree has a knot (plans/logging.md):
+## the bot spots it a `human` share of the time (always when Heartwood makes it glow) and strikes
+## it second swing. Back cut: once the V is clean and deep enough, walk round and swing from behind.
 func _chop(i: int, st: Dictionary, lvl: int, axe: int, id: StringName, momentum: int, rng: RandomNumberGenerator) -> Dictionary:
+	var s: Dictionary = _stats[trees[i]["scene"]]
+	if not s.has("carve"):
+		return _chop_plain(i, st, lvl, axe, id, momentum, rng)
+	var c = _new_carve(s)
+	var tough: float = RN.OLD_GROWTH_TOUGH if _old_growth(i, id) else 1.0
+	var per_hit := (1.0 + maxi(axe - s["tier"], 0)) / tough
+	var front := Vector3.RIGHT
+	var back := Vector3.LEFT
+	var band: Vector2 = s["carve"][1]
+	var lip: float = TC.MIDDLE + 0.03
+	var on_back := false
+	var cut := 0.0
+	var chain := 0
+	var knot := rng.randf() < (1.0 if id == &"heartwood" else human)
+	var fine_cut := false
+	var time := 0.0
+	var xp := 0.0
+	var swings := 0
+	var cleans := 0
+	var rare: Array[StringName] = []
+	var cycle := _swing_time(lvl, momentum)
+	var charge: float = player.power_charge_time + 0.1 if id == &"power_swing" else 0.0
+	while c.stability() > s["fall_at"] and swings < 500:
+		if id == &"back_cut" and not on_back and c.is_started() and c.is_clean(front) \
+				and c.depth_toward(front) >= c.radius_at(c.ring, front) * s["notch_depth"] * RN.BACK_CUT_AFTER:
+			on_back = true  # walk round to the far side (straight across, as the bot does)
+			time += 2.0 * STAND_OFF / player.walk_speed
+		swings += 1
+		time += cycle + charge
+		cut += per_hit
+		var cuts := int(cut)
+		cut -= cuts
+		var at_knot := knot and swings == 2  # (aimed at the knot, not the V: no clean cut)
+		var dir := back if on_back else front
+		var y := (band.x + band.y) * 0.5
+		if c.is_started() and not on_back and not at_knot:
+			var up: float = c.ring + lip
+			var low: float = c.ring - lip
+			var pick: float
+			if c.would_pop_wedge(up, dir, 1.0):
+				pick = up
+			elif c.would_pop_wedge(low, dir, 1.0):
+				pick = low
+			else:
+				pick = up if c.call("_toward", c.depth_up, dir) <= c.call("_toward", c.depth_low, dir) else low
+			if rng.randf() >= human:  # off: onto the deeper face
+				pick = low if pick == up else up
+			y = pick
+		elif c.is_started():
+			y = c.ring
+		var clean: bool = not at_knot and not on_back and c.would_pop_wedge(y, dir, 1.0)
+		var extra := 0
+		if cuts > 0:
+			if id == &"chain_cut":
+				chain += 1 if clean else 0
+				if clean and chain >= 2:
+					extra += mini(chain - 1, RN.CHAIN_MAX)
+			if id == &"back_cut" and on_back:
+				extra += cuts * (RN.BACK_CUT_TIMES - 1)
+			if id == &"power_swing":
+				extra += maxi((RN.POWER_CLEAN_HITS if clean else RN.POWER_HITS) - (cuts + (s["clean_extra"] if clean else 0)), 0)
+			if at_knot:
+				extra += RN.KNOT_EXTRA
+				if id == &"heartwood" and rng.randf() < RN.HEARTWOOD_CHANCE:
+					rare.append(&"heartwood")
+				knot = false
+			if st["fine"] and clean and not fine_cut:
+				fine_cut = true
+		var popped: PackedInt32Array = c.hit(y, dir, cuts + extra + (RN.CLEAN_V_BITE if clean else 0.0))
+		if not clean and not popped.is_empty():
+			chain = 0
+		cleans += 1 if clean else 0
+		xp += s["xp_hit"] * (2 if clean else 1)
+	var v_logs := 0.0
+	var v_xp := 1.0
+	if c.is_clean(front):  # (ResourceNode._judge_v)
+		v_logs = 1.0
+		v_xp = 1.5
+	elif c.balance(front) < RN.MESSY_FELL:
+		v_logs = -1.0
+	var logs: float = (s["drops"] + v_logs) * (RN.FINE_GRAIN_DROPS if fine_cut else 1.0) \
+		* (RN.OLD_GROWTH_DROPS if _old_growth(i, id) else 1) * (RN.DOMINOES_LOGS if id == &"dominoes" else 1.0)
+	if _old_growth(i, id):
+		rare.append(&"trophy_log")
+	xp += s["xp_break"] * v_xp
+	return {"time": time, "logs": logs, "xp": xp, "rare": rare, "swings": swings, "cleans": cleans}
+
+
+## A tree without a carved trunk: the old count of hits (each swing's hits over its max).
+func _chop_plain(i: int, st: Dictionary, lvl: int, axe: int, id: StringName, momentum: int, rng: RandomNumberGenerator) -> Dictionary:
 	var s: Dictionary = _stats[trees[i]["scene"]]
 	var max_hits: int = s["max_hits"]
 	var hits: int = st["hits_left"]

@@ -49,10 +49,11 @@ const UNDER_COLOR := Color("ffc27a")
 const SHARP_COLOR := Color("ffd27a")
 ## Woodcutting talents (plans/levels.md, Feller vs Forester): their popups, and their numbers.
 const TALENT_COLOR := Color("ffe9a8")
-## Chain cut: the most extra hits a run of clean cuts reaches.
+## Chain cut: the most extra hits a run of clean wedges reaches (plans/v-cut.md: a lip stroke that
+## pops a clean wedge adds to the run; any other wedge, lopsided or from a middle swing, breaks it).
 const CHAIN_MAX := 3
-## Back cut: once the notch is this deep (share of a full notch, as for a clean cut), a hit from
-## more than this far round from its side counts this many times: it cracks the hinge.
+## Back cut: once the V is clean and this deep (share of a full notch), a hit from more than this
+## far round from its side counts this many times: it cracks the hinge. (A lopsided V: no crack.)
 const BACK_CUT_AFTER := 0.25
 const BACK_CUT_ANGLE := 120.0
 const BACK_CUT_TIMES := 4
@@ -61,7 +62,7 @@ const BACK_CUT_TIMES := 4
 ## (lighter than GatherSkill's own beat on rocks).
 const V_BEAT_STEP := 0.25
 ## A clean V stroke (popping its wedge) bites this much more (in cuts).
-const CLEAN_V_BITE := 0.35
+const CLEAN_V_BITE := 0.9
 ## The V's aim help: a faint chalk line before the first swing, a soft warm edge on the lip you'd hit.
 const AIM_CHALK := Color(1.0, 1.0, 0.95, 0.35)
 const AIM_CHARCOAL := Color(0.12, 0.1, 0.09, 0.45)
@@ -385,6 +386,7 @@ var _plain := PackedFloat32Array()  # ... the stability after each cut of a plai
 var v_beat_step := V_BEAT_STEP
 var v_beat_max := V_BEAT_MAX
 var clean_v_bite := CLEAN_V_BITE
+var _v_even := 0.0  # this hit's beat bonus to the V (cuts: TrunkCarve.hit's `even`)
 var _aim_mark: MeshInstance3D  # the V's aim help (aim_hint)
 var _aim_mark_mat: StandardMaterial3D
 var _lean_quat := Quaternion.IDENTITY  # the tree's lean, shown (plans/v-cut.md)
@@ -599,8 +601,10 @@ func hit(info: HitInfo) -> bool:
 	var before := hits_left
 	# a better tool than the node needs bites deeper (+1 cut per tier above); under-levelled, every
 	# hit bites less (the fraction carries over to the next hit)
-	# (a tree's V takes the beat lighter: plans/v-cut.md, a small bonus, never the whole story)
-	var beat := GatherSkill.beat_scale(info.beat) if not _carve else 1.0 + v_beat_step * mini(info.beat, v_beat_max)
+	# (a tree's V takes the beat its own way: plans/v-cut.md, its bonus evens the V, never deepens
+	# one face past the other, so rhythm helps a neat V instead of spoiling it)
+	var beat := GatherSkill.beat_scale(info.beat) if not _carve else 1.0
+	_v_even = v_beat_step * mini(info.beat, v_beat_max) if _carve else 0.0
 	_cut += (1.0 + Tools.tiers_above(tool_type, tool_tier)) * _power_scale() \
 		* beat / (OLD_GROWTH_TOUGH if _old_growth_active() else 1.0)
 	var cuts := int(_cut)
@@ -635,6 +639,8 @@ func hit(info: HitInfo) -> bool:
 	if _carve:
 		# (a clean V stroke bites a little deeper, not double: plans/v-cut.md)
 		_carve_hit(info, took - (clean_cut_extra_hits if _clean else 0) + (clean_v_bite if _clean else 0.0))
+		if not _clean and not _popped.is_empty():
+			_chain = 0  # Chain cut: only clean wedges keep the run
 		hits_left = _hits_from_stability()  # (the notch decides when a tree goes, not the count)
 		_tree_reacts(info, 1.0 - float(hits_left) / max_hits)
 	SaveGame.mark_dirty()
@@ -1361,7 +1367,7 @@ func _carve_hit(info: HitInfo, cuts: float, finish := false) -> void:
 	var stripped := _blaze_area()
 	if not _carve.is_started() and dir.length_squared() > 0.0001:
 		_notch_from = dir.normalized()  # the notch's side (Back cut and Dominoes go by it)
-	_popped = _carve.hit(y, dir, cuts, finish)
+	_popped = _carve.hit(y, dir, cuts, finish, _v_even)
 	_pop_dir = dir
 	_trunk.mesh = _carve.carved()
 	if _knot_struck:
@@ -1557,7 +1563,7 @@ func _is_clean_cut(info: HitInfo) -> bool:
 	var to_trunk := _trunk.global_transform.affine_inverse()
 	var dir := to_trunk.basis * (info.from - info.position)
 	dir.y = 0.0
-	return _carve.would_pop_wedge((to_trunk * info.position).y, dir, 1.0)
+	return _carve.would_pop_wedge((to_trunk * info.position).y, dir, 1.0, _v_even)
 
 
 ## A wood chip flying out of the notch as the axe comes free: a flat wedge of cut wood, thick along
@@ -3234,7 +3240,7 @@ static func _crack_dot(img: Image, cx: float, y: int, radius: float, color: Colo
 # heartwood, grove keeper, old growth). Each asks Skills.talents.has() at the moment it matters.
 
 var _notch_from := Vector3.ZERO  # trunk space: the side the notch was begun on (ZERO: not yet)
-var _chain := 0  # Chain cut: clean cuts in a row on this tree
+var _chain := 0  # Chain cut: clean wedges in a row on this tree
 var _bites := 0  # biting hits on this tree since it grew
 var _knot: MeshInstance3D  # the tree's knot (a burl on the bark: TrunkCarve.knot_*), on the trunk
 var _knot_glow: MeshInstance3D  # ... and Heartwood's glow round it
@@ -3255,8 +3261,8 @@ func _woodcutting_talents(info: HitInfo, cuts: int) -> Dictionary:
 	if cuts <= 0:
 		return {}
 	if t.has(&"chain_cut"):
-		_chain = _chain + 1 if _clean else 0
-		if _chain >= 2:
+		_chain += 1 if _clean else 0  # (a wedge that isn't clean breaks the run: hit())
+		if _clean and _chain >= 2:
 			extra += mini(_chain - 1, CHAIN_MAX)
 			say.append("Chain ×%d" % _chain)
 	if t.has(&"back_cut") and _is_back_cut(info):  # the hinge cracks: a sharp crack and the trunk groans
@@ -3284,10 +3290,12 @@ func _woodcutting_talents(info: HitInfo, cuts: int) -> Dictionary:
 	return {"extra": extra, "say": "  ".join(say)} if not say.is_empty() else {"extra": extra}
 
 
-## A swing from the far side of a well-started notch (Back cut): more than BACK_CUT_ANGLE round
-## from the side the notch was begun on, once it's BACK_CUT_AFTER deep.
+## A swing from the far side of a well-started V (Back cut): more than BACK_CUT_ANGLE round from
+## the side the notch was begun on, once the V there is clean and BACK_CUT_AFTER deep.
 func _is_back_cut(info: HitInfo) -> bool:
 	if _carve == null or not _carve.is_started() or _notch_from == Vector3.ZERO:
+		return false
+	if not _carve.is_clean(_notch_from):
 		return false
 	var dir := _trunk.global_transform.affine_inverse().basis * (info.from - info.position)
 	dir.y = 0.0

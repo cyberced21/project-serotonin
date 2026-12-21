@@ -50,12 +50,12 @@ how you cut, and it should still be fun on the hundredth tree.
    grain; the knot kept. Clean-V payouts: faster fall, extra log, XP; messy: a log splinters.
 5. **The test grove.** ✅ (built; waiting on the user's play) In the Playground: rows of trees, a signpost per row naming its variant,
    regrowing quickly. Variants switchable live in the debug menu too. **Stop for the user to play.**
-6. **Lock in.** The picked variant becomes the game's; talents (Back cut, Dominoes, Chain cut)
+6. **Lock in.** ✅ The picked variant becomes the game's; talents (Back cut, Dominoes, Chain cut)
    reworked for the V; talent_model and tests; sounds wanted go on a pick page.
 
 ## Picks
 
-- The variant: *(after phase 5, by playing)*
+- The variant: **C, Neat pays** (the user, 2026-12-20, after playing the grove: "I really like C").
 
 ## As built (2026-12-20, phases 1–5)
 
@@ -107,3 +107,27 @@ how you cut, and it should still be fun on the hundredth tree.
   user gave no moments), levelled to the old chop: `audio/gathering/wood/v/` (SOURCES.md),
   stacks in `audio/woodcutting/v/`, cut by `tools/cut_vcut_sounds.py`. A middle swing keeps the old
   chop; a popped wedge thunks (fuller off a clean stroke); the hinge tearing plays the creak.
+
+## Phase 6: lock in (2026-12-20)
+
+- **Row C is the game's V**: `CLEAN_V_BITE` 0.9, `MESSY_CREDIT` 0.43, `CLEAN_BALANCE` 0.78. A birch
+  with lip strokes in turn: ~7 swings (5 on the beat); mashing 15; one face only ~16.
+- **Two fixes the lock-in turned up**:
+  - At 0.43 a one-sided V could never fell a tree (the deeper face stops at the core, and only 43%
+    of its lead counted). Now, past the core, its extra work counts more and more (all of the lead
+    after `MESSY_EXTRA` 3.2 times the work to the core): a lopsided V fells, slower than mashing.
+  - The beat's bonus used to deepen the stroke, overshooting the other face, so on-beat strokes
+    stopped popping clean wedges (an oak: 9 swings on the beat, 8 off it). Now it's `even` in
+    `TrunkCarve.hit`: it brings the struck face up to the other, never past, and what's left goes
+    half to each face (`_stroke_work`). On the beat a V stays neat and falls sooner.
+- **Grove** now: A the game's, B slow and chunky (stroke 5.4, clean bite 1.2), C rhythm, D no beat.
+- **Talents for the V**: Chain cut runs on clean wedges in a row (strokes that pop nothing keep the
+  run; a lopsided or middle-swing wedge breaks it). Back cut cracks the hinge only behind a clean V.
+  Power swing, Dominoes, Heartwood, Grove keeper, Momentum and Old growth unchanged (a "clean cut"
+  is a clean wedge now). Texts reworded for Back cut and Chain cut.
+- **talent_model** carves a real `TrunkCarve` V per tree (the bot strokes the lip that pops a clean
+  wedge, else the shallower face; `--human` misses land on the deeper face), judges the V at the
+  fall (+1 / −1 log, ×1.5 XP). All pairs within 15% at human 0.8; at a perfect 1.0, level 40
+  (Momentum vs Old growth) is 16%.
+- Tests: test_vcut_world checks Chain cut and Back cut, the one-sided V's pace, and the beat on a
+  pine; test_playground counts 12 grove trees.
