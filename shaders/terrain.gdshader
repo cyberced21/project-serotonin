@@ -7,8 +7,7 @@
 // paths the control map marks), textured with a photo-scanned slice of `ground_albedo` /
 // `ground_normal` (plans/world-refine.md, made by tools/make_ground_photo.py). Growing ground is
 // tinted toward the palette below; roads, rock, sand and snow keep the photo's colour.
-// Neighbouring surfaces meet in ragged, height-blended borders. The old code-drawn `ground_tex`
-// (tools/make_textures.py) still jitters the borders.
+// Neighbouring surfaces meet in ragged, height-blended borders.
 // Depth (plans/ground-depth.md): each slice's height (which also marks its second material) and
 // per-texel normals light tufts and pebbles and shade their gaps up close; a
 // coarser layer, colour patches, shaded hollows, rock ledges and a wandering snow line on top.
@@ -128,6 +127,12 @@ uniform float texture_strength : hint_range(0.0, 1.0) = 0.75;
 uniform vec3 shadow_tint = vec3(0.62, 0.72, 0.90);
 // How sharply neighbouring surfaces' textures cut into each other.
 uniform float blend_sharpness = 4.0;
+// Height blending of neighbouring surfaces (plans/world-refine.md): a texel this high (0..1 of its
+// photo's height) counts as this much nearer; surfaces within blend_depth of the winner mix in.
+uniform float blend_height = 0.45;
+uniform float blend_depth = 0.12;
+// How far (a share of a cell) the cells' edges wander, so the borders don't follow the 1 m grid.
+uniform float cell_wander = 0.6;
 // How far slope borders wander with the texture.
 uniform float edge_jitter = 0.1;
 // Large light/dark patches against visible tiling, 0 = none.
@@ -190,7 +195,6 @@ uniform float caustic_size = 1.6;
 uniform float caustic_strength = 0.28;
 uniform float caustic_depth = 4.5;
 
-global uniform sampler2DArray ground_tex : filter_nearest_mipmap_anisotropic, repeat_enable;
 // The photo slices (tools/make_ground_photo.py SLICES): RGB colour + A height, and the normal's tilt.
 global uniform sampler2DArray ground_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2DArray ground_normal : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -345,8 +349,9 @@ float caustic(vec2 p, float t) {
 	return clamp(pow(abs(c), 7.0), 0.0, 1.5);
 }
 
+// A photo slice's height at `world_xz` (smooth: it jitters borders without blocky steps).
 float ground(vec2 world_xz, float layer) {
-	return texture(ground_tex, vec3(world_xz * ground_scale, layer)).r;
+	return texture(ground_albedo, vec3(world_xz / SLICE_SIZE[int(layer)], layer)).a;
 }
 
 // What one terrain vertex is covered with, for the slope at this pixel: its colour, and the
@@ -492,6 +497,14 @@ void fragment() {
 	float last_layer = -1.0;
 	vec4 t = vec4(0.0);
 	vec2 tn = vec2(0.5);
+	vec3 cols[4];
+	vec2 tns[4];
+	float shades[4];
+	float scores[4];
+	float layers[4];
+	float top = -1.0;
+	// (the cell's square edges broken up: how far across it, wandering a little)
+	vec2 fw = clamp(f + vec2(vnoise(w_vertex.xz * 1.7), vnoise(w_vertex.zx * 1.7 + 9.0)) * cell_wander - cell_wander * 0.5, 0.0, 1.0);
 	for (int i = 0; i < 4; i++) {
 		vec2 o = vec2(float(i & 1), float(i >> 1));
 		vec3 surface;
@@ -510,22 +523,30 @@ void fragment() {
 				tn = near > 0.0 ? texture(ground_normal, pl).rg : vec2(0.5);
 			}
 		}
-		// gaps shade over: the lower the texel, the darker
-		float shade = 0.35 + 0.65 * smoothstep(0.0, 0.6, t.a);
 		vec2 bw = mix(1.0 - f, f, o);
 		centre += h * bw.x * bw.y;
-		float w = pow(bw.x * bw.y * (0.25 + t.a), blend_sharpness);
+		vec2 bwj = mix(1.0 - fw, fw, o);
+		// height blending: how near this corner is, plus how far up its texel pokes
+		scores[i] = bwj.x * bwj.y + t.a * blend_height;
+		top = max(top, scores[i]);
+		// gaps shade over: the lower the texel, the darker
+		shades[i] = 0.35 + 0.65 * smoothstep(0.0, 0.6, t.a);
 		// the photo, tinted by the surface's colour over the photo's own mean (fully for the
 		// palette's tints of photo-coloured surfaces, partly for growing ground)
 		bool growing = layer == LAYER_GRASS || layer == LAYER_FOREST || layer == LAYER_FIELD;
 		vec3 k = clamp(surface / LAYER_REF[int(layer)], vec3(0.25), vec3(3.0));
-		vec3 col = t.rgb * (growing ? mix(vec3(1.0), k, photo_tint) : k);
-		albedo += col * w;
-		crevice += shade * w;
-		tilt += tn * w;
-		green += float(growing && layer != LAYER_FIELD) * w;
+		cols[i] = t.rgb * (growing ? mix(vec3(1.0), k, photo_tint) : k);
+		tns[i] = tn;
+		layers[i] = layer;
+	}
+	for (int i = 0; i < 4; i++) {
+		float w = max(scores[i] - top + blend_depth, 0.0);
+		albedo += cols[i] * w;
+		crevice += shades[i] * w;
+		tilt += tns[i] * w;
+		green += float(layers[i] == LAYER_GRASS || layers[i] == LAYER_FOREST) * w;
 		total += w;
-		if (w > best) { best = w; main_layer = layer; }
+		if (w > best) { best = w; main_layer = layers[i]; }
 	}
 	albedo /= max(total, 1e-5);
 	crevice /= max(total, 1e-5);

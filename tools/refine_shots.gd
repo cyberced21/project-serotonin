@@ -94,6 +94,13 @@ func _run() -> void:
 		_eye(Vector3(at.x + side.x * 2.0, 0, at.y + side.y * 2.0), Vector3(at.x - side.x, -1.6, at.y - side.y))
 		await _settle()
 		await _shot(rs[0] + "_down")
+		var dir := (ahead - at).normalized()
+		var across := dir.orthogonal()
+		var edge := at + across * (float(rs[1]["half_width"]) + 0.1)
+		var from := edge + across * 1.8 - dir * 1.6
+		_eye(Vector3(from.x, -0.3, from.y), Vector3(edge.x + dir.x * 0.6 - across.x * 0.8, -0.6, edge.y + dir.y * 0.6 - across.y * 0.8))
+		await _settle()
+		await _shot(rs[0] + "_edge")
 		print("ROAD %s = %s" % [rs[0], rs[1]["id"]])
 
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)

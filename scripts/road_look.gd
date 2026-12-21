@@ -14,11 +14,18 @@ extends Node3D
 ## front passes, with the packed earth's (or the setts') knocks and a trail of dust, and a cheer at
 ## the end. A loaded world's roads, and the debug menu's, are simply as they are.
 
-## Edging: [length, width, height, gap between pieces (m), colour] for each level.
+## Edging: [length, width, height, gap between pieces (m)] for each level, its pieces (meshes in
+## EDGING_SCENE, laid in turn) and their material (plans/world-refine.md: modelled by
+## tools/blender/make_road_edging.py, photo materials by tools/make_prop_materials.py).
 const EDGING := {
-	1: [1.9, 0.12, 0.10, 0.12, Color(0.42, 0.29, 0.18)],  # timber boards
-	2: [0.55, 0.22, 0.14, 0.06, Color(0.52, 0.52, 0.50)],  # kerb stones
+	1: [1.9, 0.12, 0.10, 0.12],  # timber boards on stakes
+	2: [0.55, 0.22, 0.14, 0.04],  # kerb stones
 }
+const EDGING_PIECES := {1: ["board_a", "board_b"], 2: ["kerb_a", "kerb_b", "kerb_c"]}
+const EDGING_MATERIAL := {1: preload("res://materials/refine/wood.tres"), 2: preload("res://materials/refine/stone.tres")}
+const EDGING_SCENE := preload("res://models/road/edging.glb")
+## Each piece set a little askew (radians of yaw and tilt, m up and down): laid by hand.
+const ASKEW := Vector3(0.04, 0.03, 0.012)
 ## Painted out this far past the road's half width (m): the verge it was laid with.
 const PAINT_MARGIN := 0.3
 ## A road's own cells: what it's laid on (or painted with already).
@@ -53,6 +60,7 @@ var _dirty := false
 var _knocks: Array[AudioStreamPlayer3D] = []
 var _next_knock := 0
 var _dust: CPUParticles3D
+var _pieces := {}  # piece name -> its Mesh, with the level's material
 
 
 func _ready() -> void:
@@ -187,8 +195,14 @@ func _edge(r: Dictionary, lvl: int) -> void:
 	var side: float = r["half_width"] + spec[1] * 0.5
 	var others: Array = WorldMap.roads().filter(func(o: Dictionary) -> bool: return o["id"] != r["id"])
 	var cells := Roads.patch_cells()
-	var places: Array[Transform3D] = []
-	var at_along := PackedFloat32Array()
+	var names: Array = EDGING_PIECES[lvl]
+	var places: Array = []  # per piece kind: [Transform3D]
+	var alongs: Array = []  # per piece kind: [distance along the road]
+	for n in names:
+		places.append([] as Array[Transform3D])
+		alongs.append([])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(r["id"])
 	var walked := 0.0
 	var next := step * 0.5
 	for i in range(1, pts.size()):
@@ -207,37 +221,53 @@ func _edge(r: Dictionary, lvl: int) -> void:
 				var h := _terrain.data.get_height(Vector3(q.x, 0, q.y))
 				if is_nan(h) or h < WATER:
 					continue
-				var basis := Basis(Vector3.UP, atan2(along.x, along.y))
-				places.append(Transform3D(basis, Vector3(q.x, h + spec[2] * 0.3, q.y)))
-				at_along.append(next)
+				# (the pieces' outer face, stakes and all, away from the road)
+				var basis := Basis(Vector3.UP, atan2(along.x, along.y) + (PI if s < 0.0 else 0.0) + rng.randf_range(-ASKEW.x, ASKEW.x))
+				basis = basis * Basis(Vector3.FORWARD, rng.randf_range(-ASKEW.y, ASKEW.y))
+				var k := rng.randi() % names.size()
+				places[k].append(Transform3D(basis, Vector3(q.x, h + rng.randf_range(-ASKEW.z, ASKEW.z), q.y)))
+				alongs[k].append(next)
 			next += step
 		walked += seg
-	if places.is_empty():
-		return
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(spec[1], spec[2], spec[0])
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = spec[4]
-	mat.roughness = 1.0
-	mesh.material = mat
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = places.size()
-	for k in places.size():
-		mm.set_instance_transform(k, places[k])
-	var inst := MultiMeshInstance3D.new()
-	inst.name = "Edging_%s" % r["id"]
-	inst.multimesh = mm
-	add_child(inst)
-	_edging.append(inst)
+	var sets: Array = []
+	for k in names.size():
+		if places[k].is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _piece(names[k], lvl)
+		mm.instance_count = places[k].size()
+		for j in places[k].size():
+			mm.set_instance_transform(j, places[k][j])
+		var inst := MultiMeshInstance3D.new()
+		inst.name = "Edging_%s_%s" % [r["id"], names[k]]
+		inst.multimesh = mm
+		add_child(inst)
+		_edging.append(inst)
+		sets.append([mm, alongs[k], places[k]])
 	if _laying.has(r["id"]):
 		var e: Dictionary = _laying[r["id"]]
-		var d := PackedFloat32Array()
-		for s in at_along:
-			d.append(absf(s - float(e["s0"])))
-		e["edging"] = {"mm": mm, "d": d, "home": places}
+		var ed := []
+		for st: Array in sets:
+			var d := PackedFloat32Array()
+			for s in st[1]:
+				d.append(absf(s - float(e["s0"])))
+			ed.append({"mm": st[0], "d": d, "home": st[2]})
+		e["edging"] = ed
 		_pose_edging(e, true)
+
+
+## Edging piece `name` (a mesh of EDGING_SCENE) with level `lvl`'s material, made once.
+func _piece(name: String, lvl: int) -> Mesh:
+	if not _pieces.has(name):
+		var scene := EDGING_SCENE.instantiate()
+		var mi := scene.find_child(name, true, false) as MeshInstance3D
+		var mesh := mi.mesh.duplicate() as Mesh
+		for i in mesh.get_surface_count():
+			mesh.surface_set_material(i, EDGING_MATERIAL[lvl])
+		_pieces[name] = mesh
+		scene.free()
+	return _pieces[name]
 
 
 func _near_other_road(q: Vector2, others: Array) -> bool:
@@ -317,7 +347,7 @@ func _start(id: StringName, near: Array) -> void:
 	var time := clampf(far / LAY_SPEED, LAY_SHORTEST, LAY_LONGEST)
 	var w: Vector2 = near[2]
 	_laying[id] = {"lvl": lvl, "cells": cells, "next": 0, "t": 0.0, "speed": maxf(far, 1.0) / time,
-			"end": time + PIECE_POP, "s0": near[1], "knock_t": 0.0, "edging": {},
+			"end": time + PIECE_POP, "s0": near[1], "knock_t": 0.0, "edging": [],
 			"at": Vector3(w.x, _terrain.data.get_height(Vector3(w.x, 0, w.y)), w.y)}
 	_dust.emitting = true
 	_refresh()  # (its edging, at the new level, waiting to spring up)
@@ -370,20 +400,18 @@ func _at_front(c: Vector2i, e: Dictionary) -> void:
 ## Each edging piece by how long since the front passed it: not yet (flat in the ground), springing
 ## up, or home. `all`: every piece, else just those springing up now.
 func _pose_edging(e: Dictionary, all := false) -> void:
-	var ed: Dictionary = e["edging"]
-	if ed.is_empty():
-		return
-	var mm: MultiMesh = ed["mm"]
-	var d: PackedFloat32Array = ed["d"]
-	var home: Array[Transform3D] = ed["home"]
-	for k in mm.instance_count:
-		var age: float = e["t"] - d[k] / e["speed"]
-		if not all and (age < 0.0 or age > PIECE_POP + 0.1):
-			continue
-		var s := _spring(clampf(age / PIECE_POP, 0.0, 1.0))
-		var tr := home[k]
-		mm.set_instance_transform(k, Transform3D(tr.basis * Basis.from_scale(Vector3.ONE * maxf(s, 0.001)),
-				tr.origin + Vector3.DOWN * 0.15 * (1.0 - minf(s, 1.0))))
+	for ed: Dictionary in e["edging"]:
+		var mm: MultiMesh = ed["mm"]
+		var d: PackedFloat32Array = ed["d"]
+		var home: Array = ed["home"]
+		for k in mm.instance_count:
+			var age: float = e["t"] - d[k] / e["speed"]
+			if not all and (age < 0.0 or age > PIECE_POP + 0.1):
+				continue
+			var s := _spring(clampf(age / PIECE_POP, 0.0, 1.0))
+			var tr: Transform3D = home[k]
+			mm.set_instance_transform(k, Transform3D(tr.basis * Basis.from_scale(Vector3.ONE * maxf(s, 0.001)),
+					tr.origin + Vector3.DOWN * 0.15 * (1.0 - minf(s, 1.0))))
 
 
 ## 0 to 1 with a little overshoot (the buildings' pieces' TRANS_BACK, EASE_OUT).
@@ -395,10 +423,9 @@ static func _spring(x: float) -> float:
 
 
 func _finish(id: StringName, e: Dictionary) -> void:
-	var ed: Dictionary = e["edging"]
-	if not ed.is_empty():
+	for ed: Dictionary in e["edging"]:
 		var mm: MultiMesh = ed["mm"]
-		var home: Array[Transform3D] = ed["home"]
+		var home: Array = ed["home"]
 		for k in mm.instance_count:
 			mm.set_instance_transform(k, home[k])
 	Music.play_cue(&"upgrade")
