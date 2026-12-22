@@ -65,8 +65,8 @@ func _check_model(tool: StringName, tier: int) -> void:
 			_check(b.position.y > -0.1 and b.position.y < 0.0, "%s: the haft ends just behind the grip" % name)
 		&"spear":
 			print("%s: point at %.2f, butt at %.2f" % [name, front, b.end.z])
-			_check(front > 1.15 and front < 1.6, "%s: the point is where the thrust expects (%.2f)" % [name, front])
-			_check(absf(b.end.z - 0.27) < 0.09, "%s: the butt is behind the hand" % name)
+			_check(front > 1.8 and front < 2.4, "%s: the point is where the thrust expects (%.2f)" % [name, front])
+			_check(absf(b.end.z - 0.45) < 0.09, "%s: the butt is behind the hand" % name)
 		&"rod":
 			var butt := model.find_child("Butt", true, false) as Node3D
 			var mid := model.find_child("Mid", true, false) as Node3D
@@ -102,8 +102,9 @@ func _in_world(tools: Node) -> void:
 		var crystal := slot.find_child("Spike*", true, false) != null or slot.find_child("Jaw*", true, false) != null \
 			or slot.find_child("Prong*", true, false) != null
 		_check(crystal, "forging the crystal %s swaps the held model" % tool)
-		_check(meshes.all(func(m: Node) -> bool: return (m as MeshInstance3D).layers == 2),
-				"the %s's meshes are only on the viewmodel layer" % tool)
+		var layer := 1 if tool == &"spear" else 2  # (the spear's held in the world: plans/spear.md)
+		_check(meshes.all(func(m: Node) -> bool: return (m as MeshInstance3D).layers == layer),
+				"the %s's meshes are only on layer %d" % [tool, layer])
 	tools.call("set_tier", &"rod", 2)
 	var rodfishing := player.get("rodfishing") as Node
 	rodfishing.call("_load_rod_model")

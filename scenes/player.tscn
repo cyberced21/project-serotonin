@@ -86,6 +86,12 @@ cull_mask = 1048573
 fov = 75.0
 script = ExtResource("2_cam")
 
+[node name="SpearHold" type="Node3D" parent="Head/Camera3D"]
+
+[node name="Spear" type="Node3D" parent="Head/Camera3D/SpearHold"]
+unique_name_in_owner = true
+visible = false
+
 [node name="Audio" type="AudioStreamPlayer" parent="."]
 volume_db = -6.0
 
@@ -178,14 +184,6 @@ position = Vector3(0, 0.38, -0.09)
 mesh = SubResource("BoxMesh_axe_blade")
 
 [node name="Sickle" type="Node3D" parent="Viewmodel/SubViewport/Camera3D/Grip/ToolPivot"]
-unique_name_in_owner = true
-visible = false
-
-[node name="SpearGrip" type="Node3D" parent="Viewmodel/SubViewport/Camera3D"]
-position = Vector3(0.24, -0.3, -0.2)
-rotation = Vector3(0.2, 0.17, 0)
-
-[node name="Spear" type="Node3D" parent="Viewmodel/SubViewport/Camera3D/SpearGrip"]
 unique_name_in_owner = true
 visible = false
 

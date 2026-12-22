@@ -588,17 +588,20 @@ def _leaf(y0, length, prof, n=4, offset=0.0):
     return tube(path, [(w, t) for _, w, t in prof], n, up=Vector((0, 0, 1)), offset=offset)
 
 
+SPEAR_BUTT = 0.45
+
+
 def spear(st, tier, out):
-    """A fishing spear along +Y from the grip, a touch longer each tier. A sharpened, fire-hardened
+    """A fishing spear along +Y from the grip, longer each tier: its point SpearFishing.FRONT[tier]
+    past the hand (plans/spear.md), SPEAR_BUTT behind it. A sharpened, fire-hardened
     stick; a copper leaf head bound on with cord; a longer barbed iron head with a leather grip and
     a butt spike; a faceted crystal head with two side prongs in a gold socket."""
     reset()
     rng = random.Random(60 + tier)
-    length = 1.4 + 0.05 * tier
-    end = length - 0.27  # the shaft runs from -0.27 along Y
+    end = (1.705, 1.79, 1.92, 2.06)[tier]  # where the shaft ends and the head begins
     w = st.wood[tier]
     f = st.fit[tier]
-    bm = _along_y(-0.27, end, 0.023, 0.019, 6, steps=7, wobble=0.006 if tier == 0 else 0.0, rng=rng)
+    bm = _along_y(-SPEAR_BUTT, end, 0.023, 0.019, 6, steps=10, wobble=0.006 if tier == 0 else 0.0, rng=rng)
     if tier == 0:
         rough(bm, 0.0015, rng)
     paint(bm, shaded(w[2], w[1], w[0], rng, alt=w[3]))
@@ -615,7 +618,7 @@ def spear(st, tier, out):
             b = _along_y(y, y + 0.022, 0.026, 0.026, 6)
             paint(b, solid(f[i % 2]))
             obj(f"Wrap{i}", b)
-        stub = tube([Vector((0, 0.75, 0.015)), Vector((0.012, 0.79, 0.045))], [(0.008, 0.008), (0.005, 0.005)], 5,
+        stub = tube([Vector((0, 1.05, 0.015)), Vector((0.012, 1.09, 0.045))], [(0.008, 0.008), (0.005, 0.005)], 5,
                     up=Vector((1, 0, 0)))
         paint(stub, shaded(w[2], w[1], w[0], rng))
         obj("Twig", stub)
@@ -653,7 +656,7 @@ def spear(st, tier, out):
                          [(0.012, 0.012), (0.014, 0.012), (0.011, 0.009), (0, 0)], 6, up=Vector((0, 0, 1)))
                 paint(b, metal_paint(st, 3, rng, lambda c: c.y > end + 0.09, facets=True))
                 obj(f"Prong{'L' if side > 0 else 'R'}", b)
-            for i, y in enumerate((end - 0.12, 0.2, 0.62)):
+            for i, y in enumerate((end - 0.12, 0.2, 0.62, 1.3)):
                 b = _along_y(y, y + 0.016, 0.027, 0.027, 6)
                 paint(b, shaded(f[0], f[0], f[1], rng))
                 obj(f"Ring{i}", b)
@@ -662,7 +665,7 @@ def spear(st, tier, out):
                 b = _along_y(0.5 + i * 0.024, 0.52 + i * 0.024, 0.026, 0.026, 6)
                 paint(b, solid(st.wrap[tier][i % 2]))
                 obj(f"Wrap{i}", b)
-            b = _leaf(-0.27, -0.07, [(0, 0.024, 0.024), (0.4, 0.02, 0.02), (1, 0, 0)], n=6)
+            b = _leaf(-SPEAR_BUTT, -0.07, [(0, 0.024, 0.024), (0.4, 0.02, 0.02), (1, 0, 0)], n=6)
             paint(b, shaded(f[0], f[0], f[1], rng))
             obj("Butt", b)
     block_hand("y", grip=0.42)

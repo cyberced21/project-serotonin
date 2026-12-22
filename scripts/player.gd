@@ -2,8 +2,8 @@ extends CharacterBody3D
 ## First-person player: WASD to stroll, mouse to look, Shift to jog, Space to jump,
 ## Ctrl / C to crouch, jump at a ledge while moving forward to mantle,
 ## hold E / left-click to gather whatever the crosshair is on. E on a villager talks to them
-## instead (left-click never swings at villagers). Water within reach brings out the spear
-## (SpearFishing); water further out, the rod (RodFishing), which has the buttons while it's out.
+## instead (left-click never swings at villagers). Water in front of you brings out the spear
+## (SpearFishing) or the rod (RodFishing), whichever you've chosen; the rod has the buttons while it's out.
 ## Esc frees the mouse; clicking the game captures it again.
 ## Mouse-look runs in _unhandled_input (raw events).
 ## Physics interpolation is on for the body; the eye (Head) is placed every rendered frame from the
@@ -949,6 +949,7 @@ func _farm_tool_model(t: StringName) -> void:
 
 
 func _use_tool_model(slot: Node3D, model: PackedScene) -> void:
+	var in_world := slot == tools[&"spear"]  # (the spear is in the world, not the viewmodel: plans/spear.md)
 	if model == null:
 		return
 	for old in slot.get_children():
@@ -956,7 +957,7 @@ func _use_tool_model(slot: Node3D, model: PackedScene) -> void:
 	var inst := model.instantiate()
 	slot.add_child(inst)
 	for m in inst.find_children("*", "MeshInstance3D", true, false):
-		m.layers = 2
+		m.layers = 1 if in_world else 2
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.material_override = TOOL_MATERIAL
 
@@ -973,7 +974,7 @@ func _aim(length := reach) -> Dictionary:
 ## Mid-action: a swing or thrust under way, a charge held, or the rod out (TalentCards waits for
 ## this to end).
 func is_busy() -> bool:
-	return _swinging or _charge >= 0.0 or rodfishing.is_busy()
+	return _swinging or _charge >= 0.0 or rodfishing.is_busy() or spearfishing.is_busy()
 
 
 ## A tree came down (ResourceNode): Momentum counts a quick run of them.
@@ -1090,9 +1091,12 @@ func _update_target() -> void:
 		dot.scale = Vector2.ONE
 		hover_label.text = ""
 		return
+	if spearfishing.is_busy():  # mid-stab: it aims for itself
+		_equip(&"spear")
+		dot.scale = Vector2.ONE
+		hover_label.text = ""
+		return
 	if swimming:  # tools put away: nothing to gather, talk to or fish from out here...
-		if _swinging and spearfishing.under:
-			return  # (mid-thrust under the water: SpearFishing keeps its water and re-aims on impact)
 		_clear_targets()
 		rodfishing.clear_target()
 		var water := WaterBody.surface_at(get_tree(), global_position) if head_under else null
@@ -1104,9 +1108,8 @@ func _update_target() -> void:
 			hover_label.text = ""
 			return
 		# ...but under the water the spear comes out, for the fish you swim up to
-		if not _swinging:  # (mid-thrust, SpearFishing re-aims on its own impact frame)
-			spearfishing.update_under(water)
-			_equip(&"spear")
+		spearfishing.update_under(water)
+		_equip(&"spear")
 		var fish := spearfishing.fish_target
 		dot.scale = Vector2.ONE * (1.75 if fish else 1.0)
 		hover_label.modulate = DEFLECT_COLOR
@@ -1115,8 +1118,6 @@ func _update_target() -> void:
 		elif fish and fish.is_under_levelled():
 			hover_label.text = "%s %d" % [Skills.display_name(&"fishing"), fish.species.required_level]
 			hover_label.modulate = UNDER_COLOR
-		elif spearfishing.deep_fish != null:
-			hover_label.text = "Too far"
 		else:
 			hover_label.text = ""
 		return
@@ -1171,7 +1172,7 @@ func _update_target() -> void:
 	if _target or _talk_target or _farm_on:
 		spearfishing.clear_target()
 		rodfishing.clear_target()
-	elif not _swinging:  # mid-thrust, SpearFishing re-aims on its own impact frame
+	elif not _swinging:
 		# the fishing tool you've chosen; the other one only to hint at the swap
 		spearfishing.update_target()
 		rodfishing.update_target()
@@ -1224,9 +1225,6 @@ func _update_target() -> void:
 	elif fish and fish.is_under_levelled():
 		hover_label.text = "%s %d" % [Skills.display_name(&"fishing"), fish.species.required_level]
 		hover_label.modulate = UNDER_COLOR
-	elif spearfishing.deep_fish != null:  # on your line, but past the spear's tip
-		hover_label.text = "Too deep"
-		hover_label.modulate = DEFLECT_COLOR
 	elif _swap_shown > 0.0:
 		hover_label.text = "Rod" if Tools.fishing_style == &"rod" else "Spear"
 		hover_label.modulate = Color.WHITE
@@ -1373,13 +1371,15 @@ func face_point(point: Vector3, duration: float) -> Tween:
 ## A cutscene takes (or gives back) the camera and the hands.
 func set_cutscene(on: bool) -> void:
 	cutscene = on
-	$Viewmodel.visible = not on  # (every held thing: tools, the spear, the rod)
+	$Viewmodel.visible = not on  # (every held thing: tools, the rod)
+	$Head/Camera3D/SpearHold.visible = not on  # (and the spear, held in the world)
 	$Reticle.visible = not on
 
 
 ## Brings `tool` into the hands now (a cutscene handing over a new one).
 func equip_now(tool: StringName) -> void:
 	$Viewmodel.visible = true
+	$Head/Camera3D/SpearHold.visible = true
 	_equipped = &""  # (so the new one rises in from below even if it's the same type)
 	_equip(tool)
 
