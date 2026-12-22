@@ -267,8 +267,8 @@ func _throws() -> void:
 			agreed += int((glint == f) == caught)
 			took += int(caught)
 			var under_for := deep / maxf(-(p - eye).normalized().y, 0.01)
-			var should := eye.distance_to(p) < 7.8 and under_for < 1.45
-			var edge := absf(eye.distance_to(p) - 8.0) < 0.3 or absf(under_for - 1.6) < 0.25
+			var should := eye.distance_to(p) < 7.8 and deep < 1.4 and under_for < 3.2
+			var edge := absf(eye.distance_to(p) - 8.0) < 0.3 or absf(deep - 1.5) < 0.2 or absf(under_for - 3.4) < 0.3
 			fair += int(edge or caught == should)
 			if (glint == f) != caught or (not edge and caught != should):
 				print("       %.1f m out, %.2f deep, %.2f m off, %.2f m of water: glint %s, caught %s" % [out, deep, eye.distance_to(p), under_for, glint == f, caught])
@@ -277,7 +277,7 @@ func _throws() -> void:
 			Input.action_release("gather")
 			await _until([S.IDLE])
 	_check(agreed == n and n >= 12, "a drawn throw glints exactly the fish it takes (%d of %d)" % [agreed, n])
-	_check(fair == n, "taken within 8 m and 1.6 m of water, and no further (%d of %d)" % [fair, n])
+	_check(fair == n, "taken within 8 m and 1.5 m down, and no further (%d of %d)" % [fair, n])
 	_check(took >= 4 and took < n, "some in range, some not (%d taken)" % took)
 
 

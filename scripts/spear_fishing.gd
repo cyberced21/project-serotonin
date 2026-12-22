@@ -15,7 +15,7 @@ extends Node
 ## dodge ("Fishing 20"). A miss splashes and scatters the fish near it.
 ##
 ## Hold instead and it's drawn back; let go once it is and it's thrown, always as hard: fast, nearly
-## straight, out to throw_range() on its cord. Water stops it within WATER_REACH m. It stops in the
+## straight, out to throw_range() on its cord. Water stops it WATER_DEEP m down (or WATER_REACH m along, thrown low across it). It stops in the
 ## first fish: hold to reel it in hand over hand, heavier the bigger it is, and it can't be lost (let go
 ## and it waits). A miss sticks in the bed and comes back by itself. Let go too early: it's lowered.
 ##
@@ -61,8 +61,12 @@ const UNDER_RANGE: Array[float] = [4.0, 4.7, 5.4, 6.0]
 const THROW_SPEED := 22.0
 const UNDER_SPEED := 11.0
 const DROP := 1.2
-## How far it goes under the surface before the water's stopped it (m).
-const WATER_REACH := 1.6
+## How deep it goes before the water's stopped it (m), and how far through the water at a slant
+## (from a bank you look across it: a fish 0.5 m down can have 2-3 m of water on the way).
+const WATER_DEEP := 1.5
+const WATER_REACH := 3.4
+## A thrown point counts as this much thicker than a stabbed one.
+const THROW_WIDER := 1.6
 ## Held no longer than this (s), a press is a click: a stab.
 const CLICK := 0.2
 ## Seconds between the pulls as you haul it in.
@@ -82,7 +86,7 @@ const RING := 0.2
 ## Extra XP per additional fish on the same stab (0.3 = +30% each).
 @export var multi_xp_bonus := 0.3
 ## Every speared fish pays this much of its XP (tools/fishing_bench.gd, against RodFishing.catch_xp).
-@export var catch_xp := 0.85
+@export var catch_xp := 0.75
 
 ## A thrown catch pays this much more than the same fish stabbed.
 @export var throw_bonus := 1.25
@@ -569,7 +573,7 @@ func _step(s: Dictionary, delta: float, wb: WaterBody, from_under: bool, far: fl
 		var left := clampf(1.0 - float(s["flown"]) / far, 0.0, 1.0)
 		vel = vel.normalized() * maxf(UNDER_SPEED * sqrt(left), 1.5)
 	elif wb and at.y < wb.surface_height and wb.depth_here(at) > 0.0:
-		var left := clampf(1.0 - float(s["in_water"]) / WATER_REACH, 0.0, 1.0)
+		var left := 1.0 - _slowed(s)
 		vel = vel.normalized() * maxf(THROW_SPEED * sqrt(left), 1.5)
 		s["in_water"] = float(s["in_water"]) + vel.length() * delta
 	else:
@@ -581,7 +585,14 @@ func _step(s: Dictionary, delta: float, wb: WaterBody, from_under: bool, far: fl
 
 ## Spent: at the end of its cord, or the water's stopped it.
 func _spent(s: Dictionary, far: float) -> bool:
-	return float(s["flown"]) >= far or float(s["in_water"]) >= WATER_REACH
+	return float(s["flown"]) >= far or _slowed(s) >= 1.0
+
+
+## How much the water's taken out of a throw from above: 0 none .. 1 stopped.
+func _slowed(s: Dictionary) -> float:
+	if float(s["in_water"]) <= 0.0 or water == null:
+		return 0.0
+	return clampf(maxf(float(s["in_water"]) / WATER_REACH, (water.surface_height - (s["at"] as Vector3).y) / WATER_DEEP), 0.0, 1.0)
 
 
 ## How it leaves the hand now: from the drawn-back point, down the crosshair's line.
@@ -589,7 +600,8 @@ func _launch() -> Dictionary:
 	return {"at": _eye() + _dir() * _tip, "vel": _dir() * (UNDER_SPEED if under else THROW_SPEED), "in_water": 0.0, "flown": _tip}
 
 
-## The first fish a throw now would go through: its own flight, asked ahead of time.
+## The first fish a throw now would go through: its own flight, asked ahead of time, with each fish
+## where it'll have swum to by then. (So the glint already leads a swimming one.)
 func _fish_in_flight() -> Fish:
 	var s := _launch()
 	var far := throw_range()
@@ -599,9 +611,11 @@ func _fish_in_flight() -> Fish:
 		var b: Vector3 = s["at"]
 		var ground := _ground_ahead(a, (b - a).normalized(), a.distance_to(b))
 		var stopped := ground < a.distance_to(b) - 0.001
-		var fish := _fish_between(a, a + (b - a).normalized() * ground, _radius())
-		if not fish.is_empty():
-			return fish[0]
+		b = a + (b - a).normalized() * ground
+		for f in _fish_between(a, b, _radius() * THROW_WIDER + 0.3):
+			var swum := f.velocity * (i + 1) / 60.0
+			if _fish_between(a - swum, b - swum, _radius() * THROW_WIDER).has(f):
+				return f
 		if stopped or _spent(s, far):
 			return null
 	return null
@@ -659,7 +673,7 @@ func _fly(delta: float) -> void:
 		var k := clampf(inverse_lerp(a.y, b.y, water.surface_height), 0.0, 1.0)
 		_entry = a.lerp(b, k)
 		_splash(_entry, 1.0)
-	for f in _fish_between(a, b, _radius()):
+	for f in _fish_between(a, b, _radius() * THROW_WIDER):
 		if _touched.has(f):
 			continue
 		_touched.append(f)
@@ -677,7 +691,7 @@ func _fly(delta: float) -> void:
 	_at = b
 	_heading = dir
 	_flier.global_transform = _pointing(_at, _heading)
-	if stuck or _flown >= far or _in_water >= WATER_REACH:
+	if stuck or _spent({"at": _at, "in_water": _in_water, "flown": _flown}, far):
 		if _caught > 0:
 			_catch_thrown()
 		else:

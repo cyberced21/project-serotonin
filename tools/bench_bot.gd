@@ -4,7 +4,8 @@ extends RefCounted
 ## between spots is a teleport, charged as game time at walking speed so it costs what a walk would.
 ##
 ##   fishing: the rod casts on the sweet spot and pulls a quarter second after the take; the spear
-##            wades (crouched, the real wading noise) into reach of the nearest fish and thrusts.
+##            wades (crouched, the real wading noise) into reach of the nearest fish and stabs, or
+##            throws from the bank when one glints and hauls it in.
 ##   gathering: stands at a tree, rock or sheaf and holds the swing, aiming where a skilled player
 ##            would: into the notch's mouth (a clean cut), at the nearest crack tip.
 ##
@@ -18,8 +19,13 @@ const TAKE := 4
 const FLY := 0
 ## Seconds from the take to the click: about a person's reaction.
 const REACTION := 0.25
+## ... and from one catch to picking out the next fish to spear.
+const LOOK := 1.0
 ## How far from a node's centre the gatherer stands (m; the swing reaches 2.4 from the eye).
 const STAND_OFF := 1.5
+## How deep the fisher stands for a cast or a throw (m), and how far from the school at most.
+const WADE := 0.5
+const FISH_FROM := 8.0
 ## Give up on a node after this long (game s): stuck, or out of reach.
 const NODE_TIMEOUT := 40.0
 
@@ -271,10 +277,10 @@ func stand_on_shore(water, school, charge: bool) -> void:
 		var dir := Vector3(sin(k * TAU / 16.0), 0, cos(k * TAU / 16.0))
 		for s in 120:
 			var p := c + dir * (s * 0.25)
-			if water.call("depth_here", p) <= 0.0:
-				var at := p + dir * 0.8
+			if water.call("depth_here", p) <= WADE:
+				var at := p + dir * 0.4
 				if best == Vector3.INF or flat(at, player.global_position) < flat(best, player.global_position):
-					if flat(at, c) < 11.0:
+					if flat(at, c) < FISH_FROM:
 						best = at
 				break
 	if best == Vector3.INF:
@@ -282,6 +288,16 @@ func stand_on_shore(water, school, charge: bool) -> void:
 	var q := PhysicsRayQueryParameters3D.create(best + Vector3.UP * 30.0, best + Vector3.DOWN * 30.0, 1)
 	q.exclude = [player.get_rid()]
 	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():  # (voxel ground only takes shape around the player: go there, and wait for it)
+		player.call("teleport", best + Vector3.UP * 2.0, c)
+		for i in 100:
+			await wait_real(0.05)
+			player.velocity = Vector3.ZERO
+			player.global_position = best + Vector3.UP * 2.0
+			await tree.physics_frame
+			hit = player.get_world_3d().direct_space_state.intersect_ray(q)
+			if hit:
+				break
 	if hit:
 		best = hit["position"] + Vector3.UP * 0.1
 	if charge and flat(best, player.global_position) > 1.5:
@@ -293,22 +309,33 @@ func stand_on_shore(water, school, charge: bool) -> void:
 
 # --- the spear ----------------------------------------------------------------------------------
 
-func spear_try(water) -> void:
+## SpearFishing.State, as ints
+const DRAW := 2
+const FLY_OUT := 5
+const CAUGHT := 8
+const LIFT := 10
+
+
+## Wade over, crouched, until the point reaches one, and stab it.
+func stab_try(water) -> void:
 	var spear = player.get("spearfishing")
-	var f = nearest_fish(water)
+	var reach: float = spear.call("stab_reach")
+	await wait_game(LOOK)
+	if player.get("swimming"):  # (chased one out too deep: back to the shallows)
+		await stand_on_shore(water, nearest_school(water, "spear"), true)
+	var f = nearest_fish(water, reach * 0.85, true)  # (the stab comes in at a slant)
 	if f == null:
 		await wait_game(2.0)
 		return
-	# wade over, crouched, until it's in reach
 	if not await walk_to(f.global_position, 1.7, true, f):
-		why("spear: couldn't wade to the %s (at %.1f m)" % [f.species.id if is_instance_valid(f) else "?", flat(f.global_position, player.global_position) if is_instance_valid(f) else -1.0])
+		why("stab: couldn't wade to it")
 		await wait_game(0.5)
 		return
-	# aim at it and thrust (a skilled player tracks it through the wind-up)
+	# aim at it and stab (a skilled player tracks it through the wind-up)
 	var t := 0.0
 	while t < 2.5 and is_instance_valid(f):
 		look_at(f.global_position)
-		if spear.get("fish_target") != null and not player.get("_swinging") and player.get("_cooldown") <= 0.0:
+		if spear.get("fish_target") != null and not player.get("_swinging"):
 			press("gather")
 			await step()
 			await step()
@@ -321,19 +348,94 @@ func spear_try(water) -> void:
 		var c0 := clock
 		await step()
 		t += clock - c0
-	why("spear: no fish under the crosshair (water %s)" % spear.get("water"))
+	if is_instance_valid(f):
+		why("stab: no glint (the %s %.1f m from the eye, %.1f deep of %.1f, stab reaches %.1f; ground %.2f along; busy %s, water %s, you're %.2f deep, swimming %s)" % [
+			f.species.id, player.camera.global_position.distance_to(f.global_position), water.surface_height - f.global_position.y,
+			water.call("depth_here", f.global_position), reach,
+			spear.call("_ground_ahead", spear.call("_eye"), spear.call("_dir"), 8.0), player.get("_swinging"), spear.get("water"),
+			water.call("depth_here", player.global_position), player.get("swimming")])
 
 
-## The nearest fish your spear can take, by flat distance: one shallow enough for the spear's
-## length (a player sees "Too deep" on the others).
-func nearest_fish(water):
+## From the bank: draw back, wait for a fish to glint, throw, and haul it in.
+func throw_try(water) -> void:
+	var spear = player.get("spearfishing")
+	var school = nearest_school(water, "spear")
+	if school == null:
+		await wait_game(2.0)
+		return
+	var far: float = spear.call("throw_range") - 1.0
+	await wait_game(LOOK)
+	if flat(center(school), player.global_position) > far:
+		await stand_on_shore(water, school, true)
+		if flat(center(school), player.global_position) > far:
+			await walk_to(center(school), far * 0.8, true)
+	var f = nearest_fish(water, 1.2)
+	if f == null:
+		await wait_game(2.0)
+		return
+	press("gather")
+	var t := 0.0
+	while t < 4.0:
+		if not is_instance_valid(f) or flat(f.global_position, player.global_position) > far:
+			f = nearest_fish(water, 1.2)
+			if f == null:
+				break
+		look_at(f.global_position)
+		if spear.get("state") == DRAW and spear.get("_drawn") >= 1.0 and spear.get("fish_target") != null:
+			for i in int(REACTION * 60.0):  # (you see it glint, and let go, still following it)
+				if is_instance_valid(f):
+					look_at(f.global_position)
+				await step()
+			break
+		var c0 := clock
+		await step()
+		t += clock - c0
+	var glint = spear.get("fish_target")
+	var at := Vector3.ZERO
+	if glint != null:
+		at = glint.global_position
+	var st = spear.get("state")
+	release("gather")
+	await step()
+	await step()
+	var began: float = clock
+	while spear.get("state") == FLY_OUT:
+		await step()
+	if glint == null and st == 0:
+		why("throw: the press did nothing (can %s, busy %s, water %s, swimming %s, target %s, dig %s, state %s, cooldown %s, floor %s, equipped %s)" % [spear.call("can_thrust"),
+			player.get("_swinging"), spear.get("water"), player.get("swimming"), player.get("_target"), player.get("_dig_rock"), player.get("_state"), player.get("_cooldown"), player.is_on_floor(), player.get("_equipped")])
+	elif not is_instance_valid(glint) and spear.get("state") == CAUGHT:
+		why("throw: caught")
+	elif glint == null:
+		var eye: Vector3 = player.camera.global_position
+		why("throw: no glint, state %s; fish %s" % [st, "%.1f m off, %.2f deep, %.1f m of water on the way, ground %.1f" % [eye.distance_to(f.global_position),
+			water.surface_height - f.global_position.y, (water.surface_height - f.global_position.y) / maxf(-spear.call("_dir").y, 0.01),
+			spear.call("_ground_ahead", eye, spear.call("_dir"), 20.0)] if is_instance_valid(f) else "gone"])
+	else:
+		why("throw: at %.1f m, %s; %.2f s in the air; it moved %s" % [player.camera.global_position.distance_to(at),
+			"caught" if spear.get("state") == CAUGHT else "missed", clock - began,
+			"%.2f m, state %s" % [at.distance_to(glint.global_position), glint.get("state")] if is_instance_valid(glint) and not glint.is_queued_for_deletion() else "-"])
+	t = 0.0
+	while player.get("_swinging") and t < 12.0:
+		set_held("gather", spear.get("state") == CAUGHT)
+		var c0 := clock
+		await step()
+		t += clock - c0
+	set_held("gather", false)
+	await wait_game(0.2)
+
+
+## The nearest fish your spear can take, by flat distance, no deeper than `deep` m
+## (and, `wading`, where you can stand).
+func nearest_fish(water, deep: float, wading := false):
 	var best = null
-	var reach: float = player.get("spearfishing").call("_length") * 0.85  # (the thrust comes in at a slant)
 	for s in schools(water):
 		for f in s.fish:
 			if f.lure != null or not f.call("tool_can_take", &"spear"):
 				continue
-			if water.surface_height - f.global_position.y > reach:
+			if water.surface_height - f.global_position.y > deep:
+				continue
+			if wading and water.call("depth_here", f.global_position) > 0.95:
 				continue
 			if best == null or flat(f.global_position, player.global_position) < flat(best.global_position, player.global_position):
 				best = f
@@ -363,14 +465,40 @@ func schools(water) -> Array:
 	return out
 
 
-## The nearest school with a fish `tool` can take.
-func nearest_school(water, tool: String):
+## The water with the nearest school `tool` can fish now, wherever it is (or null).
+func nearest_water(tool: String):
+	var best = null
+	var best_d := INF
+	for w in waters():
+		var s = nearest_school(w, tool, true)
+		if s != null and w.call("depth_here", center(s)) > 0.0 and flat(center(s), player.global_position) < best_d:
+			best = w
+			best_d = flat(center(s), player.global_position)
+	return best
+
+
+## Whether there's a spot in the shallows to fish `school` from (see stand_on_shore).
+func _near_shore(water, school) -> bool:
+	var c: Vector3 = center(school)
+	for k in 16:
+		var dir := Vector3(sin(k * TAU / 16.0), 0, cos(k * TAU / 16.0))
+		for s in 30:
+			if water.call("depth_here", c + dir * (s * 0.25)) <= WADE:
+				return true
+	return false
+
+
+## The nearest school with a fish `tool` can take, near enough the shore to fish.
+func nearest_school(water, tool: String, quiet := false):
 	var best = null
 	for s in schools(water):
-		if s.fish.is_empty() or not s.fish[0].call("tool_can_take", StringName(tool)):
+		if s.fish.is_empty() or not s.fish[0].call("tool_can_take", StringName(tool)) or not _near_shore(water, s):
 			continue
 		if best == null or flat(center(s), player.global_position) < flat(center(best), player.global_position):
 			best = s
+	if best == null and not quiet:
+		why("no school in reach: %s" % [schools(water).map(func(s): return "%s x%d (%s, %.1f deep)" % [s.species.id, s.fish.size(),
+			"near" if not s.fish.is_empty() and _near_shore(water, s) else "far", water.call("depth_here", center(s))])])
 	return best
 
 

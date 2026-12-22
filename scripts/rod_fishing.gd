@@ -178,7 +178,7 @@ func start_cast() -> void:
 
 func _physics_process(delta: float) -> void:
 	_t += delta
-	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var captured: bool = player._gather_mouse_ok()
 	match state:
 		State.BACKCAST:
 			_update_cast()
