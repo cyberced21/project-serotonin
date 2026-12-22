@@ -118,12 +118,12 @@ func _run() -> void:
 		["wf_lake_bed2", Vector3(178, 0.6, 104), Vector3(166, 0, 88)],
 		["wf_lake_shore", Vector3(211, 0, 101), Vector3(171, 6, 94)],
 		["wf_river", Vector3(214, 6, 250), Vector3(192, 0, 330)],
-		["wf_gorge", Vector3(175, 1, 431), Vector3(205, 0, 440)],
+		["wf_gorge", Vector3(200, 14, 420), Vector3(206, 0, 455)],
 		["wf_lookout_path", Vector3(238, 0, 167), Vector3(246, 0, 134)],
 		["wf_snowmelt", Vector3(118, 0, 62), Vector3(80, 0, 46)],
 		["wf_brook_mouth", Vector3(206, 2, 220), Vector3(226, 0, 228)],
-		["wf_pines", Vector3(262, 0, 232), Vector3(270, 6, 222)],
-		["wf_hut", Vector3(44, -2.5, 146), Vector3(56, -5, 126)],
+		["wf_pines", Vector3(226, 0, 196), Vector3(246, 6, 190)],
+		["wf_hut", Vector3(60, -5.5, 118), Vector3(52, -4.6, 126)],
 		# motion and atmosphere (plans/motion.md): each waits for its things to fill the air; m_gust
 		# starts a gust coming over you first
 		["m_leaves", Vector3(217, 0, 121), Vector3(211, 3.5, 112)],
@@ -139,14 +139,24 @@ func _run() -> void:
 			for x in range(20, 300, 40):
 				views.append(["s_%03d_%03d" % [x, z], Vector3(x, 22, z + 30), Vector3(x, 0, z)])
 		fps = false
+	for a in OS.get_cmdline_user_args():  # (`--at=x,y,z,lx,ly,lz;...`: views of your own, saved as at_0, at_1...)
+		if a.begins_with("--at="):
+			views = []
+			fps = false
+			for spot in a.trim_prefix("--at=").split(";"):
+				var n := spot.split_floats(",")
+				views.append(["at_%d" % views.size(), Vector3(n[0], n[1], n[2]), Vector3(n[3], n[4], n[5])])
 	if only != "":
 		views = views.filter(func(v: Array) -> bool: return v[0] in only.split(","))
+	if views.any(func(v: Array) -> bool: return v[0] == "wf_hut"):  # (it's a project: built for its picture)
+		root.get_node("Projects").call("set_done", &"canyon_hut", true)
 	for v in views:
 		_view(v[1], v[2])
 		if v[0] == "m_gust":
 			root.get_node("Wind").call("gust_now", 26.0)
+		player.set("swimming", String(v[0]).begins_with("wf_lake_bed"))  # (the haze of the water, as when diving)
 		# (a seam's crystals grow once its ground loads; the motion views fill the air first)
-		await _wait(6.0 if String(v[0]).begins_with("seam") else 1.9 if v[0] == "m_gust" else 8.0 if String(v[0]).begins_with("m_") else 1.5)
+		await _wait(6.0 if String(v[0]).begins_with("seam") else 1.9 if v[0] == "m_gust" else 8.0 if String(v[0]).begins_with("m_") else 6.0 if v[0] == "wf_hut" else 1.5)
 		await _shot(v[0])
 		if frames > 1 and String(v[0]).begins_with("m_"):  # (a clip: frames a twelfth of a second apart)
 			for k in frames:
@@ -160,7 +170,8 @@ func _run() -> void:
 				["canyon_rim", Vector3(80, 0, 300), Vector3(40, -6, 220)],
 				["pinewood_edge", Vector3(222, 0, 230), Vector3(262, 14, 210)],
 				["lake_falls", Vector3(156, 0, 150), Vector3(140, 10, 70)],
-				["east_ridge_view", Vector3(266, 0, 250), Vector3(120, 0, 214)]]
+				["east_ridge_view", Vector3(266, 0, 250), Vector3(120, 0, 214)],
+				["lake_bed", Vector3(160, 0.2, 84), Vector3(180, 0, 96)]]  # (under water, among the weeds)
 		if String(load("res://scripts/maps.gd").call("current")) == "hearthvale":  # (to compare: tools/world_shots.gd's spots)
 			spots = [["hv_green", Vector3(214, 0, 360), Vector3(214, 1.5, 330)],
 					["hv_quarry_rim", Vector3(24, 0, 274), Vector3(214, 0, 338)],
@@ -168,6 +179,7 @@ func _run() -> void:
 					["hv_rim_east", Vector3(416, 0, 338), Vector3(214, 0, 338)]]
 		for v in spots:
 			_view(v[1], v[2])
+			player.set("swimming", v[0] == "lake_bed")
 			await _wait(2.0)
 			await _time(v[0])
 	quit()

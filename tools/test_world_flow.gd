@@ -93,10 +93,26 @@ func _streams() -> void:
 			if not by_drop and not is_nan(g) and g > lv[k] - 0.1:
 				dry.append("(%.0f, %.0f)" % [pts[k].x, pts[k].y])
 		_check(not climbs, "%s never climbs" % id)
+		_steps_join(id)
 		_check(dry.is_empty(), "%s has water all the way (dry: %d m, %s)" % [id, dry.size(), ", ".join(dry.slice(0, 4))])
 	for p: Dictionary in ponds:
 		_check(fed.has(p["id"]), "%s has water running in" % p["id"])
 		_check(drained.has(p["id"]), "%s has water running out" % p["id"])
+
+
+## At each step of stream `id`, the falling water lands on the water below, whose surface starts at
+## the step's point: no bare bed between.
+func _steps_join(id: String) -> void:
+	var land := get_first_node_in_group("terrain")
+	for n: Node in get_nodes_in_group("river"):
+		if String(n.name).to_lower() != id.replace("_", "").to_lower():
+			continue
+		var pts: PackedVector2Array = load("res://scripts/world_map.gd").call("spline", Array(n.get("points")), false)
+		for d: int in n.get("drops"):
+			var drop: float = n.call("level_at", d - 1) - n.call("level_at", d)
+			var lip: Vector2 = n.call("lip_at", pts, d, land)
+			var gap := lip.distance_to(pts[d]) - float(load("res://scripts/falls.gd").call("reach_for", drop))
+			_check(gap <= 0.0, "%s's step at %s lands on the water below (%.2f m short)" % [id, pts[d] + Vector2(86, 210), maxf(gap, 0.0)])
 
 
 ## The other water at `at`: a pond of the layout, another stream, or a WaterBody placed by hand (a

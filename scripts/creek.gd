@@ -232,6 +232,10 @@ func lip_at(pts: PackedVector2Array, d: int, terrain: Terrain3D) -> Vector2:
 	var a := pts[d - 1]
 	var b := pts[mini(d + 1, pts.size() - 1)]
 	var n := int(ceil(a.distance_to(b) / 0.1))
+	var ha: float = terrain.data.get_height(Vector3(a.x, 0.0, a.y))
+	var hb: float = terrain.data.get_height(Vector3(b.x, 0.0, b.y))
+	if ha < mid and not is_nan(hb):  # (a bed deeper than half the step: go by the bed's own drop, not the water's)
+		mid = (ha + hb) * 0.5
 	for i in range(1, n + 1):
 		var w := a.lerp(b, float(i) / n)
 		var h: float = terrain.data.get_height(Vector3(w.x, 0.0, w.y))

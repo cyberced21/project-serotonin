@@ -44,7 +44,7 @@ RIVER = [(176, 122), (182, 132), (191, 142), (197, 155), (195, 168), (200, 180),
 # the village settled round the river's first, straighter line: kept, so its buildings stay where they are
 VILLAGE_RIVER = [(178, 128), (192, 158), (204, 190), (212, 214), (210, 240), (206, 266), (196, 300), (184, 338), (186, 374)]
 # the river steps down the valley in short cascades: a drop at each of these points (into RIVER)
-RIVER_STEPS = [1, 5, 9, 14, 18]  # (the third below where the brook joins)
+RIVER_STEPS = [1, 5, 10, 14, 18]  # (the third well below where the brook joins)
 # through a mere at the valley's low end, east of the pass road, and out by a gorge below the pass
 MERE = (190, 390, 15, 1.4)     # x, z, radius, depth
 MERE_SHORE = [(178, 380), (190, 376), (203, 384), (206, 396), (196, 405), (183, 401), (175, 391)]

@@ -11,6 +11,8 @@ uniform float strength = 0.25;
 uniform float speed = 1.3;
 // A little light comes through the leaves.
 uniform float backlight = 0.25;
+// Some of the photos are far darker than the grass they stand in: brought up to it.
+uniform float lift = 1.0;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -25,9 +27,12 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(albedo_tex, UV);
-	ALBEDO = c.rgb;
-	ALPHA = c.a;
+	ALBEDO = min(c.rgb * lift, vec3(0.6));
+	// (lit mostly from above, like the grass: a leaf edge-on to the sun mustn't go black)
+	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.65));
+	// (the photos' background is plain black, and most of them came without their see-through mask)
+	ALPHA = c.a * smoothstep(0.002, 0.012, max(c.r, max(c.g, c.b)));
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ROUGHNESS = 0.9;
-	BACKLIGHT = c.rgb * backlight;
+	BACKLIGHT = c.rgb * lift * backlight;
 }

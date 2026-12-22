@@ -15,6 +15,8 @@ const PALETTE := preload("res://materials/node_palette.tres")
 const SWAY := preload("res://shaders/sway_instanced.gdshader")
 ## Photo-scanned plants (models/plants/, plans/world-refine.md): their own texture, alpha-cut, swaying.
 const PLANT_PHOTO := preload("res://shaders/plant_photo.gdshader")
+## The photos far darker than the grass around them, and how much they're brightened.
+const PHOTO_LIFT := {"dandelion": 2.4, "celandine": 2.4, "nettle": 2.6, "weed_plant": 2.6}
 ## The old code-made plants each give way to photo-scanned ones (plans/world-refine.md): a layer of
 ## one of these models is spread among its plants instead ([models/plants/ name, scale]).
 const PHOTO_SWAP := {
@@ -275,6 +277,9 @@ func _build_cells(layer: ScatterLayer, mesh: Mesh, cells: Dictionary[Vector2i, A
 		var plant := ShaderMaterial.new()
 		plant.shader = PLANT_PHOTO
 		plant.set_shader_parameter("albedo_tex", photo)
+		for dark: String in PHOTO_LIFT:
+			if photo.resource_path.get_file().begins_with(dark):
+				plant.set_shader_parameter("lift", PHOTO_LIFT[dark])
 		plant.set_shader_parameter("strength", layer.sway)
 		material = plant
 	elif PaletteMaterial.has_cards(mesh):

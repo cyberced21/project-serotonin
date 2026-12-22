@@ -9,6 +9,7 @@ uniform sampler2D leaves : source_color, filter_linear_mipmap_anisotropic, repea
 uniform float strength = 0.09;
 uniform float speed = 0.55;
 uniform float backlight = 0.35;
+uniform float lift = 1.5;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -23,7 +24,9 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(leaves, UV);
-	ALBEDO = c.rgb * COLOR.rgb;
+	ALBEDO = c.rgb * COLOR.rgb * lift;
+	// (light comes down through the water from all over: lit mostly from above, no black sides)
+	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.75));
 	ALPHA = clamp(c.a * (1.0 + clamp(length(VERTEX) / 18.0, 0.0, 1.0)), 0.0, 1.0);  // (mipmaps thin the leaves far off)
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ROUGHNESS = 0.9;

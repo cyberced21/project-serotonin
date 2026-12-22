@@ -96,6 +96,10 @@ const FORD_REACH := 7.0
 const CREEK_BANK := 12.0
 ## A layout river's banks ease up from its channel over this much (m): plans/terrain-editing.md.
 const RIVER_BANK := 8.0
+## In the valley, a stream's banks don't step down with it at a low drop (under STEP_EASED m): they
+## slope down to the lower water over STEP_EASE m along it, so only its channel has a ledge.
+const STEP_EASE := 11.0
+const STEP_EASED := 2.0
 ## Biome borders: each biome's ground thins out into the plain grass over this wide a belt.
 const BORDER_BELT := 22.0
 ## Goldmeadow's swells ease into the hills over this much.
@@ -1114,6 +1118,7 @@ func _carve_channel(h: PackedFloat32Array, pts: PackedVector2Array, half: float,
 			var d := w.distance_to(p)
 			if d < nearest.get(i, Vector2.INF).x:
 				nearest[i] = Vector2(d, k))
+	var lifts := _step_lifts(levels, pts)
 	var taken := {}  # (the cells an earlier stream has)
 	for i in nearest:
 		if _creek_mask[i] == 1:
@@ -1133,7 +1138,7 @@ func _carve_channel(h: PackedFloat32Array, pts: PackedVector2Array, half: float,
 			h[i] = minf(h[i], level - float(depth.call(w)) * (0.5 + 0.5 * cos(PI * u)))  # (easing in flat at its edges: no ledge)
 		else:
 			var t := smoothstep(half, half + bank, d)
-			var top := level + 0.15 + (d - half) * 0.15
+			var top := level + 0.15 + (d - half) * 0.15 + _lift_at(lifts, levels, int(nearest[i].y), level, d - half)
 			var eased := lerpf(top, h[i], t)
 			if _cliff_mask[i] != 2:  # (a cliff's floor stays level beside it)
 				h[i] = eased if raised and _cliff_mask[i] in [0, 3] else minf(h[i], eased)
@@ -1146,6 +1151,33 @@ static func _level_near(levels: PackedFloat32Array, pts: PackedVector2Array, k: 
 	if k > 0 and k + 1 < pts.size() and levels[k] < levels[k - 1] and (w - pts[k]).dot(pts[k + 1] - pts[k - 1]) < 0.0:
 		return levels[k - 1]
 	return levels[k]
+
+
+## How much higher than its water a stepped stream's banks stay at each of its points: the height of
+## the step just above it, easing off over STEP_EASE m (valley only; none by a waterfall).
+func _step_lifts(levels: PackedFloat32Array, pts: PackedVector2Array) -> PackedFloat32Array:
+	var lifts := PackedFloat32Array()
+	if _valley == null or levels.is_empty():
+		return lifts
+	lifts.resize(pts.size())
+	for k in range(1, pts.size()):
+		var drop := levels[k - 1] - levels[k]
+		if drop < 0.05 or drop > STEP_EASED:
+			continue
+		var along := 0.0
+		for j in range(k, pts.size()):
+			if j > k:
+				along += pts[j].distance_to(pts[j - 1])
+			if along > STEP_EASE or (j > k and levels[j] < levels[j - 1] - 0.05):
+				break
+			lifts[j] = maxf(lifts[j], drop * (1.0 - smoothstep(0.0, STEP_EASE, along)))
+	return lifts
+
+
+## `lifts` for a cell `out` m past the channel's edge, nearest point k, by water at `level` (nothing
+## right at the water's edge, nor for a cell above the step: its level is already the upper one).
+static func _lift_at(lifts: PackedFloat32Array, levels: PackedFloat32Array, k: int, level: float, out: float) -> float:
+	return 0.0 if lifts.is_empty() or level > levels[k] + 0.01 else lifts[k] * smoothstep(0.0, 2.0, out)
 
 
 ## Whether `w` is on a layout river's channel or banks (by its points: near enough for the router).
@@ -1172,8 +1204,10 @@ func _river_vale(h: PackedFloat32Array, r: Dictionary) -> void:
 			if d < nearest.get(i, Vector2.INF).x:
 				nearest[i] = Vector2(d, k))
 	var raised := LayoutWater.raised(r)
+	var lifts := _step_lifts(levels, pts)
 	for i in nearest:
-		var top := _level_near(levels, pts, int(nearest[i].y), _world(i % SX, i / SX)) + 0.25
+		var level := _level_near(levels, pts, int(nearest[i].y), _world(i % SX, i / SX))
+		var top := level + 0.25 + _lift_at(lifts, levels, int(nearest[i].y), level, nearest[i].x - half)
 		var eased := lerpf(top, h[i], smoothstep(half, half + vale, nearest[i].x))
 		if _cliff_mask[i] != 2 or nearest[i].x < half:  # (a cliff's floor stays level beside it)
 			h[i] = eased if raised and _cliff_mask[i] in [0, 3] else minf(h[i], eased)
