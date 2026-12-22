@@ -239,7 +239,9 @@ def leafy(bm, rng, shades, card_size, density, kind=CARD_BROADLEAF, open_bottom=
     shades: (top, side, bottom, side_alt) swatches; density: cards per m² of the shape's surface;
     kind: the leaves.png slice. Broadleaf cards fill the clump's depth, twigs pointing out; pine
     (CARD_NEEDLES) shoots sit on a tier's surface pointing out from the trunk, the tier shrunk a
-    little for the core. open_bottom: drops the core's flat underside (a pine tier, seen from below)."""
+    little for the core. open_bottom: drops the core's flat underside (a pine tier, seen from below).
+    Pines keep no core at all: up to a metre wide, its faces showed through the needles as big flat
+    triangles. Dark boughs hanging inside the tier fill it instead (plans/world-flow.md)."""
     needle = kind == CARD_NEEDLES
     bm.normal_update()
     faces = [(f.calc_area(), f.normal.copy(), [v.co.copy() for v in f.verts]) for f in bm.faces]
@@ -255,8 +257,29 @@ def leafy(bm, rng, shades, card_size, density, kind=CARD_BROADLEAF, open_bottom=
         for loop in f.loops:
             loop[uv].uv = swatch_uv(shades[2])  # the core: the darkest leaves, seen through gaps
     cards = bm.loops.layers.uv.new("cards")
-    if open_bottom:
+    if open_bottom and not needle:
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.9], context="FACES_ONLY")
+    if needle:
+        bmesh.ops.delete(bm, geom=list(bm.verts), context="VERTS")
+        inside = random.Random(f"{len(faces)} {total:.4f}")  # (its own dice: the rest of the tree stays as it was)
+        skirt = [(a, n, pts) for a, n, pts in faces if n.z > -0.5]
+        skirt_weights = [a for a, _, _ in skirt]
+        for _ in range(max(8, round(total * density * 0.6))):
+            _, n, pts = inside.choices(skirt, skirt_weights)[0]
+            i = inside.randrange(1, len(pts) - 1)
+            a, b = inside.random(), inside.random()
+            if a + b > 1:
+                a, b = 1 - a, 1 - b
+            p = pts[0] + (pts[i] - pts[0]) * a + (pts[i + 1] - pts[0]) * b
+            k = inside.uniform(0.35, 0.8)
+            p = Vector((p.x * k, p.y * k, p.z * 0.9))
+            out = Vector((p.x, p.y, 0.0))
+            out = out.normalized() if out.length > 1e-4 else Vector((1, 0, 0))
+            jit = Vector([inside.uniform(-0.35, 0.35) for _ in range(3)])
+            size = card_size * inside.uniform(0.9, 1.25)
+            # hung steeply, facing out: seen from the side they close the gaps the flatter shoots leave
+            card(bm, uv, cards, p, (out * 0.9 + Vector((0, 0, 0.45)) + jit).normalized(),
+                 out * 0.5 + Vector((0, 0, -0.9)), size, size, shades[2], kind)
     weights = [a * (1.5 if n.z < -0.3 else 1.0) for a, n, _ in faces]  # more underneath, seen from below
     for _ in range(max(6, round(total * density))):
         _, n, pts = rng.choices(faces, weights)[0]
