@@ -34,6 +34,10 @@ func _run() -> void:
 	await _stabs()
 	await _bed_and_rest()
 	await _depth_cues()
+	await _throws()
+	await _reeling()
+	await _throw_ends()
+	Input.action_release("gather")
 	print("test_spear: %s" % ("all passed" if _fails == 0 else "%d FAILED" % _fails))
 	quit(1 if _fails else 0)
 
@@ -212,6 +216,157 @@ func _depth_cues() -> void:
 	_look(0.3)
 	await _settle(5)
 	_check(not ring.visible, "looking up there's no ring")
+
+
+# --- the throw ----------------------------------------------------------------------------------
+
+enum S { IDLE, WINDUP, DRAW, STAB, HOLD, FLY, STUCK, RETURN, CAUGHT, LAND, LIFT, RECOVER }
+
+
+## Holds the button till it's drawn back (or for `hold` s), then lets go. The fish that glinted.
+func _hold_and_throw(hold := 1.0) -> Node3D:
+	while player.get("_swinging"):
+		await physics_frame
+	Input.action_press("gather")
+	await _settle(int(hold * 60.0))
+	var glint: Node3D = spear.get("fish_target") if is_instance_valid(spear.get("fish_target")) else null
+	Input.action_release("gather")
+	await _settle(2)
+	return glint
+
+
+func _until(states: Array, most := 240) -> int:
+	for i in most:
+		if spear.get("state") in states:
+			return i
+		await physics_frame
+	return -1
+
+
+func _throws() -> void:
+	root.get_node("Tools").call("set_tier", &"spear", 0)
+	var at := Vector3(CENTER.x + 8.9, 0, CENTER.y)
+	await _stand(at)
+	var agreed := 0
+	var took := 0
+	var n := 0
+	var fair := 0
+	for out: float in [2.5, 4.0, 5.5, 6.6, 9.0, 11.0]:
+		for deep: float in [0.15, 0.6, 1.8]:
+			var p := Vector3(at.x - out, SURFACE - deep, at.z)
+			if p.y < SURFACE - float(pond.call("depth_here", p)) + 0.1:
+				continue
+			var f := await _still_perch(p)
+			await _aim_at(p)
+			n += 1
+			var eye: Vector3 = player.get("camera").global_position
+			var glint := await _hold_and_throw()
+			await _until([S.CAUGHT, S.STUCK, S.RETURN, S.RECOVER, S.IDLE])
+			var caught := _gone(f)
+			agreed += int((glint == f) == caught)
+			took += int(caught)
+			var under_for := deep / maxf(-(p - eye).normalized().y, 0.01)
+			var should := eye.distance_to(p) < 7.8 and under_for < 1.45
+			var edge := absf(eye.distance_to(p) - 8.0) < 0.3 or absf(under_for - 1.6) < 0.25
+			fair += int(edge or caught == should)
+			if (glint == f) != caught or (not edge and caught != should):
+				print("       %.1f m out, %.2f deep, %.2f m off, %.2f m of water: glint %s, caught %s" % [out, deep, eye.distance_to(p), under_for, glint == f, caught])
+			Input.action_press("gather")
+			await _until([S.LIFT, S.RECOVER, S.IDLE], 400)
+			Input.action_release("gather")
+			await _until([S.IDLE])
+	_check(agreed == n and n >= 12, "a drawn throw glints exactly the fish it takes (%d of %d)" % [agreed, n])
+	_check(fair == n, "taken within 8 m and 1.6 m of water, and no further (%d of %d)" % [fair, n])
+	_check(took >= 4 and took < n, "some in range, some not (%d taken)" % took)
+
+
+func _reeling() -> void:
+	var at := Vector3(CENTER.x + 8.9, 0, CENTER.y)
+	await _stand(at)
+	var inv := root.get_node("Inventory")
+	var p := Vector3(at.x - 4.5, SURFACE - 0.4, at.z)
+	var f := await _still_perch(p)
+	f.set("size", 0.1)
+	await _aim_at(p)
+	var before: int = inv.call("count", &"perch")
+	await _hold_and_throw()
+	_check(await _until([S.CAUGHT]) >= 0 and _gone(f), "a thrown spear takes a fish 4.5 m out")
+	await _settle(90)
+	_check(spear.get("state") == S.CAUGHT and spear.get("_reeled") == 0.0, "not held, it waits on the cord")
+	_check((spear.get("_cord") as Node3D).visible, "...the cord out to it")
+	Input.action_press("gather")
+	await _settle(25)
+	Input.action_release("gather")
+	var part: float = spear.get("_reeled")
+	await _settle(60)
+	_check(part > 0.05 and part < 1.0 and is_equal_approx(part, spear.get("_reeled")), "let go halfway, it stays there (%.2f)" % part)
+	root.get_node("SaveGame").emit_signal("saving")
+	_check(int(inv.call("count", &"perch")) > before, "the game saving, it's already yours")
+	var given: int = inv.call("count", &"perch")
+	Input.action_press("gather")
+	var took := await _until([S.LIFT], 400)
+	_check(took > 0 and took < 80, "held, it comes in (%.2f s more)" % (took / 60.0))
+	await _until([S.IDLE], 400)
+	await _settle(40)
+	_check(spear.get("state") == S.IDLE, "still holding afterwards doesn't start another")
+	Input.action_release("gather")
+	_check(int(inv.call("count", &"perch")) == given, "...and it's only counted once")
+	_check(not (spear.get("_cord") as Node3D).visible and spear.get("_flier") == null, "the spear's back in your hands")
+
+	# a heavy one takes longer
+	root.get_node("Tools").call("set_tier", &"spear", 3)
+	root.get_node("Skills").call("set_level", &"fishing", 40) if root.get_node("Skills").has_method("set_level") else null
+	var salmon := _first_of(&"salmon")
+	salmon.set("size", 1.0)
+	salmon.global_position = p
+	await _aim_at(p)
+	for i in 6:  # (under its level it may dodge)
+		await _hold_and_throw()
+		if await _until([S.CAUGHT], 60) >= 0:
+			break
+		await _until([S.IDLE])
+	if spear.get("state") == S.CAUGHT:
+		_check(float(spear.get("_reel_for")) > 1.8, "a huge salmon is heavy (%.2f s)" % spear.get("_reel_for"))
+		player.call("set_cutscene", true)
+		await _settle(3)
+		player.call("set_cutscene", false)
+		_check(spear.get("state") == S.IDLE and not player.get("_swinging") and int(inv.call("count", &"salmon")) > 0,
+			"a cutscene mid-haul: the spear's back, the fish is yours")
+	root.get_node("Tools").call("set_tier", &"spear", 0)
+
+
+func _throw_ends() -> void:
+	var at := Vector3(CENTER.x + 8.9, 0, CENTER.y)
+	await _stand(at)
+	await _still_perch(Vector3(CENTER.x + 3.0, SURFACE - 2.0, CENTER.y + 4.0))
+	await _aim_at(Vector3(at.x - 4.0, SURFACE - 0.3, at.z))
+	await _hold_and_throw(0.35)
+	_check(spear.get("state") == S.RECOVER or spear.get("state") == S.IDLE, "let go too early: lowered, not thrown")
+	await _until([S.IDLE])
+	await _hold_and_throw(0.08)
+	_check(await _until([S.STAB], 40) >= 0, "a quick click stabs")
+	await _until([S.IDLE])
+	await _hold_and_throw()
+	_check(await _until([S.STUCK]) >= 0, "a miss stops out there")
+	var back := await _until([S.RECOVER, S.IDLE])
+	_check(back > 0 and back < 60, "...and comes back by itself (%.2f s)" % (back / 60.0))
+	await _until([S.IDLE])
+	_check((spear.get("spear") as Node3D).find_child("Tip", true, false).visible, "...into your hands")
+
+	# under the water
+	var mid := Vector3(CENTER.x + 0.6, SURFACE - 0.55, CENTER.y)  # (near the top: the bowl's sides are close)
+	for far: float in [3.6, 5.0]:
+		var f := await _still_perch(mid + Vector3(-far, 0, 0))
+		player.call("teleport", mid - Vector3.UP * 1.6, f.global_position)
+		player.set("breath", 1.0)
+		await _aim_at(f.global_position)
+		await _hold_and_throw()
+		await _until([S.CAUGHT, S.STUCK, S.RETURN])
+		_check(_gone(f) == (far < 4.0), "under water a stick thrown at a fish %.1f m off %s" % [far, "takes it" if far < 4.0 else "falls short"])
+		Input.action_press("gather")
+		await _until([S.LIFT, S.RECOVER, S.IDLE], 400)
+		Input.action_release("gather")
+		await _until([S.IDLE])
 
 
 # --- helpers ------------------------------------------------------------------------------------

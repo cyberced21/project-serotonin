@@ -5,18 +5,24 @@ extends Node
 ## tip touches it takes. There are no reach numbers to guess at: the point slides out along the
 ## crosshair's line, so the crosshair is where it goes, as far as the spear and a lunge carry it.
 ##
-## Aiming at water brings it out (the rod instead, if that's the tool you've chosen: Player). A quick
-## click stabs: wind-up -> thrust, the tip swept through the water each physics tick, taking every
+## Aiming at water brings it out (the rod instead, if that's the tool you've chosen: Player).
+##
+## A quick click stabs: wind-up -> thrust, the tip swept through the water each physics tick, taking every
 ## fish it touches -> lifted out with them wriggling on it -> into the satchel. Fish glint when a stab
 ## now would touch them (the same sweep, asked ahead of time).
 ##
 ## Fish your spear's tier can't take: it glances off ("Needs Iron spear"). Under-levelled ones may
 ## dodge ("Fishing 20"). A miss splashes and scatters the fish near it.
 ##
+## Hold instead and it's drawn back; let go once it is and it's thrown, always as hard: fast, nearly
+## straight, out to throw_range() on its cord. Water stops it within WATER_REACH m. It stops in the
+## first fish: hold to reel it in hand over hand, heavier the bigger it is, and it can't be lost (let go
+## and it waits). A miss sticks in the bed and comes back by itself. Let go too early: it's lowered.
+##
 ## At rest the point hangs back from whatever's in front of it: the bed, a fish close by, a wall.
 ## Diving, it works the same with no surface to go in through.
 
-enum State { IDLE, WINDUP, STAB, HOLD, LIFT, RECOVER }
+enum State { IDLE, WINDUP, DRAW, STAB, HOLD, FLY, STUCK, RETURN, CAUGHT, LAND, LIFT, RECOVER }
 
 const WORLD_MASK := 1
 const SPEAR_HIT := preload("res://audio/fishing/spear_hit.tres")
@@ -28,6 +34,8 @@ const DODGE_COLOR := Color("ff8a7a")
 
 ## How far past the hand each tier's point is (m): the models' own length (make_tools.py, spear()).
 const FRONT: Array[float] = [1.85, 2.02, 2.18, 2.35]
+## ... and the butt this far behind it, where the cord's tied.
+const BUTT := 0.45
 ## Where the hand holds it, off to the side of your eye and below (m).
 const HAND := Vector2(0.23, -0.3)
 ## How far in front of the eye the hand is at rest (m).
@@ -46,6 +54,20 @@ const CLEAR_FISH := 0.25
 ## How far off water still brings the spear out (m, along your aim).
 const READY_RANGE := 14.0
 
+## How far a throw goes on its cord (m from the eye), per tier: through the air, and under water.
+const THROW_RANGE: Array[float] = [8.0, 9.3, 10.7, 12.0]
+const UNDER_RANGE: Array[float] = [4.0, 4.7, 5.4, 6.0]
+## How fast it leaves the hand (m/s), in the air and under water, and its slight drop (m/s²).
+const THROW_SPEED := 22.0
+const UNDER_SPEED := 11.0
+const DROP := 1.2
+## How far it goes under the surface before the water's stopped it (m).
+const WATER_REACH := 1.6
+## Held no longer than this (s), a press is a click: a stab.
+const CLICK := 0.2
+## Seconds between the pulls as you haul it in.
+const PULL_EVERY := 0.36
+
 ## How wide the ring on the water is, 2.5 m off (m).
 const RING := 0.2
 
@@ -55,6 +77,19 @@ const RING := 0.2
 @export var multi_xp_bonus := 0.3
 ## Every speared fish pays this much of its XP (tools/fishing_bench.gd, against RodFishing.catch_xp).
 @export var catch_xp := 0.85
+
+## A thrown catch pays this much more than the same fish stabbed.
+@export var throw_bonus := 1.25
+## How long a small fish and the heaviest one (HEAVY kg) take to reel in (s), held all the way.
+@export var reel_time := Vector2(1.0, 2.5)
+const HEAVY := 12.0
+## Reeling is this much quicker every 10 Fishing levels.
+@export var reel_per_10_levels := 0.06
+
+@export_group("Throw timing")
+@export var draw_time := 0.5
+@export var stuck_time := 0.22
+@export var return_time := 0.5
 
 @export_group("Stab timing")
 @export var windup_time := 0.12
@@ -76,6 +111,26 @@ var water_point := Vector3.INF
 var fish_target: Fish
 ## Under the water: no surface to go in through.
 var under := false
+
+# the throw
+var _clicked := false  # a stab, however long the button's down
+var _drawn := 0.0  # 0 at rest .. 1 drawn right back
+var _flier: Node3D  # the spear out in the world, its hand's place at the origin (as the held one)
+var _cord: Cord
+var _at := Vector3.ZERO  # its point
+var _vel := Vector3.ZERO
+var _in_water := 0.0  # m it's gone under the surface
+var _flown := 0.0
+var _threw_under := false
+var _thrown := false  # this catch was thrown at
+var _from_pose := Transform3D.IDENTITY
+var _hit_at := Vector3.ZERO  # where the fish was speared
+var _reeled := 0.0  # 0 there .. 1 at your feet
+var _reel_for := 1.0  # s it takes
+var _pull := 0.0
+var _pulling := false
+var _heading := Vector3.FORWARD
+var _bubbles: CPUParticles3D
 
 var _ring: MeshInstance3D
 var _t := 0.0  # time in the state
@@ -99,6 +154,8 @@ var _catch: Array[Dictionary] = []
 func _ready() -> void:
 	SaveGame.saving.connect(_give_all)
 	add_child(FishShadows.new())
+	_cord = Cord.new()
+	add_child(_cord)
 	_make_ring()
 
 
@@ -116,12 +173,35 @@ func can_thrust() -> bool:
 	return water != null and state == State.IDLE
 
 
-## A stab, as a quick click does it.
-func thrust() -> void:
+## The button's gone down: a stab if it's let go quickly, a throw if it's held.
+func press() -> void:
 	if state != State.IDLE:
 		return
+	_clicked = false
 	player._swinging = true
 	_enter(State.WINDUP)
+
+
+## A stab, as a quick click does it.
+func thrust() -> void:
+	press()
+	_clicked = true
+
+
+## How fast you walk while it's going on (of your usual pace).
+func pace() -> float:
+	return 0.3 if state in [State.STAB, State.HOLD] else 0.55
+
+
+## How far the view closes in on a drawn throw (degrees).
+func zoom() -> float:
+	return _drawn * 5.0
+
+
+## How far the crosshair's line a throw carries now (m).
+func throw_range() -> float:
+	var ranges := UNDER_RANGE if under else THROW_RANGE
+	return ranges[clampi(Tools.tier(&"spear"), 0, ranges.size() - 1)]
 
 
 func clear_target() -> void:
@@ -166,11 +246,13 @@ func update_under(wb: WaterBody) -> void:
 func reset() -> void:
 	_give_all()
 	_drop_catch()
+	_end_flight()
 	if state != State.IDLE:
 		player._swinging = false
 	state = State.IDLE
 	_raise = 0.0
 	_lean = 0.0
+	_drawn = 0.0
 
 
 # --- where the point goes -------------------------------------------------------------------
@@ -270,6 +352,25 @@ func _enter(s: State) -> void:
 	_tip_from = _tip
 
 
+func _held_down() -> bool:
+	return Input.is_action_pressed("gather") and player._gather_mouse_ok()
+
+
+## While it's busy the Player leaves the aiming to it.
+func _aim() -> void:
+	var was := water
+	var was_under := under
+	if player.head_under:
+		var wb := WaterBody.surface_at(get_tree(), player.global_position)
+		if wb:
+			update_under(wb)
+	else:
+		update_target()
+	if water == null:  # (glanced away: it's still that water)
+		water = was
+		under = was_under
+
+
 func _physics_process(delta: float) -> void:
 	if state == State.IDLE:
 		if not player.cutscene:
@@ -282,13 +383,34 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.WINDUP:
 			_tip = lerpf(_tip_from, maxf(_rest_tip() - DRAW_BACK, SWEEP_FROM), ease(clampf(_t / windup_time, 0.0, 1.0), 0.5))
-			if _t >= windup_time:
+			_aim()
+			if _t >= windup_time and (_clicked or not _held_down()):
 				_start_stab()
+			elif _t >= CLICK:
+				_enter(State.DRAW)
+		State.DRAW:
+			_draw(delta)
 		State.STAB:
 			_stab(delta)
 		State.HOLD:
 			if _t >= hold_time:
 				_enter(State.LIFT)
+		State.FLY:
+			_fly(delta)
+		State.STUCK:
+			if _t >= stuck_time:
+				_from_pose = _flier.global_transform
+				_enter(State.RETURN)
+		State.RETURN:
+			if _t >= return_time:
+				_end_flight()
+				_play_at(load("res://audio/fishing/jerk.tres"), player.camera.global_position, 0.8, -14.0)
+				_enter(State.RECOVER)
+		State.CAUGHT:
+			_reel(delta)
+		State.LAND:
+			if _t >= 0.18:
+				_take_in_hand()
 		State.LIFT:
 			_tip = lerpf(_tip_from, rest_reach() - 0.35, ease(clampf(_t / (lift_time * 0.5), 0.0, 1.0), 0.4))
 			if _t >= lift_time:
@@ -304,6 +426,7 @@ func _physics_process(delta: float) -> void:
 
 func _start_stab() -> void:
 	_enter(State.STAB)
+	_thrown = false
 	_tip_last = SWEEP_FROM  # (a fish by your feet, nearer than the drawn-back point, counts too)
 	_touched.clear()
 	_caught = 0
@@ -351,8 +474,8 @@ func _go_wet(from: Vector3, dir: Vector3) -> void:
 		_splash(_entry, 0.8)
 
 
-## The point is in a fish: yours, unless the spear's too weak for it or it's quicker than you.
-func _touch(f: Fish) -> void:
+## The point is in a fish: yours (true), unless the spear's too weak for it or it's quicker than you.
+func _touch(f: Fish) -> bool:
 	if not f.tool_can_take(&"spear"):
 		_play_at(load("res://audio/fishing/jerk.tres"), f.global_position, 1.6, -2.0)
 		_miss_text = f.needs_text(&"spear")
@@ -362,6 +485,8 @@ func _touch(f: Fish) -> void:
 		_caught += 1
 		_caught_xp += f.species.xp * f.xp_scale() * (1.5 if f.is_under_levelled() else 1.0)  # (reaching up pays)
 		_put_on_spear(f)
+		return true
+	return false
 
 
 func _end_stab() -> void:
@@ -378,6 +503,360 @@ func _end_stab() -> void:
 	if _miss_text != "":
 		PopupText.spawn(player.get_parent(), (_entry if not under else tip) + Vector3.UP * 0.3, _miss_text, DODGE_COLOR, 5)
 	_enter(State.RECOVER)
+
+
+# --- the throw ------------------------------------------------------------------------------
+
+## Held: it's drawn back, and once it is, let go to throw. Fish in the way of it glint.
+func _draw(delta: float) -> void:
+	var was := _drawn
+	_drawn = clampf(_t / draw_time, 0.0, 1.0)
+	_tip = lerpf(_tip, maxf(_rest_tip() - DRAW_BACK - 0.35 * _drawn, NEAREST), 1.0 - exp(-14.0 * delta))
+	_aim()
+	if _drawn >= 1.0:
+		if was < 1.0:
+			_play_at(load("res://audio/fishing/creak.tres"), player.camera.global_position, 1.2, -14.0)
+		_set_fish_target(_fish_in_flight())
+	else:
+		_set_fish_target(null)
+	var free: bool = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not player._gather_mouse_ok()
+	if free or (player.swimming and not player.head_under):  # a menu, or up at the surface: lowered
+		_enter(State.RECOVER)
+	elif not _held_down():
+		if _drawn >= 1.0:
+			_throw()
+		else:
+			_enter(State.RECOVER)
+
+
+## One step of a spear in flight: {at, vel, in_water, flown}, moved on by `delta` s.
+func _step(s: Dictionary, delta: float, wb: WaterBody, from_under: bool, far: float) -> void:
+	var at: Vector3 = s["at"]
+	var vel: Vector3 = s["vel"]
+	if from_under:  # the water drags on it all the way
+		var left := clampf(1.0 - float(s["flown"]) / far, 0.0, 1.0)
+		vel = vel.normalized() * maxf(UNDER_SPEED * sqrt(left), 1.5)
+	elif wb and at.y < wb.surface_height and wb.depth_here(at) > 0.0:
+		var left := clampf(1.0 - float(s["in_water"]) / WATER_REACH, 0.0, 1.0)
+		vel = vel.normalized() * maxf(THROW_SPEED * sqrt(left), 1.5)
+		s["in_water"] = float(s["in_water"]) + vel.length() * delta
+	else:
+		vel += Vector3.DOWN * DROP * delta
+	s["vel"] = vel
+	s["at"] = at + vel * delta
+	s["flown"] = float(s["flown"]) + vel.length() * delta
+
+
+## Spent: at the end of its cord, or the water's stopped it.
+func _spent(s: Dictionary, far: float) -> bool:
+	return float(s["flown"]) >= far or float(s["in_water"]) >= WATER_REACH
+
+
+## How it leaves the hand now: from the drawn-back point, down the crosshair's line.
+func _launch() -> Dictionary:
+	return {"at": _eye() + _dir() * _tip, "vel": _dir() * (UNDER_SPEED if under else THROW_SPEED), "in_water": 0.0, "flown": _tip}
+
+
+## The first fish a throw now would go through: its own flight, asked ahead of time.
+func _fish_in_flight() -> Fish:
+	var s := _launch()
+	var far := throw_range()
+	for i in 90:
+		var a: Vector3 = s["at"]
+		_step(s, 1.0 / 60.0, water, under, far)
+		var b: Vector3 = s["at"]
+		var ground := _ground_ahead(a, (b - a).normalized(), a.distance_to(b))
+		var stopped := ground < a.distance_to(b) - 0.001
+		var fish := _fish_between(a, a + (b - a).normalized() * ground, _radius())
+		if not fish.is_empty():
+			return fish[0]
+		if stopped or _spent(s, far):
+			return null
+	return null
+
+
+func _throw() -> void:
+	var s := _launch()
+	_at = s["at"]
+	_vel = s["vel"]
+	_in_water = 0.0
+	_flown = _tip
+	_threw_under = under
+	_thrown = true
+	_touched.clear()
+	_caught = 0
+	_caught_xp = 0.0
+	_miss_text = ""
+	_wet = false
+	_set_fish_target(null)
+	_flier = Node3D.new()
+	_flier.name = "ThrownSpear"
+	_flier.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+	for c in spear.get_children():
+		var model := c.duplicate() as Node3D
+		_flier.add_child(model)
+		for h in model.find_children("Hand*", "MeshInstance3D", true, false):
+			(h as Node3D).visible = false
+	player.get_parent().add_child(_flier)
+	_heading = _vel.normalized()
+	_flier.global_transform = _pointing(_at, _heading)
+	_flier.reset_physics_interpolation()
+	_show_in_hand(false)
+	if under:
+		_bubbles = _make_bubbles()
+	Sfx.play(load("res://audio/fishing/cast_whip.tres"), 0.8, -4.0)
+	player.camera.kick(-0.5, 0.0, 0.0)
+	_enter(State.FLY)
+
+
+func _fly(delta: float) -> void:
+	var far := throw_range() if _threw_under == under else (UNDER_RANGE if _threw_under else THROW_RANGE)[clampi(Tools.tier(&"spear"), 0, 3)]
+	var s := {"at": _at, "vel": _vel, "in_water": _in_water, "flown": _flown}
+	_step(s, delta, water, _threw_under, far)
+	var a := _at
+	var b: Vector3 = s["at"]
+	var dir := (b - a).normalized()
+	var ground := _ground_ahead(a, dir, a.distance_to(b))
+	var stuck := ground < a.distance_to(b) - 0.001
+	b = a + dir * ground
+	_vel = s["vel"]
+	_in_water = s["in_water"]
+	_flown = s["flown"]
+	if not _threw_under and not _wet and water and b.y < water.surface_height and water.depth_here(b) > 0.0:
+		_wet = true
+		var k := clampf(inverse_lerp(a.y, b.y, water.surface_height), 0.0, 1.0)
+		_entry = a.lerp(b, k)
+		_splash(_entry, 1.0)
+	for f in _fish_between(a, b, _radius()):
+		if _touched.has(f):
+			continue
+		_touched.append(f)
+		var at := f.global_position
+		if _touch(f):
+			_at = _nearest_on(a, b, at)
+			if _caught >= _most_on_throw():
+				_catch_thrown()
+				return
+		elif not f.tool_can_take(&"spear"):  # glanced off: that's as far as it goes
+			b = _nearest_on(a, b, at)
+			stuck = false
+			_flown = INF
+			break
+	_at = b
+	_heading = dir
+	_flier.global_transform = _pointing(_at, _heading)
+	if stuck or _flown >= far or _in_water >= WATER_REACH:
+		if _caught > 0:
+			_catch_thrown()
+		else:
+			_missed(stuck)
+
+
+## How many fish a throw goes through before it stops.
+func _most_on_throw() -> int:
+	return 1
+
+
+static func _nearest_on(a: Vector3, b: Vector3, p: Vector3) -> Vector3:
+	return Geometry3D.get_closest_point_to_segment(p, a, b)
+
+
+## A rock, a wall of stone or dug rock at `at`: a spear doesn't stick in that.
+func _is_stone(at: Vector3, dir: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(at - dir * 0.3, at + dir * 0.3, WORLD_MASK, [player.get_rid()])
+	var node := player.get_world_3d().direct_space_state.intersect_ray(query).get("collider") as ResourceNode
+	return node != null and node.skill == &"mining"
+
+
+## Nothing on it: stuck where it struck (a puff of silt off the bed), or stopped by the water.
+func _missed(stuck: bool) -> void:
+	var in_water: bool = _threw_under or _wet
+	if in_water:
+		FishPond.disturb(get_tree(), _at, 2.0)
+	if _miss_text != "":
+		PopupText.spawn(player.get_parent(), (_entry if _wet else _at) + Vector3.UP * 0.3, _miss_text, DODGE_COLOR, 7)
+	if stuck:
+		var stone := not in_water and _is_stone(_at, _heading)
+		_play_at(load("res://audio/stone_hit.tres" if stone else "res://audio/fishing/flop.tres"), _at, 1.1 if stone else 0.8, -6.0)
+		if in_water:
+			_silt(_at)
+		if stone:  # (bounces off: straight back)
+			_from_pose = _flier.global_transform
+			_enter(State.RETURN)
+			return
+		_flier.global_transform = _pointing(_at + _heading * 0.1, _heading)  # (buried a little)
+	_enter(State.STUCK)
+
+
+func _catch_thrown() -> void:
+	_hit_at = _at
+	_reeled = 0.0
+	_pull = 0.0
+	_flier.global_transform = _pointing(_at, _heading)
+	var kg := 0.0
+	for c in _catch:
+		kg += c["kg"]
+	_reel_for = lerpf(reel_time.x, reel_time.y, pow(clampf(kg / HEAVY, 0.0, 1.0), 0.6)) \
+		/ (1.0 + reel_per_10_levels * floorf(Skills.level(&"fishing") / 10.0))
+	FishPond.disturb(get_tree(), _at, 2.0)  # the rest of the school bolts
+	_impact(_caught, _caught_xp * throw_bonus, _at)
+	Sfx.play(load("res://audio/fishing/jerk.tres"), 0.9, -2.0)  # the cord snaps tight
+	if not _threw_under and water:
+		RodFishing.splash(player.get_parent(), Vector3(_at.x, water.surface_height, _at.z), 1.0)
+		WaterRipple.spawn(water, Vector3(_at.x, water.surface_height, _at.z), 2.8, 1.2)
+	player.camera.kick(-0.8, 0.0, 0.0)
+	_enter(State.CAUGHT)
+
+
+## A fish on the cord: hold to haul it in hand over hand. Let go and it waits there, thrashing.
+func _reel(delta: float) -> void:
+	var held := _held_down()
+	var to_go := _at.distance_to(player.camera.global_position)
+	if to_go > 60.0:  # you've been taken elsewhere: it's in the satchel
+		reset()
+		return
+	_pulling = held or to_go > THROW_RANGE.back() * 1.5  # (walked off with it: it comes along)
+	if _pulling:
+		_pull += delta
+		var stroke := fposmod(_pull, PULL_EVERY) / PULL_EVERY
+		if fposmod(_pull - delta, PULL_EVERY) > fposmod(_pull, PULL_EVERY) or _pull <= delta:
+			_haul()
+		_reeled = minf(_reeled + delta / _reel_for * (0.35 + 1.3 * sin(stroke * PI) * PI / 4.0), 1.0)
+	var end := _reel_end()
+	var p := _hit_at.lerp(end, _reeled)
+	if not player.head_under:  # up to the surface first, then along it, and up over the bank
+		if water:
+			p.y = lerpf(_hit_at.y, minf(end.y, water.surface_height - 0.06), smoothstep(0.0, 0.4, _reeled))
+		p.y = lerpf(p.y, end.y, smoothstep(0.75, 1.0, _reeled))
+		p.y = maxf(p.y, _floor_under(p) + 0.08)
+	p += Vector3(sin(_t * 19.0), 0.0, cos(_t * 23.0)) * 0.03  # (it fights)
+	_at = p
+	var away := _at - (player.global_position + Vector3.UP * 0.9)
+	if away.length_squared() > 0.01:
+		_heading = _heading.slerp(away.normalized(), 1.0 - exp(-6.0 * delta)).normalized()
+	_flier.global_transform = _pointing(_at, _heading)
+	if _reeled >= 1.0:
+		_from_pose = _flier.global_transform
+		_enter(State.LAND)
+
+
+## Where a haul ends: in front of you, about where the point rests.
+func _reel_end() -> Vector3:
+	var dir := _dir()
+	if player.head_under:
+		return _eye() + dir * rest_reach()
+	var flat := Vector3(dir.x, 0.0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.05 else -player.global_basis.z
+	return player.global_position + flat * (rest_reach() - 0.3) + Vector3.UP * 0.5
+
+
+func _floor_under(p: Vector3) -> float:
+	var top := maxf(p.y, player.global_position.y) + 1.2
+	var d := _ground_ahead(Vector3(p.x, top, p.z), Vector3.DOWN, 8.0)
+	return top - d if d < 8.0 else -INF
+
+
+## One pull on the cord: a tug on the view, a splash where the fish is.
+func _haul() -> void:
+	player.camera.kick(0.35, randf_range(-0.2, 0.2), 0.0)
+	Sfx.play(load("res://audio/fishing/reel.tres"), randf_range(0.85, 0.95), -8.0)
+	_play_at(load("res://audio/fishing/thrash.tres"), _at, randf_range(0.9, 1.1), -5.0)
+	if not player.head_under and water and water.depth_here(_at) > 0.05 and _at.y > water.surface_height - 0.35:
+		var on := Vector3(_at.x, water.surface_height, _at.z)
+		RodFishing.splash(player.get_parent(), on, 0.45)
+		WaterRipple.spawn(water, on, 1.4, 0.8)
+
+
+## Reeled in: the spear's back in your hands, the fish on it, held up.
+func _take_in_hand() -> void:
+	for c in _catch:
+		if is_instance_valid(c["node"]):
+			(c["node"] as Node3D).reparent(spear, false)
+	_end_flight()
+	Sfx.play(load("res://audio/fishing/hoist.tres"), 1.0, -4.0)
+	_enter(State.LIFT)
+
+
+func _end_flight() -> void:
+	if is_instance_valid(_flier):
+		_flier.queue_free()
+	_flier = null
+	if is_instance_valid(_bubbles):
+		_bubbles.emitting = false
+		get_tree().create_timer(1.5).timeout.connect(_bubbles.queue_free)
+	_bubbles = null
+	if _cord:
+		_cord.visible = false
+	_show_in_hand(true)
+	_drawn = 0.0
+	_tip = rest_reach()
+
+
+## The held spear, or (thrown) just the hand with the cord in it.
+func _show_in_hand(on: bool) -> void:
+	for m in spear.find_children("*", "MeshInstance3D", true, false):
+		if not String(m.name).begins_with("Hand"):
+			(m as Node3D).visible = on
+
+
+## The spear with its point at `at`, pointing along `dir`.
+func _pointing(at: Vector3, dir: Vector3) -> Transform3D:
+	var up := Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT
+	return Transform3D(Basis.looking_at(dir, up), at - dir * _front())
+
+
+## A puff of silt off the bed.
+func _silt(at: Vector3) -> void:
+	var p := _puff(Color(0.5, 0.43, 0.32, 0.55), 16, 1.3, 0.09)
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.direction = Vector3.UP
+	p.spread = 70.0
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.7
+	p.gravity = Vector3(0, -0.15, 0)
+	p.damping_min = 0.6
+	p.damping_max = 1.0
+	player.get_parent().add_child(p)
+	p.global_position = at
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+
+## The thin trail of bubbles behind a spear thrown under the water.
+func _make_bubbles() -> CPUParticles3D:
+	var p := _puff(Color(0.85, 0.97, 1.0, 0.6), 40, 0.9, 0.02)
+	p.local_coords = false
+	p.gravity = Vector3(0, 0.6, 0)
+	p.spread = 180.0
+	p.initial_velocity_max = 0.12
+	player.get_parent().add_child(p)
+	p.global_position = _at
+	return p
+
+
+static func _puff(color: Color, amount: int, life: float, size: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = size
+	ball.height = size * 2.0
+	ball.radial_segments = 6
+	ball.rings = 3
+	var mat := StandardMaterial3D.new()
+	# (opaque pixels only: what's see-through under the water isn't seen through its surface)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	ball.material = mat
+	p.mesh = ball
+	p.amount = amount
+	p.lifetime = life
+	p.color = color
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = fade
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
 
 
 # --- the catch ------------------------------------------------------------------------------
@@ -401,11 +880,12 @@ func _put_on_spear(f: Fish) -> void:
 		mesh.set_instance_shader_parameter("body_length", f.length)
 		mesh.set_instance_shader_parameter("swim", 1.0)  # frantic wriggling
 		mesh.set_instance_shader_parameter("phase", randf() * TAU)
-	spear.add_child(copy)
+	(_flier if _thrown and is_instance_valid(_flier) else spear).add_child(copy)
 	copy.scale = Vector3.ONE * FishSize.scale_for(f.size)
 	copy.position = Vector3(0, 0, -_front() + 0.16 + i * 0.14)
 	copy.rotation = Vector3(randf_range(-0.4, 0.4), PI / 2 + randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))
-	_catch.append({"node": copy, "item": f.species.id, "count": FishSize.count_for(f.size) * (2 if bonus else 1), "given": false})
+	_catch.append({"node": copy, "item": f.species.id, "count": FishSize.count_for(f.size) * (2 if bonus else 1),
+		"given": false, "kg": f.weight()})
 	f.school.remove_fish(f)
 	f.queue_free()
 
@@ -422,7 +902,9 @@ func _impact(n: int, xp: float, at: Vector3) -> void:
 	if n >= 2:
 		PopupText.spawn(player.get_parent(), at + Vector3.UP * 0.42, COMBO_WORDS.get(n, "x%d!" % n), color, 6)
 	if gained > 0:
-		PopupText.spawn(player.get_parent(), at + Vector3.UP * 0.25, "+%d" % gained, color, 4 if n < 2 else 5, 0.06)
+		# (bigger across the water than at arm's length)
+		PopupText.spawn(player.get_parent(), at + Vector3.UP * 0.25, "+%d" % gained, color,
+			roundi((4 if n < 2 else 5) * clampf(player.camera.global_position.distance_to(at) / 3.0, 1.0, 3.0)), 0.06)
 
 
 ## A caught fish into the satchel, once.
@@ -490,7 +972,7 @@ func _make_ring() -> void:
 func _place_ring() -> void:
 	var from := _eye()
 	var dir := _dir()
-	_ring.visible = water != null and not under and spear.visible and dir.y < -0.03 and state <= State.WINDUP
+	_ring.visible = water != null and not under and spear.visible and dir.y < -0.03 and state <= State.DRAW
 	if not _ring.visible:
 		return
 	var t := (water.surface_height - from.y) / dir.y
@@ -511,6 +993,38 @@ func _process(delta: float) -> void:
 	_carry = lerpf(_carry, 1.0 if water == null and state == State.IDLE else 0.0, 1.0 - exp(-8.0 * delta))
 	spear.transform = _held()
 	_place_ring()
+	if state != State.DRAW and state != State.WINDUP:
+		_drawn = move_toward(_drawn, 0.0, delta * 6.0)
+	if is_instance_valid(_flier):
+		_draw_flight()
+
+
+## The spear out in the world: coming back to your hand (nothing on it, or the last of the haul),
+## and the cord between.
+func _draw_flight() -> void:
+	var hand := spear.global_position
+	if state == State.RETURN or state == State.LAND:
+		var k := ease(clampf(_t / (return_time if state == State.RETURN else 0.18), 0.0, 1.0), -1.8)
+		var home := spear.global_transform
+		var pose := _from_pose.interpolate_with(home, k)
+		if state == State.RETURN:
+			pose.origin.y += sin(k * PI) * 0.35
+		_flier.global_transform = pose
+		_flier.reset_physics_interpolation()
+	var out := _flier.get_global_transform_interpolated()
+	var butt := out * Vector3(0, 0, BUTT)
+	var long := hand.distance_to(butt)
+	var slack := 0.0
+	match state:
+		State.FLY:
+			slack = long * 0.05
+		State.STUCK, State.RETURN:
+			slack = long * 0.03
+		State.CAUGHT:
+			slack = 0.0 if _pulling else long * 0.03
+	_cord.lay(hand, butt, slack, 0.012 if state == State.CAUGHT and _pulling else 0.0)
+	if is_instance_valid(_bubbles):
+		_bubbles.global_position = out * Vector3(0, 0, -_front())
 
 
 ## The held spear, in the camera's own space: its point `_tip` down the crosshair's line (from the

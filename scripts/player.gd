@@ -284,6 +284,8 @@ var _beat_queued := false  # tapped just before the ready moment: swing on it
 var _beat_spoiled := false  # tapped too early (mashing): this swing can't be on the beat
 var _beat_target: Object
 var _gather_down := false  # gather held last physics frame
+var _tap_age := INF  # seconds since gather was last pressed (the spear's: a press just before it's ready counts)
+const TAP_KEPT := 0.25
 var _gather_tap := false  # ... and pressed this one (each press counted once, on one frame)
 var _momentum := 0  # Momentum: trees felled in a quick run (each makes the axe faster)
 var _sat_for := 0.0  # seconds since you sat down
@@ -581,6 +583,7 @@ func _physics_process(delta: float) -> void:
 		_target.beat_cue()
 	var down := Input.is_action_pressed("gather")
 	_gather_tap = down and not _gather_down
+	_tap_age = 0.0 if _gather_tap else _tap_age + delta
 	_gather_down = down
 	_swap_shown -= delta
 	_since_felled += delta
@@ -603,10 +606,15 @@ func _physics_process(delta: float) -> void:
 	elif GatherSkill.on and _gather_tap and _gather_mouse_ok() \
 			and (_swinging or _cooldown > 0.0) and not _beat_early():
 		pass  # (tapped before the ready moment: queued, or too early and the run's broken)
-	elif (Input.is_action_pressed("gather") or (_beat_queued and (_target or _dig_rock))) and _gather_mouse_ok() \
+	elif (Input.is_action_pressed("gather") or (_beat_queued and (_target or _dig_rock))
+			or (_tap_age < TAP_KEPT and spearfishing.can_thrust())) and _gather_mouse_ok() \
 			and (is_on_floor() or head_under) and (not swimming or head_under) and _state == State.NORMAL \
 			and not _swinging and _cooldown <= 0.0:
-		if _target and _target.skill == &"woodcutting" and Skills.talents.has(&"power_swing"):
+		if spearfishing.can_thrust() and _target == null:
+			if _tap_age < TAP_KEPT:  # (a fresh press: still holding from the last haul isn't a throw)
+				_tap_age = INF
+				spearfishing.press()
+		elif _target and _target.skill == &"woodcutting" and Skills.talents.has(&"power_swing"):
 			_charge = 0.0 if _charge < 0.0 else _charge + delta  # Power swing: hold, then let go
 		elif _target:
 			_swing(_target.tool_type, false, _beat_for(_target))
@@ -620,8 +628,6 @@ func _physics_process(delta: float) -> void:
 			_charge = 0.0 if _charge < 0.0 else _charge + delta  # Heavy blow: hold, then let go
 		elif _dig_rock:
 			_swing(&"pickaxe", false, _beat_for(_dig_rock))
-		elif spearfishing.can_thrust():
-			spearfishing.thrust()
 		elif rodfishing.can_cast() and Input.is_action_just_pressed("gather"):
 			rodfishing.start_cast()
 
@@ -685,7 +691,7 @@ func _move(delta: float) -> void:
 	var crouched := Input.is_action_pressed("crouch") or not _can_stand()
 	var jogging := Input.is_action_pressed("sprint") and input.y < 0.0 and not _swinging and not crouched
 	var speed := crouch_speed if crouched else (sprint_speed if jogging else walk_speed)
-	speed *= move_slow_while_swinging if _swinging else 1.0
+	speed *= spearfishing.pace() if spearfishing.is_busy() else move_slow_while_swinging if _swinging else 1.0
 	speed *= move_slow_while_charging if _charge >= 0.0 else 1.0
 	speed *= wading
 	speed *= 1.0 + Village.stat(&"run_speed")  # Rosa's bread
@@ -718,7 +724,7 @@ func _move(delta: float) -> void:
 	if is_on_floor() and not was_on_floor:
 		_on_land(fall_speed)
 	footsteps.tick(delta, horizontal.length(), is_on_floor(), _crouch > 0.5, walk_speed, sprint_speed)
-	camera.base_fov = _base_fov  # (+ impact kicks)
+	camera.base_fov = _base_fov - spearfishing.zoom()  # (+ impact kicks)
 
 
 ## Swimming in deep water. At the surface: paddle where you face (yaw only), the water easing you
@@ -761,7 +767,7 @@ func _swim(delta: float, water: WaterBody, input: Vector2, wish: Vector2) -> voi
 		velocity.x = horizontal.x
 		velocity.z = horizontal.y
 	move_and_slide()
-	camera.base_fov = _base_fov
+	camera.base_fov = _base_fov - spearfishing.zoom()
 
 
 ## Where the feet would stand on the bed just ahead, paddling `wish`, if it rises there out of the
