@@ -10,7 +10,7 @@ extends SceneTree
 ##   GHOST    a collider with nothing visible in it (an invisible wall)
 ##   LOOSE    a collider reaching well past what you can see
 ##   SOLID?   something solid-looking you walk straight through
-##   godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s res://tools/audit_world.gd -- --save-root=user://tool_worlds [--only=walk,face,place]
+##   godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s res://tools/audit_world.gd -- --save-root=user://tool_worlds [--only=walk,face,place,clip] [--tiers=1]
 ## (A few minutes. The expected leftovers: the boarded-up tavern's door, the fisher's door seen from
 ## the water under its dock, and a villager standing in a doorway.)
 ## (MultiMesh scatter isn't checked: headless, its instance transforms don't read back.)
@@ -65,10 +65,26 @@ func _run() -> void:
 		projects.call("set_done", p["id"], true)
 	await _settle(2.0)
 
+	if OS.get_cmdline_user_args().has("--plant"):  # (a self-check: a crate stood in a cottage's wall must be found)
+		var house := get_nodes_in_group("fixture").filter(func(f: Node) -> bool: return String(f.name) == "EmptyCottage")[0] as Node3D
+		var wall: MeshInstance3D = _meshes(house).filter(func(m: MeshInstance3D) -> bool: return m.get_aabb().size.y > 1.5)[0]
+		var crate := MeshInstance3D.new()
+		crate.name = "TestCrate"
+		var cube := BoxMesh.new()
+		cube.size = Vector3(3.0, 1.0, 1.0)  # (long enough to cross the wall under any eaves)
+		crate.mesh = cube
+		current_scene.add_child(crate)
+		var wb: AABB = wall.global_transform * wall.get_aabb()
+		crate.global_position = Vector3(wb.end.x - 1.0, house.global_position.y + 1.0, wb.get_center().z)
 	var buildings := get_nodes_in_group("building")
 	var top := 1
+	var quick := false
 	for b in buildings:
 		top = maxi(top, b.get("def").call("max_tier"))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tiers="):  # (only the first tiers, and no add-ons: a quick look)
+			top = int(a.trim_prefix("--tiers="))
+			quick = true
 	for t in range(1, top + 1):
 		for b in buildings:
 			village.call("set_tier", b.get("def").get("id"), mini(t, b.get("def").call("max_tier")))
@@ -78,10 +94,10 @@ func _run() -> void:
 			for b in buildings:
 				if b.get("tier_shown") == t or (t == top and b.get("tier_shown") > 0):
 					await _walk_building(b, label)
-		if _wants("place") or _wants("face"):
+		if _wants("place") or _wants("face") or _wants("clip"):
 			await _audit_placement(label, t == 1)
 	# every add-on in turn (each building's slots), at the top tier
-	if _wants("place"):
+	if not quick and (_wants("place") or _wants("clip")):
 		for b in buildings:
 			var def: Resource = b.get("def")
 			for a: Resource in def.get("addons"):
@@ -415,6 +431,17 @@ func _building_of(n: Node) -> Node:
 	return null
 
 
+## The house `n` belongs to: one of the village's buildings, or any other built thing with walls (a
+## cottage, a store, the miners' hut: a Fixture). null out in the world.
+func _house_of(n: Node) -> Node:
+	var p := n.get_parent()
+	while p:
+		if p.is_in_group("building") or p.is_in_group("fixture"):
+			return p
+		p = p.get_parent()
+	return null
+
+
 ## The audit's trimesh copy of every visible mesh, so rays and shapes can find what's there.
 func _build_vis() -> void:
 	_free_vis()
@@ -457,18 +484,20 @@ func _audit_placement(label: String, with_world: bool, only_under: Node = null) 
 	if _wants("face") and only_under == null:
 		_audit_villagers(space, label)
 		_audit_seats(space, label)
-	if _wants("place"):
+	if _wants("place") or _wants("clip"):
 		var scope: Array[MeshInstance3D] = []
 		for m: MeshInstance3D in _vis_of:
 			var b := _building_of(m)
 			if only_under != null and b != only_under and not only_under.is_ancestor_of(m):
 				continue
-			if only_under == null and not with_world and b == null:
+			if only_under == null and not with_world and b == null and not (_wants("clip") and _house_of(m) != null):
 				continue  # the world outside the buildings: once, at tier 1
 			scope.append(m)
-		_check_floating(space, scope, label)
+		if _wants("place"):
+			_check_floating(space, scope, label)
 		_check_clipping(space, scope, label)
-		if only_under == null:
+		_check_sunk(label)
+		if only_under == null and _wants("place"):
 			_check_colliders(space, label, with_world)
 	_free_vis()
 
@@ -585,11 +614,15 @@ func _check_floating(space: PhysicsDirectSpaceState3D, scope: Array[MeshInstance
 
 
 ## Clipping: something out in the world (a prop, a tree, a rock, the decor) whose core is inside
-## a building's walls, floor or roof.
+## a house's walls, floor or roof (the village's buildings and every Fixture: _house_of), or one
+## house standing in another.
 func _check_clipping(space: PhysicsDirectSpaceState3D, scope: Array[MeshInstance3D], label: String) -> void:
 	for m in scope:
-		if _building_of(m) != null or _soft(m) or _airy(m):
+		var mine := _house_of(m)
+		if _soft(m) or _airy(m):
 			continue
+		if not _hulls.has(m.mesh):
+			_hulls[m.mesh] = m.mesh.create_convex_shape(true, false)
 		var box: AABB = m.global_transform * m.get_aabb()
 		if box.size.x < 0.3 or box.size.y < 0.3 or box.size.z < 0.3 or box.size.length() > 14.0:
 			continue  # (small bits, and the big things: terrain dressing, the mine's rock)
@@ -597,12 +630,71 @@ func _check_clipping(space: PhysicsDirectSpaceState3D, scope: Array[MeshInstance
 		q.shape = _hulls[m.mesh]
 		q.transform = _inflated(m, -0.12)  # its core
 		q.collision_mask = VIS_LAYER
-		for h in space.intersect_shape(q, 8):
-			var o: MeshInstance3D = _vis.get(h["rid"])
-			if o == null or _building_of(o) == null or _soft(o) or String(o.name).containsn("Floor"):
+		for o in _touching(space, q):
+			if _house_of(o) == null or _house_of(o) == mine or (mine != null and mine.is_ancestor_of(o)) or _soft(o) or String(o.name).containsn("Floor"):
 				continue
-			_add("CLIP", "%s [%s] at %s size %s pokes into %s" % [_where(m), label, _v(box.get_center()), _v(box.size), _where(o)])
+			# (the physics query finds things metres away for some turned, stretched models: their boxes must meet too)
+			var there: AABB = o.global_transform * o.get_aabb()
+			if not box.grow(-0.1).intersects(there):
+				continue
+			var lap := box.intersection(there)
+			_add("CLIP", "%s [%s] at %s size %s pokes into %s at %s, by %s" % [_where(m), label, _v(box.get_center()), _v(box.size), _where(o),
+					_v(there.get_center()), _v(lap.size)])
 			break
+
+
+## Every visible mesh the query's shape touches. The query answers with a hit a triangle, up to its
+## limit, so one flower bed could fill it and hide the wall behind: asked again without what it
+## has found until nothing new turns up.
+func _touching(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	var seen: Array[RID] = []
+	for again in 40:
+		q.exclude = seen
+		var hits := space.intersect_shape(q, 32)
+		if hits.is_empty():
+			break
+		for h in hits:
+			if h["rid"] in seen:
+				continue
+			seen.append(h["rid"])
+			if _vis.has(h["rid"]):
+				out.append(_vis[h["rid"]])
+	return out
+
+
+## A house the ground stands up into: its floor's footprint, sampled every metre, with land (the
+## heightmap, or the canyon's rock) more than half a metre over the height it stands at.
+func _check_sunk(label: String) -> void:
+	var basin := root.find_child("QuarryBasin", true, false)
+	for n: Node in get_nodes_in_group("building") + get_nodes_in_group("fixture"):
+		var house := n as Node3D
+		if house == null or not house.is_visible_in_tree():
+			continue
+		var box := AABB()
+		var any := false
+		for m in _meshes(house):
+			var b: AABB = house.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
+			if b.size.y < 1.5 or _soft(m):
+				continue  # (its walls, not what lies round it)
+			box = b if not any else box.merge(b)
+			any = true
+		if not any:
+			continue
+		var most := 0.0
+		var at := Vector3.ZERO
+		for i in maxi(2, ceili(box.size.x)) + 1:
+			for j in maxi(2, ceili(box.size.z)) + 1:
+				var p := house.global_transform * Vector3(box.position.x + box.size.x * i / maxi(2, ceili(box.size.x)), 0.0,
+						box.position.z + box.size.z * j / maxi(2, ceili(box.size.z)))
+				var g := _ground(p)
+				if g == -INF and basin:
+					g = basin.call("height", p.x, p.z)
+				if g - house.global_position.y > most:
+					most = g - house.global_position.y
+					at = p
+		if most > 0.5:
+			_add("CLIP", "%s [%s] has the ground %.1f m up inside it at %s" % [_where(house), label, most, _v(at)])
 
 
 func _check_colliders(space: PhysicsDirectSpaceState3D, label: String, with_world: bool) -> void:
