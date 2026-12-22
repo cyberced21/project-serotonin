@@ -199,7 +199,7 @@ func _water_and_wood() -> void:
 	for s: Dictionary in layout.get("terrain", []):
 		if s.get("id", "") == "lake":
 			lake = s
-	var c := Vector2(float(lake["center"][0]), float(lake["center"][1]))
+	var c: Vector2 = load("res://scripts/world_map.gd").call("lake_center")
 	var bed := float(data.call("get_height", Vector3(c.x, 0, c.y)))
 	_check(bed < float(lake["level"]) - 2.0, "Stillwater's bed is under its water (%.1f under %.1f)" % [bed, float(lake["level"])])
 	var trees := 0

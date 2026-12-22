@@ -607,7 +607,11 @@ func _relax(h: PackedFloat32Array) -> void:
 			var i := y * SX + x
 			var keep := _in_pit(w) or (not _creek_mask.is_empty() and _creek_mask[i] == 1) or (not _pond_mask.is_empty() and _pond_mask[i] == 1) \
 					or (not _cliff_mask.is_empty() and _cliff_mask[i] != 0)
-			limit[y * SX + x] = 0.0 if keep else (MAX_SLOPE + crags * PEAK_SLOPE) * SP
+			var steepest := MAX_SLOPE + crags * PEAK_SLOPE
+			if _valley:
+				steepest = _valley.steepest(w)
+				keep = keep or (not _road_mask.is_empty() and _road_mask[i] == 1)  # (a road's level bed and its banks: worn back to bare hillside otherwise)
+			limit[i] = 0.0 if keep else steepest * SP
 	for pass_i in roundi(RELAX_PASSES / SP):
 		var changed := 0
 		for y in SZ - 1:
@@ -616,6 +620,8 @@ func _relax(h: PackedFloat32Array) -> void:
 				if limit[i] == 0.0:
 					continue
 				for j in [i + 1, i + SX]:
+					if _valley and limit[j] == 0.0:
+						continue
 					var d: float = h[j] - h[i]
 					var excess := absf(d) - limit[i]
 					if excess > 0.0:
@@ -1108,8 +1114,16 @@ func _carve_channel(h: PackedFloat32Array, pts: PackedVector2Array, half: float,
 			var d := w.distance_to(p)
 			if d < nearest.get(i, Vector2.INF).x:
 				nearest[i] = Vector2(d, k))
+	var taken := {}  # (the cells an earlier stream has)
+	for i in nearest:
+		if _creek_mask[i] == 1:
+			taken[i] = true
 	for i in nearest:
 		var d: float = nearest[i].x
+		if _valley and _creek_mask[i] == 1 and taken.has(i):
+			if d < half:  # (where it runs into another stream: only ever dug there, its banks don't dam it)
+				h[i] = minf(h[i], (WATER_LEVEL if levels.is_empty() else levels[int(nearest[i].y)]) - 0.3)
+			continue
 		var w := _world(i % SX, i / SX)
 		var level := WATER_LEVEL if levels.is_empty() else _level_near(levels, pts, int(nearest[i].y), w)
 		if d < half + 2.5:

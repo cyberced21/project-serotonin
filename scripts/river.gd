@@ -22,6 +22,7 @@ func _ready() -> void:
 	add_to_group("river")
 	half_width = maxf(width * 0.5, 0.5)
 	fish = has_fish
+	bridge_paths = true
 	level = water_level
 	if points.size() >= 2:
 		var pts := WorldMap.spline(Array(points), false)

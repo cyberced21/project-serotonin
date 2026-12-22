@@ -223,6 +223,34 @@ const AREA_OUT := {&"clearing": ["Ruins"], &"quarry": ["Quarry"], &"goldmeadow":
 const LIFE_REACH := 160.0
 
 
+## An area's props that its new home has no ground for (over the canyon, in water, on a road) are
+## kept out (plans/world-flow.md): they were laid out for Hearthvale's.
+static func _clear_props(under: Node3D) -> void:
+	var canyons: Array[PackedVector2Array] = []
+	for s: Dictionary in Maps.read_layout().get("terrain", []):
+		if s.get("type", "") == "mining":
+			var outline := PackedVector2Array()
+			for q in s.get("points", []):
+				outline.append(Vector2(float(q[0]), float(q[1])))
+			canyons.append_array(Geometry2D.offset_polygon(outline, 3.0))
+	for c in under.get_children():
+		if not c is Node3D:
+			continue
+		var at3 := (under.transform * (c as Node3D).transform).origin
+		var at := Vector2(at3.x, at3.z)
+		var out := LayoutWater.in_pond(at, 3.0)
+		for poly in canyons:
+			out = out or Geometry2D.is_point_in_polygon(at, poly)
+		for r in LayoutWater.rivers():
+			out = out or LayoutWater.river_distance(r, at) < float(r["half"]) + 2.0
+		for r in WorldMap.roads():
+			var pts: PackedVector2Array = r["pts"]
+			for i in range(0, pts.size(), 2):
+				out = out or pts[i].distance_to(at) < float(r["half_width"]) + 1.5
+		if out:
+			keep_out(c)
+
+
 ## Moves main's things for each area (AREA_NODES, Life's, the player's first spawn: the village's)
 ## with it, or keeps them out without it (AREA_OUT); the landslide and the trader need the road east.
 ## Nothing moves in Hearthvale (its areas are at their homes).
@@ -239,6 +267,8 @@ static func apply_areas(main: Node) -> void:
 				var n := main.get_node_or_null(NodePath(path)) as Node3D
 				if n:
 					_move(n, area_frame(type))
+					if Maps.current() != Maps.DEFAULT:
+						_clear_props(n)
 	if not WorldMap.village_pond():  # (a village without its pond: the green's water and fish stay out)
 		var pond := main.get_node_or_null("Village/Green/VillagePond")
 		if pond:

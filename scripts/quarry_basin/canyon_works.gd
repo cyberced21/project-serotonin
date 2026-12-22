@@ -387,8 +387,35 @@ func hut_spot() -> Transform3D:
 	var dir := (b - a).normalized()
 	var side := Vector2(-dir.y, dir.x)
 	var at := b + dir * 9.0 + side * 7.0
+	if not _on_floor(at, -side):  # (the wall's in the way there: the nearest level floor that has room, plans/world-flow.md)
+		var best := INF
+		for i in range(-8, 9):
+			for j in range(-8, 9):
+				var p := b + dir * (2.5 * i) + side * (2.5 * j)
+				var d := p.distance_to(b)
+				if d < 8.0 or d >= best:
+					continue
+				var way := (b - p).normalized()
+				if _on_floor(p, way):
+					best = d
+					at = p
+					side = -way
 	var face := -side  # (its door toward the way down)
 	return Transform3D(Basis(Vector3.UP, atan2(face.x, face.y)), Vector3(at.x, basin.height(at.x, at.y), at.y))
+
+
+## Whether the hut fits at `at` with its door toward `face`: level canyon floor under it and under
+## its fire and bench.
+func _on_floor(at: Vector2, face: Vector2) -> bool:
+	var y := float(basin.height(at.x, at.y))
+	if absf(y - float(Gen.FLOOR_Y)) > 1.4:  # (its floor rolls by 1.2)
+		return false
+	for spot: Vector3 in [Vector3(at.x, at.y, 4.0), Vector3(at.x + face.x * 5.5, at.y + face.y * 5.5, 2.0)]:
+		for k in 9:
+			var p := Vector2(spot.x, spot.y) + (Vector2.from_angle(k * TAU / 8.0) * spot.z if k < 8 else Vector2.ZERO)
+			if absf(float(basin.height(p.x, p.y)) - y) > 0.4:
+				return false
+	return true
 
 
 func _hut() -> void:
@@ -725,7 +752,7 @@ func bench_spot() -> Transform3D:
 	var best := Transform3D()
 	var best_d := INF
 	for a in range(0, 360, 10):
-		for r: float in [6.0, 8.0, 10.0]:
+		for r: float in [6.0, 8.0, 10.0, 13.0, 16.0]:
 			var p := top + Vector2.from_angle(deg_to_rad(a)) * r
 			var d := basin.edge(p.x, p.y)
 			if d < 0.6 or d > Gen.LIP - 0.6 or _ramp_d(p) < 5.0:

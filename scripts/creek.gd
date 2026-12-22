@@ -40,6 +40,8 @@ const HANG := 0.6
 ## Half the channel's width (m) and whether its stretches hold fish.
 var half_width := WorldMap.CREEK_HALF_WIDTH
 var fish := true
+## Whether a footpath crossing it gets a footbridge too (the creek has fords instead).
+var bridge_paths := false
 ## The height of its water (a river may sit at its own: LayoutWater `level`, plans/frostveil.md).
 var level := WATER_LEVEL
 ## A stream that steps down: its water height at each point of its line (empty: `level` all the way)
@@ -82,7 +84,8 @@ func _build_road_bridges(pts: PackedVector2Array) -> void:
 	var reach := half_width + 3.0  # past the channel's middle, each side, along the road
 	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
 	for r in WorldMap.roads():
-		if r["kind"] != &"road":
+		var road_kind: bool = r["kind"] == &"road"
+		if not road_kind and not bridge_paths:
 			continue
 		var road: PackedVector2Array = r["pts"]
 		var best := [-1, -1]
@@ -98,7 +101,7 @@ func _build_road_bridges(pts: PackedVector2Array) -> void:
 		var along := (road[mini(best[0] + 3, road.size() - 1)] - road[maxi(best[0] - 3, 0)]).normalized()
 		var mid: Vector2 = pts[best[1]]
 		var bridge := Footbridge.new()
-		bridge.width = Footbridge.ROAD_WIDTH
+		bridge.width = Footbridge.ROAD_WIDTH if road_kind else Footbridge.WIDTH
 		for end: float in [-1.0, 1.0]:
 			var at := mid + along * reach * end
 			var h: float = terrain.data.get_height(Vector3(at.x, 0, at.y)) if terrain and terrain.data else 0.0
