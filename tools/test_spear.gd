@@ -219,6 +219,9 @@ func _depth_cues() -> void:
 	_check(not ring.visible, "looking up there's no ring")
 
 
+var _look_us := 0.0  # the dearest look ahead down a throw (µs)
+
+
 # --- the throw ----------------------------------------------------------------------------------
 
 enum S { IDLE, WINDUP, DRAW, STAB, HOLD, FLY, STUCK, RETURN, CAUGHT, LAND, LIFT, RECOVER }
@@ -231,6 +234,11 @@ func _hold_and_throw(hold := 1.0) -> Node3D:
 	Input.action_press("gather")
 	await _settle(int(hold * 60.0))
 	var glint: Node3D = spear.get("fish_target") if is_instance_valid(spear.get("fish_target")) else null
+	if spear.get("state") == S.DRAW:
+		var t0 := Time.get_ticks_usec()
+		for i in 20:
+			spear.call("_fish_in_flight")
+		_look_us = maxf(_look_us, (Time.get_ticks_usec() - t0) / 20.0)
 	Input.action_release("gather")
 	await _settle(2)
 	return glint
@@ -337,6 +345,7 @@ func _reeling() -> void:
 
 
 func _throw_ends() -> void:
+	_check(_look_us < 2000.0, "looking ahead down a throw is cheap (%.0f us a tick)" % _look_us)
 	var at := Vector3(CENTER.x + 8.9, 0, CENTER.y)
 	await _stand(at)
 	await _still_perch(Vector3(CENTER.x + 3.0, SURFACE - 2.0, CENTER.y + 4.0))

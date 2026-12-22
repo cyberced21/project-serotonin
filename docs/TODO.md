@@ -16,7 +16,8 @@ Design background for most of these is in [3d-research-notes.md](3d-research-not
 ## Fishing
 
 - [ ] **Play the rod by hand** — reworked 2026-10-27 to *wait for the take, then pull* (no fight). The bot lands everything (tools/fishing_playtest.gd); tune the strike windows (0.42–0.6 s) and the hook moment's punch by feel: `data/fish/*.tres` *Rod* group, `RodFishing._hook_moment` / `_yank`. A strike up to 0.12 s before the take, after the tap-tap, hooks too (`FishingLure.EARLY_GRACE`).
-- [ ] **Play the spear vs rod balance by hand** — the bench's pond numbers are even on XP (rod 292, spear 259 XP/min) but the spear lands ~3x the fish, because the bot never misses and walks straight to the next one. Fish a pond with each for ten minutes and compare; the levers are `SpearFishing.catch_xp` / `flee_catch` / `multi_xp_bonus`, `RodFishing.catch_xp`, and each species' `notice_rate` / `nibbles`. Schools' regrowth (`FishSchool`, 15–25 s a fish) caps the spear.
+- [ ] **Play the spear vs rod balance by hand** ([plans/spear.md](../plans/spear.md)): a bot in the playground's pond earns about as much XP a minute with the spear (stabbing and throwing averaged) as with the rod, within 15% at levels 12 and 30, but the spear lands 2–3x the fish. The levers are `SpearFishing.catch_xp` / `throw_bonus` / `reel_time` and `RodFishing.catch_xp`.
+- [ ] **The Angler's four talents do nothing yet** (Feel the take, Second strike, Power cast, Trophy hunter): only the Spearman's are built.
 - [ ] **The fisher's tier 3** asks for pike and char, which now need iron fishing tools (smithy tier 3): check the building order still flows.
 - [ ] **Listen to the rod's sounds** (`tools/synth_fishing.py`): every cue is synthesized and unheard; the cast whip, nibble vs. tap, and the take's `hooked` stinger carry the gameplay, so they have to be told apart by ear. `yank` and `flop` are new too. The old fight's sounds (hiss, bulge, strain, snap, thrash, hoist, reel) are unused now.
 - [ ] **Faster regrouping** — scattered schools drift back together slowly (~1 m spread after 8 s); tune cohesion in `scripts/fish_school.gd`.
@@ -28,7 +29,7 @@ Design background for most of these is in [3d-research-notes.md](3d-research-not
 Swum once (2026-11-01); wakes and splashes not yet seen in motion.
 
 - [ ] **Swim it more**: wave height, swim speed, breath (25 s), the float, how deep the lake reads, refraction strength (`water.gdshader` `refraction`), caustic brightness (`terrain.gdshader` `caustic_strength`).
-- [ ] **Spear while diving vs the rod**: same catches and XP as the shore spear (`SpearFishing.under_reach` 1 m past the spear); bench it (`tools/fishing_bench.gd`) or fish the lake both ways and compare. Char now hug the lake bed (`swim_band`).
+- [ ] **Spear while diving vs the rod**: same catches and XP as from the shore, throws about half as far; fish the lake both ways and compare. Char hug the lake bed (`swim_band`).
 - [ ] **Listen to the swim sounds** (`SwimSounds` levels): strokes, the plunge, the hush under water (on Master, following the Ambience slider by hand), the gasp, climbing out.
 - [ ] **Caustics on rocks** in the water (only the terrain has them).
 

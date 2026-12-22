@@ -35,14 +35,14 @@ to 40% better than at level 1.
 |---|---|---|---|
 | Woodcutting | **Steadier aim**: the clean-cut tolerance into the notch is wider | **Quicker recovery**: less time between swings | **Long reach**: logs fly to you from further away (pickup magnet) |
 | Mining | **Keen eye**: more leeway in how close a hit must be to a crack tip to count | **Quicker recovery** | **Long reach** (ore) |
-| Fishing | **Quick hands**: the strike window (rod) is wider and the thrust (spear) a little thicker | **Patience**: bites come sooner (rod), a scattered school settles sooner (spear) | **Smooth cast**: a wider sweet spot on the release |
+| Fishing | **Quick hands**: the strike window (rod) is wider and the spear's point a little more forgiving | **Patience**: bites come sooner (rod), a scattered school settles sooner (spear) | **Smooth cast**: a wider sweet spot on the release |
 | Farming | **Wide blade**: the sickle catches a sheaf a little off the crosshair | **Quicker recovery** | **Long reach** (grain) |
 
 As built: each level from 2 adds one step (2.2%) to tracks 1, 2, 3 in turn, so +35 to 37% at 50.
 Quick hands took over the old level scaling of the strike window (`FishBite.window_scale`, now
 gone) and Smooth cast that of the cast's sweet spot. The rod's cast range
-(`range_per_10_levels`) and the spear's skewer length (`reach_bonus_per_10_levels`) stay as they
-are: the fishing bench balanced the two tools with them. Wide blade isn't Harvester's *Wide
+(`range_per_10_levels`) stays as it is; the spear's hidden extra length became faster hauling
+(`reel_per_10_levels`, plans/spear.md). Wide blade isn't Harvester's *Wide
 sweep* (one swing, several sheaves): it only forgives aim. (The rod's fight is gone since
 2026-10-27: plans/fishing-parity.md.)
 
@@ -76,10 +76,10 @@ sweep* (one swing, several sheaves): it only forgives aim. (The rod's fight is g
 
 | Lv | Angler | Spearman |
 |---|---|---|
-| 10 | **Feel the take**: a faint rod tremble one beat before the take. | **Quiet wading**: schools don't scatter when you walk in, only when you thrust. |
-| 20 | **Second strike**: once per bite, a late strike can be saved with a quick re-strike. | **Follow-through**: after a catch, a second thrust within 0.6 s can take a fish from the scattering school. |
-| 30 | **Power cast**: hold the back-cast longer for +50% range, out to water no one else can reach. | **Skewer**: a thrust through a dense school can take two or three fish. |
-| 40 | **Trophy hunter**: the biggest fish nearby notice your float first, so far more of your catches are Big or Huge. | **Spear throw**: throw the spear up to 8 m at a fish, then pull it back. The spear reaches the rod's water. |
+| 10 | **Feel the take**: a faint rod tremble one beat before the take. | **Quiet wading**: schools don't scatter when you walk in, only when you strike. |
+| 20 | **Second strike**: once per bite, a late strike can be saved with a quick re-strike. | **Follow-through**: click again right after a stab's catch for a second, wider stab at the scattering school. |
+| 30 | **Power cast**: hold the back-cast longer for +50% range, out to water no one else can reach. | **Skewer**: a thrown spear goes through up to three fish before it stops. |
+| 40 | **Trophy hunter**: the biggest fish nearby notice your float first, so far more of your catches are Big or Huge. | **Still water**: with a throw drawn back, the ripples calm and the fish nearby slow to half their pace. (Was *Spear throw*: everyone can throw now, plans/spear.md.) |
 
 Choosing a style here also chooses a tool, so Fishing's pairs are balanced across *both*
 tools: one rod perk and one spear perk at every milestone.

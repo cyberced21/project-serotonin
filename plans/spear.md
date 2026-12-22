@@ -60,3 +60,12 @@ The rod isn't touched.
 
 Needs the user along the way, without holding up the rest: a yes before any game window opens
 (stills, bench), the longer spears' pictures, the sounds.
+
+## As built (2026-12-22)
+
+- **Water stops a throw 1.5 m down or 3.4 m along**, whichever comes first. A plain 1.6 m of water
+  fell short of fish half a metre down, because from a bank you look across it.
+- **A throw's glint leads the fish**: it lights up where the fish will be when the spear gets there.
+- **Balance** (`fishing_bench.gd --pond=1`, XP a minute before the last trim of `catch_xp` 0.85 → 0.75):
+  level 30 stab 214, throw 305, rod 207; level 12 stab 201, throw 228, rod 216.
+- An old save's *Spear throw* pick becomes *Still water* (`Talents.RENAMED`).

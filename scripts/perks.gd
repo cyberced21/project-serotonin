@@ -21,7 +21,7 @@ const TRACKS := {
 		{"id": &"reach", "name": "Long reach", "text": "ore flies to you from further away"},
 	],
 	&"fishing": [
-		{"id": &"hands", "name": "Quick hands", "text": "a wider strike window, a thicker thrust"},
+		{"id": &"hands", "name": "Quick hands", "text": "a wider strike window, a more forgiving spear point"},
 		{"id": &"patience", "name": "Patience", "text": "bites come sooner, scattered fish settle sooner"},
 		{"id": &"cast", "name": "Smooth cast", "text": "a wider sweet spot on the release"},
 	],

@@ -605,9 +605,11 @@ func _launch() -> Dictionary:
 func _fish_in_flight() -> Fish:
 	var s := _launch()
 	var far := throw_range()
+	var a: Vector3 = s["at"]
 	for i in 90:
-		var a: Vector3 = s["at"]
 		_step(s, 1.0 / 60.0, water, under, far)
+		if i % 2 == 0 and not _spent(s, far):
+			continue  # (looks along every other step: half the cost, the same path)
 		var b: Vector3 = s["at"]
 		var ground := _ground_ahead(a, (b - a).normalized(), a.distance_to(b))
 		var stopped := ground < a.distance_to(b) - 0.001
@@ -618,6 +620,7 @@ func _fish_in_flight() -> Fish:
 				return f
 		if stopped or _spent(s, far):
 			return null
+		a = b
 	return null
 
 
@@ -804,8 +807,8 @@ func _floor_under(p: Vector3) -> float:
 ## One pull on the cord: a tug on the view, a splash where the fish is.
 func _haul() -> void:
 	player.camera.kick(0.35, randf_range(-0.2, 0.2), 0.0)
-	Sfx.play(load("res://audio/fishing/reel.tres"), randf_range(0.85, 0.95), -8.0)
-	_play_at(load("res://audio/fishing/thrash.tres"), _at, randf_range(0.9, 1.1), -5.0)
+	Sfx.play(load("res://audio/fishing/creak.tres"), randf_range(1.25, 1.4), -12.0)
+	_play_at(load("res://audio/fishing/spook.tres"), _at, randf_range(0.9, 1.1), -6.0)
 	if not player.head_under and water and water.depth_here(_at) > 0.05 and _at.y > water.surface_height - 0.35:
 		var on := Vector3(_at.x, water.surface_height, _at.z)
 		RodFishing.splash(player.get_parent(), on, 0.45)
@@ -818,7 +821,7 @@ func _take_in_hand() -> void:
 		if is_instance_valid(c["node"]):
 			(c["node"] as Node3D).reparent(spear, false)
 	_end_flight()
-	Sfx.play(load("res://audio/fishing/hoist.tres"), 1.0, -4.0)
+	Sfx.play(load("res://audio/fishing/yank.tres"), 1.1, -6.0)
 	_enter(State.LIFT)
 
 

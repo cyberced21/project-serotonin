@@ -432,7 +432,7 @@ func _tool_model() -> Node3D:
 		var holder := Node3D.new()
 		holder.add_child(inst)
 		inst.rotation.x = PI * 0.5
-		inst.scale = Vector3.ONE * 0.38
+		inst.scale = Vector3.ONE * (0.24 if tool == &"spear" else 0.38)  # (the spear is over 2 m long)
 		inst.position.y = 0.1
 		return holder
 	return inst

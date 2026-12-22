@@ -27,7 +27,7 @@ const LINES := {
 	&"move": "Welcome to the valley! I'm Old Rowan. WASD to walk, mouse to look, Space to hop.",
 	&"chop": "Hold left mouse on a trunk to chop. Your axe will do for birch.",
 	&"mine": "That green-streaked rock is copper. Same again with the pickaxe.",
-	&"fish": "Fish come close in the shallows. E to strike with the spear; Q swaps to the rod.",
+	&"fish": "See it glint? Click to stab. Hold and let go to throw, then hold to haul it in. Q swaps to the rod.",
 	&"tools": "Better tools reach better wood and stone. Greta forges them from what you bring.",
 	&"board": "Folk pin what the village wants here. Pay for one and watch it appear.",
 	&"market": "No coins here. Trade what you have plenty of.",

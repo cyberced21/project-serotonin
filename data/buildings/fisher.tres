@@ -28,7 +28,7 @@ text = "25% chance a fish counts twice"
 script = ExtResource("4_effect")
 stat = &"strike_window"
 value = 0.25
-text = "Sharper eyes: 25% longer to pull on the rod, 25% wider spear thrusts"
+text = "Sharper eyes: 25% longer to pull on the rod, a 25% more forgiving spear point"
 
 [sub_resource type="Resource" id="Tier_1"]
 script = ExtResource("2_tier")
