@@ -185,7 +185,10 @@ func start_cast() -> void:
 	_cast_water = aim_water
 	_cast_from = player.global_position
 	_power = _aim_far
-	Sfx.play(load("res://audio/fishing/creak.tres"), 1.0 if _power else 1.3, -10.0 if _power else -14.0)
+	if _power:
+		Sfx.play(load("res://audio/fishing/rod_wind_up.tres"), 1.0, -6.0)
+	else:
+		Sfx.play(load("res://audio/fishing/creak.tres"), 1.3, -14.0)
 
 
 # --- every frame ---------------------------------------------------------------------------
@@ -235,10 +238,10 @@ func _sweet_time() -> float:
 
 
 func _update_cast() -> void:
-	# the whip: timed so the swoosh peaks on the sweet spot (the clip peaks 0.13 s in)
+	# the whip: timed so the swoosh peaks on the sweet spot (both clips peak about 0.13 s in)
 	if not _whipped and _t >= _sweet_time() - 0.13:
 		_whipped = true
-		Sfx.play(load("res://audio/fishing/cast_whip.tres"), 1.0, -4.0)
+		Sfx.play(load("res://audio/fishing/%s.tres" % ("rod_far_cast" if _power else "cast_whip")), 1.0, -4.0)
 	var released := not Input.is_action_pressed("gather")
 	var total := _back_time() + forward_time
 	if released or _t >= total:
@@ -329,7 +332,7 @@ func _on_tell(kind: StringName) -> void:
 			_kick(0.08)
 		&"tremble":  # felt more than heard, and only ever before the real thing
 			_tremble = FishingLure.TREMBLE
-			Sfx.play(load("res://audio/fishing/creak.tres"), 1.9, -16.0)
+			Sfx.play(load("res://audio/fishing/rod_shiver.tres"), 1.0, -7.0)
 		&"slip":
 			_kick(-0.1)
 		&"take":
@@ -368,7 +371,7 @@ func _strike() -> void:
 		else:
 			_yank(on, lure.strike_timing())
 	elif result == &"again":  # late, but it's grabbed it again: pull now
-		_play_at("res://audio/fishing/bloop.tres", lure.global_position, 1.15, 0.0)
+		_play_at("res://audio/fishing/rod_again.tres", lure.global_position, 1.0, 0.0)
 		splash(player.get_parent(), lure.global_position, 0.8)
 		var far: float = player.camera.global_position.distance_to(lure.global_position)
 		PopupText.spawn(player.get_parent(), lure.global_position + Vector3.UP * (0.5 + far * 0.03), "Again!", HOOK_COLOR, roundi(8 + far * 2.0))
