@@ -76,10 +76,10 @@ sweep* (one swing, several sheaves): it only forgives aim. (The rod's fight is g
 
 | Lv | Angler | Spearman |
 |---|---|---|
-| 10 | **Feel the take**: a faint rod tremble one beat before the take. | **Quiet wading**: schools don't scatter when you walk in, only when you strike. |
-| 20 | **Second strike**: once per bite, a late strike can be saved with a quick re-strike. | **Follow-through**: click again right after a stab's catch for a second, wider stab at the scattering school. |
-| 30 | **Power cast**: hold the back-cast longer for +50% range, out to water no one else can reach. | **Skewer**: a thrown spear goes through up to three fish before it stops. |
-| 40 | **Trophy hunter**: the biggest fish nearby notice your float first, so far more of your catches are Big or Huge. | **Still water**: with a throw drawn back, the ripples calm and the fish nearby slow to half their pace. (Was *Spear throw*: everyone can throw now, plans/spear.md.) |
+| 10 | **Feel the take**: a faint rod tremble 0.3 s before the take, never before a nibble; pulling on it counts. | **Quiet wading**: schools don't scatter when you walk in, only when you strike. |
+| 20 | **Second strike**: once per bite, a pull up to 0.55 s late makes the fish grab the hook again, for one more window (never a Perfect). | **Follow-through**: click again right after a stab's catch for a second, wider stab at the scattering school. |
+| 30 | **Power cast**: aim past your usual range, up to +50%, and the back-cast winds up longer (0.75 s, not 0.3) to reach it. | **Skewer**: a thrown spear goes through up to three fish before it stops. |
+| 40 | **Trophy hunter**: the biggest fish nearby notice your float first (Big ones from 1.5x as far), and the fish that replace your rod catches are the best of three rolls. Measured: 43% of catches Big or Huge, against 12%; about 30% more fish, XP a minute about the same. (Without the second half, only small fry were left: 20%.) | **Still water**: with a throw drawn back, the ripples calm and the fish nearby slow to half their pace. (Was *Spear throw*: everyone can throw now, plans/spear.md.) |
 
 Choosing a style here also chooses a tool, so Fishing's pairs are balanced across *both*
 tools: one rod perk and one spear perk at every milestone.

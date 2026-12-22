@@ -8,9 +8,9 @@ extends Node3D
 ## take (the float is dragged right under) and a short window to strike before it spits the hook.
 ## RodFishing calls strike() when the player yanks the rod and gets back what happened.
 
-signal tell(kind: StringName)  # &"nibble", &"tap", &"take", &"spat", &"approach", &"spooked"
+signal tell(kind: StringName)  # &"nibble", &"tap", &"tremble", &"take", &"slip", &"spat", &"approach", &"spooked"
 
-enum Bite { NONE, APPROACH, WAIT, TELLS, TAKE }
+enum Bite { NONE, APPROACH, WAIT, TELLS, TAKE, SLIP }
 
 const FLOAT_MODEL := preload("res://models/fishing_float.glb")
 const PALETTE_MATERIAL := preload("res://materials/node_palette.tres")
@@ -23,6 +23,18 @@ const UNDER := 0.16
 const FLOAT_SCALE := 1.8
 ## A strike this long (s) before the take, after the tap-tap, still hooks: you read the beat.
 const EARLY_GRACE := 0.12
+
+# --- the angler's talents (plans/levels.md)
+## Feel the take: the rod trembles this long (s) before the take (about the time it takes to react).
+const TREMBLE := 0.3
+## Second strike: once the window's gone, the fish mouths the hook this long (s) more. Pull in that
+## time and it grabs again, for a last window to strike in.
+const SLIP := 0.55
+## Trophy hunter: a Big or Huge fish notices from this much further off; the biggest one near
+## notices this much sooner, and the rest hang back.
+const TROPHY_RADIUS := 1.5
+const TROPHY_FIRST := 2.0
+const TROPHY_REST := 0.15
 
 var water: WaterBody
 var bite := Bite.NONE
@@ -47,6 +59,8 @@ var _twitch := 0.0  # current dip (m), springs back
 var _bob := 0.0
 var _rng := RandomNumberGenerator.new()
 var _approach_from := Vector3.ZERO
+var _trembled := false  # this bite's tremble has come (Feel the take)
+var _second := false    # this bite's second strike is used up
 
 
 func _ready() -> void:
@@ -78,7 +92,7 @@ func strike() -> StringName:
 			fish = null
 			remove_from_group("lure")
 			return &"hooked"
-		Bite.TELLS when _take_due_in() <= EARLY_GRACE:  # right on the beat, a hair early
+		Bite.TELLS, Bite.WAIT when _take_due_in() <= EARLY_GRACE:  # right on the beat, a hair early
 			take_age = 0.0
 			take_window = _strike_window()
 			bite = Bite.NONE
@@ -93,11 +107,17 @@ func strike() -> StringName:
 				_spook_fish()
 				return &"spooked"
 			_release_fish(false)
+		Bite.SLIP:  # late, but it's still mouthing the hook: it grabs again (Second strike)
+			_second = true
+			_take()
+			return &"again"
 	return &"nothing"
 
 
 ## How early in the take window the strike came (0 = the instant it dunked, 1 = the last moment).
 func strike_timing() -> float:
+	if _second:
+		return 1.0  # (saved, not quick)
 	return clampf(take_age / maxf(take_window, 0.01), 0.0, 1.0)
 
 
@@ -139,9 +159,24 @@ func _physics_process(delta: float) -> void:
 			_hold_fish(delta)
 			take_age += delta
 			if take_age > take_window:
-				_release_fish(false)
-				_cooldown = COOLDOWN
-				tell.emit(&"spat")
+				if not _second and Skills.talents.has(&"second_strike"):
+					bite = Bite.SLIP
+					take_age = 0.0
+					tell.emit(&"slip")
+				else:
+					_spit()
+		Bite.SLIP:
+			_hold_fish(delta)
+			take_age += delta
+			if take_age > SLIP:
+				_spit()
+
+
+## Too late: it lets go of the hook.
+func _spit() -> void:
+	_release_fish(false)
+	_cooldown = COOLDOWN
+	tell.emit(&"spat")
 
 
 ## Down the current (rivers), stopping where it runs aground on a bank.
@@ -175,13 +210,19 @@ func _process(delta: float) -> void:
 
 func _look_for_fish(delta: float) -> void:
 	var here := global_position
+	var trophy := Skills.talents.has(&"trophy_hunter")
+	var near: Array[Fish] = []
+	var rates: Array[float] = []
+	var biggest: Fish = null
 	for node in get_tree().get_nodes_in_group("fish_school"):
 		var school := node as FishSchool
 		if school.water == null or not school.water.contains(here):
 			continue
 		var s := school.species
-		var radius := s.notice_radius * (1.0 + calm)
 		for f in school.fish:
+			var radius := s.notice_radius * (1.0 + calm)
+			if trophy and f.size >= FishSize.BIG:
+				radius *= TROPHY_RADIUS
 			if f.lure != null or f.state != Fish.State.CALM:
 				continue
 			var to := here - f.global_position
@@ -198,9 +239,16 @@ func _look_for_fish(delta: float) -> void:
 				* (1.0 + Perks.bonus(&"fishing", &"patience"))  # the level's patience perk: bites come sooner
 			if not f.tool_can_take(&"rod"):
 				rate *= 0.3  # too strong for your rod: it bites now and then (and tears free)
-			if _rng.randf() < rate * delta:
-				_engage(f)
-				return
+			elif biggest == null or f.size > biggest.size:
+				biggest = f
+			near.append(f)
+			rates.append(rate)
+	for i in near.size():
+		if trophy and biggest:
+			rates[i] *= TROPHY_FIRST if near[i] == biggest else TROPHY_REST
+		if _rng.randf() < rates[i] * delta:
+			_engage(near[i])
+			return
 
 
 func _engage(f: Fish) -> void:
@@ -228,6 +276,8 @@ func _approach(delta: float) -> void:
 		_tells = FishBite.tells(s, _rng, calm)
 		_tell_i = 0
 		_t = 0.0
+		_trembled = false
+		_second = false
 		bite = Bite.WAIT if s.ambush else Bite.TELLS
 	elif _flat_distance(_approach_from) > s.notice_radius * 2.5 + 2.0:
 		_release_fish(false)  # the float drifted off and it lost interest
@@ -247,6 +297,9 @@ func _hold_fish(delta: float) -> void:
 
 func _play_tells(delta: float) -> void:
 	_t += delta
+	if not _trembled and _tells.back()["t"] - _t <= TREMBLE and Skills.talents.has(&"feel_the_take"):
+		_trembled = true
+		tell.emit(&"tremble")
 	while _tell_i < _tells.size() and _t >= _tells[_tell_i]["t"]:
 		var kind: StringName = _tells[_tell_i]["kind"]
 		_tell_i += 1
@@ -258,20 +311,27 @@ func _play_tells(delta: float) -> void:
 				_twitch = 0.024
 				_nudge_fish(0.08)
 			&"take":
-				bite = Bite.TAKE
-				take_age = 0.0
-				take_window = _strike_window()
-				_nudge_fish(0.12)
-				WaterRipple.spawn(water, global_position, 1.8, 0.7)
+				_take()
 		tell.emit(kind)
+
+
+## It has the hook: the float goes under, and the window to strike opens.
+func _take() -> void:
+	bite = Bite.TAKE
+	take_age = 0.0
+	take_window = _strike_window()
+	_nudge_fish(0.12)
+	WaterRipple.spawn(water, global_position, 1.8, 0.7)
 
 
 func _strike_window() -> float:
 	return fish.species.strike_window * (1.0 + Perks.bonus(&"fishing", &"hands")) * (1.0 + window_bonus)
 
 
-## Seconds until the take, once only the take is left to come (after the tap-tap); INF before.
+## Seconds until the take, once you've been told it's next (the tap-tap, or the tremble); INF before.
 func _take_due_in() -> float:
+	if _trembled:
+		return _tells.back()["t"] - _t
 	if _tell_i != _tells.size() - 1 or _tell_i == 0 or _tells[_tell_i - 1]["kind"] != &"tap":
 		return INF
 	return _tells[_tell_i]["t"] - _t

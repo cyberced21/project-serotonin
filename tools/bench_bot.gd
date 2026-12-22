@@ -206,6 +206,11 @@ func _stand_by(node, far_side := false) -> void:
 
 # --- the rod ------------------------------------------------------------------------------------
 
+## Fish landed with the rod, and how many were Big or Huge.
+var catches := 0
+var big_catches := 0
+
+
 func rod_try(water) -> void:
 	var rod = player.get_node("RodFishing")
 	var school = nearest_school(water, "rod")
@@ -225,11 +230,11 @@ func rod_try(water) -> void:
 		await wait_game(1.0)
 		return
 	press("gather")
-	var sweet: float = rod.get("back_time") + rod.get("forward_time") * rod.get("sweet_spot")
 	for k in 30:  # the back-cast starts on the player's next physics frame
 		if rod.get("state") == 1:
 			break
 		await step()
+	var sweet: float = rod.call("_sweet_time")  # (a power cast's is later)
 	while rod.get("state") == 1 and rod.get("_t") < sweet - 1.5 / 60.0:
 		await step()
 	release("gather")
@@ -249,6 +254,8 @@ func rod_try(water) -> void:
 		waited += clock - c0
 	await wait_game(0.15)
 	if rod.get("state") == YANK:
+		catches += 1
+		big_catches += int(rod.get("_catch_size") != "")
 		var caught = rod.get("caught")
 		while is_instance_valid(caught) and caught.get("phase") == FLY:
 			await step()

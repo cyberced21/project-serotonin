@@ -31,6 +31,7 @@ const ROD_TIP_LENGTH := 0.45
 ## the forward stroke, while waiting on the float, and swept up as the fish comes out.
 const ROD_REST := 0.5
 const ROD_BACK := 1.95
+const ROD_POWER_BACK := 2.35
 const ROD_FORWARD := 0.12
 const ROD_WAIT := 0.42
 const ROD_YANK := 1.4
@@ -50,6 +51,9 @@ const LAND_DISTANCE := 2.6
 ## What each rod tier above the willow pole adds (Tools): cast range (m) and strike window.
 @export var range_per_tier := 1.5
 @export var window_per_tier := 0.08
+## Power cast (the angler's talent): this much further, with a longer back-cast (s) to do it.
+@export var power_range := 1.5
+@export var power_back_time := 0.75
 
 @export_group("Cast timing")
 ## Seconds swinging back, then forward; the sweet spot is this far into the forward stroke.
@@ -62,6 +66,7 @@ const LAND_DISTANCE := 2.6
 var state := State.IDLE
 var aim_point := Vector3.INF
 var aim_water: WaterBody
+var _aim_far := false  # past the usual range: a power cast's
 ## The rod's viewmodel node (Player.tools[&"rod"]).
 var rod: Node3D
 
@@ -89,6 +94,8 @@ var _cast_aim := Vector3.ZERO
 var _cast_water: WaterBody
 var _verdict: Dictionary = {}
 var _whipped := false
+var _power := false           # this cast is a power cast: aimed past the usual range
+var _tremble := 0.0           # s left of the rod's shiver before the take (Feel the take)
 var _flight_from := Vector3.ZERO
 var _flight_to := Vector3.ZERO
 var _flight_time := 0.5
@@ -138,7 +145,7 @@ func update_target() -> void:
 	var dir := -cam.global_basis.z
 	if dir.y > -0.01:
 		return
-	var max_range := _range()
+	var max_range := _reach()
 	for node in get_tree().get_nodes_in_group("water"):
 		var wb := node as WaterBody
 		var t := (wb.surface_height - from.y) / dir.y
@@ -154,11 +161,17 @@ func update_target() -> void:
 			continue  # the bank, a rock or a tree is in the way
 		aim_water = wb
 		aim_point = p
+		_aim_far = t > _range()
 		return
 
 
 func _range() -> float:
 	return cast_range + range_per_10_levels * floorf(Skills.level(&"fishing") / 10.0) + range_per_tier * Tools.tier(&"rod")
+
+
+## How far you can cast at all: Power cast goes further.
+func _reach() -> float:
+	return _range() * (power_range if Skills.talents.has(&"power_cast") else 1.0)
 
 
 ## Pressed with the rod out and water in range: start the back-cast.
@@ -171,7 +184,8 @@ func start_cast() -> void:
 	_cast_aim = aim_point
 	_cast_water = aim_water
 	_cast_from = player.global_position
-	Sfx.play(load("res://audio/fishing/creak.tres"), 1.3, -14.0)
+	_power = _aim_far
+	Sfx.play(load("res://audio/fishing/creak.tres"), 1.0 if _power else 1.3, -10.0 if _power else -14.0)
 
 
 # --- every frame ---------------------------------------------------------------------------
@@ -188,7 +202,7 @@ func _physics_process(delta: float) -> void:
 		State.WAITING:
 			if captured and Input.is_action_just_pressed("gather"):
 				_strike()
-			elif not is_instance_valid(lure) or _flat(player.global_position, lure.global_position) > _range() * 1.4 \
+			elif not is_instance_valid(lure) or _flat(player.global_position, lure.global_position) > _reach() * 1.4 \
 					or not player.is_on_floor() and player.velocity.y < -6.0:
 				_retrieve()
 		State.RETRIEVE:
@@ -212,8 +226,12 @@ func _process(delta: float) -> void:
 
 # --- the cast ------------------------------------------------------------------------------
 
+func _back_time() -> float:
+	return power_back_time if _power else back_time
+
+
 func _sweet_time() -> float:
-	return back_time + forward_time * sweet_spot
+	return _back_time() + forward_time * sweet_spot
 
 
 func _update_cast() -> void:
@@ -222,7 +240,7 @@ func _update_cast() -> void:
 		_whipped = true
 		Sfx.play(load("res://audio/fishing/cast_whip.tres"), 1.0, -4.0)
 	var released := not Input.is_action_pressed("gather")
-	var total := back_time + forward_time
+	var total := _back_time() + forward_time
 	if released or _t >= total:
 		var error := _t - _sweet_time()
 		if not released:
@@ -309,6 +327,11 @@ func _on_tell(kind: StringName) -> void:
 		&"tap":
 			_play_at("res://audio/fishing/tap.tres", at, 1.0, -3.0)
 			_kick(0.08)
+		&"tremble":  # felt more than heard, and only ever before the real thing
+			_tremble = FishingLure.TREMBLE
+			Sfx.play(load("res://audio/fishing/creak.tres"), 1.9, -16.0)
+		&"slip":
+			_kick(-0.1)
 		&"take":
 			_hook_moment(at)
 		&"spat":
@@ -344,6 +367,12 @@ func _strike() -> void:
 			_tear_free(on, "%s %d" % [Skills.display_name(&"fishing"), on.species.required_level], Color("ffc27a"))
 		else:
 			_yank(on, lure.strike_timing())
+	elif result == &"again":  # late, but it's grabbed it again: pull now
+		_play_at("res://audio/fishing/bloop.tres", lure.global_position, 1.15, 0.0)
+		splash(player.get_parent(), lure.global_position, 0.8)
+		var far: float = player.camera.global_position.distance_to(lure.global_position)
+		PopupText.spawn(player.get_parent(), lure.global_position + Vector3.UP * (0.5 + far * 0.03), "Again!", HOOK_COLOR, roundi(8 + far * 2.0))
+		_kick(0.4)
 	else:
 		_retrieve()
 
@@ -587,10 +616,12 @@ func _animate_rod(delta: float) -> void:
 	match state:
 		State.BACKCAST:
 			var t := _t
-			if t < back_time:
-				target = lerpf(ROD_REST, ROD_BACK, ease(t / back_time, 0.5))
+			var back := _back_time()
+			var wound := ROD_POWER_BACK if _power else ROD_BACK
+			if t < back:
+				target = lerpf(ROD_REST, wound, ease(t / back, 0.5))
 			else:
-				target = lerpf(ROD_BACK, ROD_FORWARD, ease(clampf((t - back_time) / forward_time, 0.0, 1.0), 2.2))
+				target = lerpf(wound, ROD_FORWARD, ease(clampf((t - back) / forward_time, 0.0, 1.0), 2.2))
 			_angle = target  # the stroke itself is exact
 		State.FLIGHT:
 			target = ROD_FORWARD
@@ -613,9 +644,11 @@ func _animate_rod(delta: float) -> void:
 		_bend = lerpf(_bend, 0.08 if state == State.WAITING else 0.0, 1.0 - exp(-5.0 * delta))
 		if state == State.WAITING:
 			_line_tension = 0.0
+	_tremble = maxf(_tremble - delta, 0.0) if state == State.WAITING else 0.0
+	var shiver := sin(_t * 95.0) * 0.045 if _tremble > 0.0 else 0.0
 	_rod_pivot.rotation.x = _angle + _jerk * 0.15 - (0.12 if hooked else 0.0)
-	_mid.rotation.x = -_bend * 0.3 - _jerk * 0.25
-	_tip.rotation.x = -_bend * 0.55 - _jerk * 0.55
+	_mid.rotation.x = -_bend * 0.3 - _jerk * 0.25 + shiver * 0.4
+	_tip.rotation.x = -_bend * 0.55 - _jerk * 0.55 + shiver
 	# point the rod at the fish in the air (or the float), within reason
 	var yaw := 0.0
 	var at := Vector3.INF

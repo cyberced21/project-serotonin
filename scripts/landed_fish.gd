@@ -60,6 +60,7 @@ static func spawn(parent: Node, fish: Fish, from: Transform3D, to: Vector3, p_co
 	f._build(fish.species, fish.length, FishSize.scale_for(fish.size))
 	f._from = from.origin
 	f._to = to
+	f.flight_time = maxf(f.flight_time, RodFishing._flat(from.origin, to) * 0.035)  # (a power cast's is a long way out)
 	f._arc = 1.8 + RodFishing._flat(from.origin, to) * 0.14
 	f.global_transform = from
 	f.reset_physics_interpolation()

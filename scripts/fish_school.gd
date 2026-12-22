@@ -23,6 +23,7 @@ const LUNGE_TIME := 0.35
 
 ## Fraction off the scare radius right at dawn and dusk (DayNight.twilight), when fish are dozy.
 const DUSK_CALM := 0.35
+const TROPHY_ROLLS := 3
 
 var species: FishSpecies
 var water: WaterBody
@@ -51,11 +52,12 @@ func setup(p_species: FishSpecies, p_water: WaterBody, at: Vector3) -> void:
 		_spawn_fish(at + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)))
 
 
-func _spawn_fish(at: Vector3) -> Fish:
+## `rolls`: its size is the best of this many.
+func _spawn_fish(at: Vector3, rolls := 1) -> Fish:
 	var f := Fish.new()
 	f.name = "%s%d" % [species.id, fish.size()]
 	add_child(f)
-	f.setup(species, self)
+	f.setup(species, self, rolls)
 	if species.holds_station:  # spread out over the stretch, each on its own spot
 		var spot := FishPond.random_point(water, species.min_depth + 0.05)
 		at = spot if spot != Vector3.INF else at
@@ -391,6 +393,8 @@ func _regrow(delta: float) -> void:
 		return
 	if fish.size() < target_size:
 		var from := FishPond.random_point(water, maxf(0.6, species.min_depth))  # swims in from deeper water
-		_spawn_fish(from if from != Vector3.INF else _goal)
+		# Trophy hunter (the angler's talent): bigger ones move in, or you'd soon have only small fry left
+		var trophy := Skills.talents.has(&"trophy_hunter") and Tools.fishing_style == &"rod"
+		_spawn_fish(from if from != Vector3.INF else _goal, TROPHY_ROLLS if trophy else 1)
 	if fish.size() < target_size:
 		_regrow_timer = randf_range(15.0, 25.0)

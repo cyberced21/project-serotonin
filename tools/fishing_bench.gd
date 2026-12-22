@@ -9,7 +9,8 @@ extends SceneTree
 ## `--water`: which waters (by size, biggest first; the list is printed), or -1 to go to the nearest
 ## school in reach in any of them, as a player would.
 ## `--pond=1`: the playground's pond instead of the valley (the same fish at the same distance for
-## all: the fair comparison; the valley is luck, by where the schools wander). `--seed=2`: other luck. Muted unless `--sound=1`. Runs without a window
+## all: the fair comparison; the valley is luck, by where the schools wander). `--seed=2`: other luck.
+## `--talent=trophy_hunter`: with that fishing talent picked. Muted unless `--sound=1`. Runs without a window
 ## too: `--headless --fixed-fps 60 ... --speed=1` goes as fast as the machine can. A throwaway save; settings.cfg untouched.
 ## (Untyped on purpose: an -s script can't name the game's classes that use autoloads.)
 
@@ -24,6 +25,7 @@ var tool_names: PackedStringArray = ["stab", "throw", "rod"]
 var waters: PackedInt32Array = [-1]
 var pond := false
 var seed_ := 1
+var talent := ""
 var bot: BenchBot
 var _results: PackedStringArray = []
 
@@ -41,6 +43,7 @@ func _initialize() -> void:
 			"speed": bot.speed = kv[1].to_float()
 			"pond": pond = kv[1] == "1"
 			"seed": seed_ = kv[1].to_int()
+			"talent": talent = kv[1]
 			"verbose": bot.verbose = kv[1] == "1"
 			"tools": tool_names = kv[1].split(",")
 			"water":
@@ -77,6 +80,13 @@ func _session(water_index: int, tool: String) -> void:
 		gfx.set("persist", false)
 	var skills := root.get_node("Skills")
 	skills.call("set_level", &"fishing", level)
+	var talents = skills.get("talents")
+	talents.get("picks").clear()
+	if talent != "":
+		var def = talents.get("defs")[StringName(talent)]
+		talents.get("picks")[&"fishing"] = {def.milestone: def.id}
+	bot.catches = 0
+	bot.big_catches = 0
 	var tools := root.get_node("Tools")
 	tools.call("set_tier", &"spear", tier)
 	tools.call("set_tier", &"rod", tier)
@@ -123,6 +133,8 @@ func _session(water_index: int, tool: String) -> void:
 	var fish := _fish_count() - fish0
 	var line := "water %d  %-5s  %3d fish  %5d XP  in %.1f min (%d tries)  ->  %.1f fish/min, %.0f XP/min" % [
 		water_index, tool, fish, xp, mins, tries, fish / mins, xp / mins]
+	if tool == "rod":
+		line += "  (%d of %d catches Big or Huge%s)" % [bot.big_catches, bot.catches, ", " + talent if talent else ""]
 	print(line)
 	_results.append(line)
 
