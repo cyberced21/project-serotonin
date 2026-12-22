@@ -25,7 +25,7 @@ M                 world map (wheel zoom, drag to pan, Space finds you)
 Esc               pause menu (skills, settings, controls, save and quit)
 
 Levelling: every level gives a small perk; at 10, 20, 30 and 40 you choose a talent.
-Woodcutting's talents work now; the other skills' are still to come.
+Woodcutting's and fishing's talents work now.
 
 Debug menu (left on for testing)
 --------------------------------
