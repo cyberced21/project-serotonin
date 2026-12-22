@@ -15,8 +15,9 @@ WASD / mouse      move / look
 Shift             sprint (air dash in the air)
 Space             jump / mantle / wall run
 Ctrl or C         crouch / slide
-Left mouse or E   gather (axe, pickaxe, sickle), thrust the spear, cast the rod (hold, let go)
-                  and pull when a fish takes the float
+Left mouse or E   gather (axe, pickaxe, sickle)
+                  spear: click to stab; hold and let go to throw, then hold to haul the fish in
+                  rod: cast (hold, let go), and pull when a fish takes the float
 Q                 swap spear / rod
 E                 talk to a villager (Greta at the smithy forges tools and resets talents)
 K                 skills: levels, XP, perks, talents
