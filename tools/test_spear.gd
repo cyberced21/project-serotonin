@@ -37,6 +37,7 @@ func _run() -> void:
 	await _throws()
 	await _reeling()
 	await _throw_ends()
+	await _cut_short()
 	await _talents()
 	Input.action_release("gather")
 	print("test_spear: %s" % ("all passed" if _fails == 0 else "%d FAILED" % _fails))
@@ -377,6 +378,41 @@ func _throw_ends() -> void:
 		await _until([S.LIFT, S.RECOVER, S.IDLE], 400)
 		Input.action_release("gather")
 		await _until([S.IDLE])
+
+
+## A haul that's cut short: up for air with a fish on the cord, taken far away, a throw on dry land.
+func _cut_short() -> void:
+	root.get_node("Tools").call("set_tier", &"spear", 0)
+	var inv := root.get_node("Inventory")
+	var mid := Vector3(CENTER.x + 0.6, SURFACE - 0.55, CENTER.y)
+	var f := await _still_perch(mid + Vector3(-3.4, 0, 0))
+	player.call("teleport", mid - Vector3.UP * 1.6, f.global_position)
+	player.set("breath", 1.0)
+	await _aim_at(f.global_position)
+	await _hold_and_throw()
+	_check(await _until([S.CAUGHT]) >= 0, "a fish on the cord under water")
+	player.global_position.y += 0.9  # up to the surface
+	player.velocity = Vector3.ZERO
+	await _settle(30)
+	_check(not player.get("head_under") and spear.get("state") == S.CAUGHT, "...still on it once you're up for air")
+	Input.action_press("gather")
+	_check(await _until([S.LIFT], 400) >= 0, "...and it comes in from there")
+	Input.action_release("gather")
+	await _until([S.IDLE], 400)
+
+	var at := Vector3(CENTER.x + 8.9, 0, CENTER.y)
+	await _stand(at)
+	var p := Vector3(at.x - 4.5, SURFACE - 0.4, at.z)
+	await _still_perch(p)
+	await _aim_at(p)
+	var had: int = inv.call("count", &"perch")
+	await _hold_and_throw()
+	await _until([S.CAUGHT])
+	player.global_position += Vector3(80, 5, 0)
+	await _settle(4)
+	_check(spear.get("state") == S.IDLE and not player.get("_swinging") and int(inv.call("count", &"perch")) > had,
+		"taken far away mid-haul: the fish is yours, the spear's back")
+	await _stand(at)
 
 
 # --- the spearman's talents -----------------------------------------------------------------------
