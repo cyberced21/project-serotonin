@@ -164,7 +164,7 @@ GROVES = [  # id, centre, radius, count, items
 OUTCROPS = [  # id, centre, radius, items
     ("outcrop_ridge", (96, 150), 7, {"rock": 4, "coal": 1}),
     ("outcrop_pass", (130, 418), 8, {"rock": 4, "iron": 1}),
-    ("outcrop_east", (232, 262), 6, {"rock": 4}),
+    ("outcrop_east", (219, 262), 6, {"rock": 4}),
     ("outcrop_north", (100, 84), 6, {"rock": 4, "coal": 1}),
     ("outcrop_ridge_east", (230, 300), 6, {"rock": 3, "coal": 1}),
     ("outcrop_river_bend", (174, 318), 5, {"rock": 3}),

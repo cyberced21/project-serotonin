@@ -713,6 +713,8 @@ func _check_colliders(space: PhysicsDirectSpaceState3D, label: String, with_worl
 			bodies[body] = []
 		bodies[body].append(cs)
 	for body: StaticBody3D in bodies:
+		if not (body as Node).can_process():  # (kept out of this map, LayoutAnchors.keep_out: not in the physics at all)
+			continue
 		var in_building := _building_of(body) != null
 		# a prop's own meshes: under the body, else beside it under its parent (a tier's body has none)
 		var own := AABB()
