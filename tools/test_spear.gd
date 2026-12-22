@@ -319,6 +319,7 @@ func _reeling() -> void:
 	await _until([S.IDLE], 400)
 	await _settle(40)
 	_check(spear.get("state") == S.IDLE, "still holding afterwards doesn't start another")
+	_check(not player.get("_beat_queued") and not player.get("_swinging"), "...or a swing of some other tool")
 	Input.action_release("gather")
 	_check(int(inv.call("count", &"perch")) == given, "...and it's only counted once")
 	_check(not (spear.get("_cord") as Node3D).visible and spear.get("_flier") == null, "the spear's back in your hands")

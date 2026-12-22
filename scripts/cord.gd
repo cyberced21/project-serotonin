@@ -4,7 +4,7 @@ extends MultiMeshInstance3D
 ## short lengths of cylinder, so nothing is rebuilt as it moves. Call lay() every frame.
 
 const PIECES := 14
-const THICK := 0.007
+const THICK := 0.004
 const COLOR := Color(0.78, 0.7, 0.54)
 
 

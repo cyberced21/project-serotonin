@@ -599,6 +599,8 @@ func _physics_process(delta: float) -> void:
 	_update_target()
 	if rodfishing.is_busy():
 		pass  # the rod has the buttons (RodFishing reads them itself)
+	elif spearfishing.is_busy():
+		_beat_queued = false  # so has the spear (a pull on the cord isn't a pickaxe swing for after)
 	elif _talk_target:
 		if Input.is_action_just_pressed("interact") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
 				and not _swinging and not _panel_just_closed():

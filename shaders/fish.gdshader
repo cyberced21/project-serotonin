@@ -29,5 +29,5 @@ void fragment() {
 	vec3 base = texture(palette, UV).rgb;
 	ALBEDO = mix(base, vec3(1.0), flash);
 	ROUGHNESS = 0.6;
-	EMISSION = vec3(flash) * 0.6 + highlight_color * (0.12 + rim * 0.6) * highlight;
+	EMISSION = vec3(flash) * 0.6 + highlight_color * (0.3 + rim * 0.9) * (0.8 + 0.2 * sin(TIME * 7.0)) * highlight;
 }

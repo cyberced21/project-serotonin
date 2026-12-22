@@ -436,7 +436,7 @@ func _physics_process(delta: float) -> void:
 		State.LIFT:
 			if _follow_through():
 				return
-			_tip = lerpf(_tip_from, rest_reach() - 0.35, ease(clampf(_t / (lift_time * 0.5), 0.0, 1.0), 0.4))
+			_tip = lerpf(_tip_from, rest_reach(), ease(clampf(_t / (lift_time * 0.5), 0.0, 1.0), 0.4))
 			if _t >= lift_time:
 				_fling_to_inventory()
 				_enter(State.RECOVER)
@@ -1044,6 +1044,7 @@ func _process(delta: float) -> void:
 	if state != State.DRAW and state != State.WINDUP:
 		_drawn = move_toward(_drawn, 0.0, delta * 6.0)
 	if is_instance_valid(_flier):
+		_hand_out(delta)
 		_draw_flight()
 
 
@@ -1071,10 +1072,25 @@ func _still_water(delta: float) -> void:
 			_still_mat = null
 
 
+## The middle of the hand, where the cord runs from.
+func _palm() -> Vector3:
+	for m in spear.find_children("Hand*", "MeshInstance3D", true, false):
+		var mesh := m as MeshInstance3D
+		if mesh.is_visible_in_tree():
+			return mesh.global_transform * mesh.get_aabb().get_center()
+	return spear.global_position
+
+
+## The empty hand while it's out: held where it holds the spear, drawing back with each pull.
+func _hand_out(delta: float) -> void:
+	var pull := sin(fposmod(_pull, PULL_EVERY) / PULL_EVERY * PI) * 0.22 if state == State.CAUGHT and _pulling else 0.0
+	_tip = lerpf(_tip, rest_reach() - pull, 1.0 - exp(-14.0 * delta))
+
+
 ## The spear out in the world: coming back to your hand (nothing on it, or the last of the haul),
 ## and the cord between.
 func _draw_flight() -> void:
-	var hand := spear.global_position
+	var hand := _palm()
 	if state == State.RETURN or state == State.LAND:
 		var k := ease(clampf(_t / (return_time if state == State.RETURN else 0.18), 0.0, 1.0), -1.8)
 		var home := spear.global_transform
@@ -1108,7 +1124,8 @@ func _held() -> Transform3D:
 	var hand := Vector3(HAND.x, HAND.y, tip.z + sqrt(front * front - HAND.length_squared()))
 	var aimed := Transform3D(Basis.looking_at(tip - hand, Vector3.UP), hand)
 	aimed.basis = aimed.basis.rotated(Vector3.RIGHT, _raise * 0.32)
-	aimed.origin += Vector3(0.0, 0.05, 0.0) * _raise
+	aimed.origin += Vector3(0.06, -0.12, -0.15) * _raise
+	aimed.origin += Vector3(0.09, -0.08, 0.0) * _drawn  # (drawn, it's held off the crosshair: you see the fish)
 	var upright := Transform3D(Basis.from_euler(Vector3(1.15, 0.12, 0.0)), Vector3(0.36, -0.42, -0.5))
 	var pose := aimed.interpolate_with(upright, _carry)
 	var still := 0.0 if is_busy() else 1.0  # (a stab goes exactly where you look)

@@ -23,22 +23,32 @@ func _initialize() -> void:
 		if a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
 	_run.call_deferred()
+	create_timer(80.0, true, false, true).timeout.connect(quit)  # (never left open)
 
 
 func _run() -> void:
 	AudioServer.set_bus_mute(0, true)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	change_scene_to_file(SCENE)
-	await _frames(3)
+	while current_scene == null or not current_scene.has_node("Player"):
+		await process_frame
+	await process_frame
 	player = current_scene.get_node("Player")
 	spear = player.get_node("SpearFishing")
 	while player.process_mode == Node.PROCESS_MODE_DISABLED:
 		await process_frame
 	root.get_node("DayNight").set("time", 0.4)
+	root.get_node("Skills").call("set_level", &"fishing", 60)  # (none dodges)
 	var bank := Vector3(CENTER.x + 8.9, 0, CENTER.y)
 	await _stand(bank)
+	for s in get_nodes_in_group("fish_school"):  # (they hold still for the pictures)
+		s.set_physics_process(false)
 	var fish = _nearest(bank)
-	await _shot("1_rest", fish)
+	fish.global_position = Vector3(bank.x - 2.3, SURFACE - 0.4, bank.z)
+	await _shot("0_glint", fish)
+	fish.global_position = Vector3(bank.x - 4.5, SURFACE - 0.35, bank.z + 0.3)
+	fish.rotation.y = 0.4
+	await _shot("1_near", null)
 	await _cost()
 	Input.action_press("gather")
 	for i in 240:
@@ -68,8 +78,9 @@ func _run() -> void:
 	while player.get("_swinging"):
 		await physics_frame
 	await _stand(Vector3(CENTER.x - 5.7, 0, CENTER.y))
-	await _shot("7_wading", _nearest(player.global_position))
 	fish = _nearest(player.global_position)
+	fish.global_position = Vector3(CENTER.x - 4.0, SURFACE - 0.3, CENTER.y)
+	await _shot("7_wading", fish)
 	player.call("teleport", Vector3(CENTER.x, SURFACE - 2.2, CENTER.y), fish.global_position)
 	await _frames(20)
 	await _shot("8_diving", fish)
