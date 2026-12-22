@@ -69,3 +69,4 @@ Needs the user along the way, without holding up the rest: a yes before any game
 - **Balance** (`fishing_bench.gd --pond=1`, XP a minute before the last trim of `catch_xp` 0.85 → 0.75):
   level 30 stab 214, throw 305, rod 207; level 12 stab 201, throw 228, rod 216.
 - An old save's *Spear throw* pick becomes *Still water* (`Talents.RENAMED`).
+- **Sounds** picked by the user from a page of recordings (sources: `audio/fishing/SOURCES.md`).

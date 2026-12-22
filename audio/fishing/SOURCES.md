@@ -17,6 +17,18 @@ the clip it replaced, so the `*.tres` randomizers and the mix are unchanged.
 | creak_01-04.wav, jerk_01-04.wav | the rod loading up, and its tip jerking (a touch higher) | Wood Creak Single V10 | Rudmer_Rotteveel | https://freesound.org/people/Rudmer_Rotteveel/sounds/506665/ |
 | snap_01-04.wav | the line breaking | Rubber Band Snap | baidonovan | https://freesound.org/people/baidonovan/sounds/187354/ |
 
+The thrown spear's (plans/spear.md), picked by ear on its own page, 2026-12-22; also **CC0**:
+
+| Files | Sound | Recording | Author | Source |
+|-------|-------|-----------|--------|--------|
+| spear_draw_01.wav | drawing the spear back | Stretch - Short | NearTheAtmoshphere | https://freesound.org/s/676988/ |
+| spear_throw_01.wav | the throw | Woosh (stick swung in the air) | Dalesome | https://freesound.org/s/352719/ |
+| spear_cord_01.wav | the cord snapping tight | Rubber Band Snap | baidonovan | https://freesound.org/s/187354/ |
+| spear_haul_01-04.wav | each pull on the cord | Fly Reel Fish Pulling Saricione | paulprit | https://freesound.org/s/563556/ |
+| spear_thrash_01-04.wav | the fish fighting | Fish Jumping Splash 2 | paulprit | https://freesound.org/s/507091/ |
+| spear_bed_01-04.wav | a miss, stuck in the bed | Mud Footsteps | Ultra-Edward | https://freesound.org/s/840086/ |
+| spear_lift_01.wav | lifting the fish out | Splash 4 | lurpsis | https://freesound.org/s/444018/ |
+
 Every fishing sound in use is now a recording. The unused clips from the old fight (reel, hiss,
 bulge, strain, thrash, hoist, jump) are still synthesized; nothing plays them. Don't re-run
 `tools/synth_fishing.py`: it would write over the recordings.

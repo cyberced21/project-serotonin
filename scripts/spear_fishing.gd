@@ -406,6 +406,7 @@ func _physics_process(delta: float) -> void:
 			if _t >= windup_time and (_clicked or not _held_down()):
 				_start_stab()
 			elif _t >= CLICK:
+				_play_at(load("res://audio/fishing/spear_draw.tres"), player.camera.global_position, 1.0, -4.0)
 				_enter(State.DRAW)
 		State.DRAW:
 			_draw(delta)
@@ -545,13 +546,10 @@ func _end_stab() -> void:
 
 ## Held: it's drawn back, and once it is, let go to throw. Fish in the way of it glint.
 func _draw(delta: float) -> void:
-	var was := _drawn
 	_drawn = clampf(_t / draw_time, 0.0, 1.0)
 	_tip = lerpf(_tip, maxf(_rest_tip() - DRAW_BACK - 0.35 * _drawn, NEAREST), 1.0 - exp(-14.0 * delta))
 	_aim()
 	if _drawn >= 1.0:
-		if was < 1.0:
-			_play_at(load("res://audio/fishing/creak.tres"), player.camera.global_position, 1.2, -14.0)
 		_set_fish_target(_fish_in_flight())
 	else:
 		_set_fish_target(null)
@@ -653,7 +651,7 @@ func _throw() -> void:
 	_show_in_hand(false)
 	if under:
 		_bubbles = _make_bubbles()
-	Sfx.play(load("res://audio/fishing/cast_whip.tres"), 0.8, -4.0)
+	Sfx.play(load("res://audio/fishing/spear_throw.tres"), 1.0, -4.0)
 	player.camera.kick(-0.5, 0.0, 0.0)
 	_enter(State.FLY)
 
@@ -726,7 +724,7 @@ func _missed(stuck: bool) -> void:
 		PopupText.spawn(player.get_parent(), (_entry if _wet else _at) + Vector3.UP * 0.3, _miss_text, DODGE_COLOR, 7)
 	if stuck:
 		var stone := not in_water and _is_stone(_at, _heading)
-		_play_at(load("res://audio/stone_hit.tres" if stone else "res://audio/fishing/flop.tres"), _at, 1.1 if stone else 0.8, -6.0)
+		_play_at(load("res://audio/stone_hit.tres" if stone else "res://audio/fishing/spear_bed.tres"), _at, 1.1 if stone else 1.0, -6.0 if stone else -4.0)
 		if in_water:
 			_silt(_at)
 		if stone:  # (bounces off: straight back)
@@ -749,7 +747,7 @@ func _catch_thrown() -> void:
 		/ (1.0 + reel_per_10_levels * floorf(Skills.level(&"fishing") / 10.0))
 	FishPond.disturb(get_tree(), _at, 2.0)  # the rest of the school bolts
 	_impact(_caught, _caught_xp * throw_bonus, _at)
-	Sfx.play(load("res://audio/fishing/jerk.tres"), 0.9, -2.0)  # the cord snaps tight
+	Sfx.play(load("res://audio/fishing/spear_cord.tres"), 1.0, -4.0)  # the cord snaps tight
 	if not _threw_under and water:
 		RodFishing.splash(player.get_parent(), Vector3(_at.x, water.surface_height, _at.z), 1.0)
 		WaterRipple.spawn(water, Vector3(_at.x, water.surface_height, _at.z), 2.8, 1.2)
@@ -807,8 +805,8 @@ func _floor_under(p: Vector3) -> float:
 ## One pull on the cord: a tug on the view, a splash where the fish is.
 func _haul() -> void:
 	player.camera.kick(0.35, randf_range(-0.2, 0.2), 0.0)
-	Sfx.play(load("res://audio/fishing/creak.tres"), randf_range(1.25, 1.4), -12.0)
-	_play_at(load("res://audio/fishing/spook.tres"), _at, randf_range(0.9, 1.1), -6.0)
+	Sfx.play(load("res://audio/fishing/spear_haul.tres"), randf_range(0.95, 1.07), -4.0)
+	_play_at(load("res://audio/fishing/spear_thrash.tres"), _at, randf_range(0.94, 1.02), -4.0)
 	if not player.head_under and water and water.depth_here(_at) > 0.05 and _at.y > water.surface_height - 0.35:
 		var on := Vector3(_at.x, water.surface_height, _at.z)
 		RodFishing.splash(player.get_parent(), on, 0.45)
@@ -821,7 +819,7 @@ func _take_in_hand() -> void:
 		if is_instance_valid(c["node"]):
 			(c["node"] as Node3D).reparent(spear, false)
 	_end_flight()
-	Sfx.play(load("res://audio/fishing/yank.tres"), 1.1, -6.0)
+	Sfx.play(load("res://audio/fishing/spear_lift.tres"), 1.0, -4.0)
 	_enter(State.LIFT)
 
 
