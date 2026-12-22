@@ -14,6 +14,7 @@ const FACE := 1.2
 const TERRACE := Rect2(14.0, 8.0, 24.0, 6.0)
 const TERRACE_STEP := 4.0
 const TERRACE_FACE := 0.35
+const POND := preload("res://scripts/playground/playground_pond.gd")
 const RISES := [0.6, 0.9, 1.2, 1.5, 1.8]
 ## The tunnel: points (m) and its radius at each, ending in a small chamber. (Six of them, as the
 ## test hill's cave: the generator lays a few veins along points 1 to 5 to show in its walls.)
@@ -40,14 +41,14 @@ func vein_ok(x: float, z: float) -> bool:
 	return BLOCK.grow(-1.0).has_point(Vector2(x, z))
 
 
-## Flat meadow, and the block: its signed distance from the footprint (negative inside) eased into
+## Flat meadow, the pond's bowl (PlaygroundPond), and the block: its signed distance from the footprint (negative inside) eased into
 ## a steep face FACE wide.
 func height(x: float, z: float) -> float:
 	var c := BLOCK.get_center()
 	var half := BLOCK.size / 2.0
 	var q := (Vector2(x, z) - c).abs() - half
 	var d := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
-	return maxf(BLOCK_H * (1.0 - smoothstep(-FACE, 0.0, d)), terrace(x, z))
+	return maxf(BLOCK_H * (1.0 - smoothstep(-FACE, 0.0, d)), terrace(x, z)) + POND.bed_height(x, z)
 
 
 ## The voxel steps' height at (x, z) (m), 0 off them.

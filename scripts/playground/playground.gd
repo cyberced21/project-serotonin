@@ -12,6 +12,7 @@ extends "res://scripts/voxel_hill/voxel_hill.gd"
 ##   south:  voxel steps rising 0.6 to 1.8 m at a time (mantling on rounded, dug-looking lips),
 ##           box steps 0.5 to 2.5 m (jumping, mantling), platforms with gaps 2 to 8 m (jumps, flings),
 ##           and posts 6 to 20 m tall with a beam between two of them (grapple targets)
+##   south-east: a pond to fish in (PlaygroundPond, plans/spear.md)
 ##
 ## Digging (plans/fundamentals.md, step 4): DIG_STYLES to compare, F7 for the next (it starts
 ## over), shown on a sign by the start. Or --dig-style=N on the command line.
@@ -204,6 +205,8 @@ func _build_course() -> void:
 	var a := tops[tops.size() - 2]
 	var b := tops[tops.size() - 1]
 	_block((a + b) / 2.0 - Vector3.UP * 0.4, Vector3(b.x - a.x, 0.5, 0.5), _target_mat)
+	course.add_child(PlaygroundPond.make())
+	_sign("Fish: wade in from the west, or from the bank (east)", Vector3(PlaygroundPond.CENTER.x, 2.2, PlaygroundPond.CENTER.y - PlaygroundPond.RADIUS - 0.8))
 	_fence()
 
 
