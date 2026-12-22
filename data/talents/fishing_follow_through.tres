@@ -10,4 +10,4 @@ milestone = 20
 style = &"spearman"
 style_name = "Spearman"
 display_name = "Follow-through"
-text = "After a catch, a second thrust within 0.6 s can take a fish from the scattering school."
+text = "Click again right after a stab's catch for a second, wider stab at the scattering school."

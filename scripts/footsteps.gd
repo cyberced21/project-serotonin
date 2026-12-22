@@ -85,7 +85,8 @@ func _play(db: float, pitch: float, loudness := 0.6) -> void:
 	play()
 	if s == &"water":
 		_ripple(1.4)
-		FishPond.disturb(get_tree(), global_position, loudness)
+		if not Skills.talents.has(&"quiet_wading"):  # (the spearman's: only a strike scatters them)
+			FishPond.disturb(get_tree(), global_position, loudness)
 
 
 func _ripple(size: float) -> void:

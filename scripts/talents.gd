@@ -13,6 +13,8 @@ signal changed(skill: StringName)
 signal choice_ready(skill: StringName)
 
 const DIR := "res://data/talents/"
+## Talents since replaced by another in the same place (old saves' picks carry over).
+const RENAMED := {&"spear_throw": &"still_water"}  # (plans/spear.md)
 
 var defs: Dictionary[StringName, TalentDef] = {}
 ## Skill -> {milestone (int) -> talent id}.
@@ -160,11 +162,16 @@ func from_dict(d: Dictionary) -> void:
 	for skill in p:
 		var by_level := {}
 		for m in p[skill]:
-			if defs.has(StringName(p[skill][m])):  # (a talent since removed is just forgotten)
-				by_level[int(m)] = StringName(p[skill][m])  # JSON keys are strings
+			var id := _current(p[skill][m])
+			if defs.has(id):  # (a talent since removed is just forgotten)
+				by_level[int(m)] = id  # JSON keys are strings
 		picks[StringName(skill)] = by_level
 	var ms: Dictionary = d.get("mastery", {})
 	for skill in ms:
-		if defs.has(StringName(ms[skill])):
-			mastery[StringName(skill)] = StringName(ms[skill])
+		if defs.has(_current(ms[skill])):
+			mastery[StringName(skill)] = _current(ms[skill])
 	free_respec = d.get("free_respec", true)
+
+
+static func _current(id: String) -> StringName:
+	return RENAMED.get(StringName(id), StringName(id))

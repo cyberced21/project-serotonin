@@ -37,6 +37,7 @@ func _run() -> void:
 	await _throws()
 	await _reeling()
 	await _throw_ends()
+	await _talents()
 	Input.action_release("gather")
 	print("test_spear: %s" % ("all passed" if _fails == 0 else "%d FAILED" % _fails))
 	quit(1 if _fails else 0)
@@ -367,6 +368,91 @@ func _throw_ends() -> void:
 		await _until([S.LIFT, S.RECOVER, S.IDLE], 400)
 		Input.action_release("gather")
 		await _until([S.IDLE])
+
+
+# --- the spearman's talents -----------------------------------------------------------------------
+
+func _talents() -> void:
+	var talents: RefCounted = root.get_node("Skills").get("talents")
+	(talents.get("picks") as Dictionary).clear()
+	var at := Vector3(CENTER.x + 8.9, 0, CENTER.y)
+	var p := Vector3(at.x - 4.5, SURFACE - 0.4, at.z)
+
+	# Skewer: three in a line, one without it
+	for with_it: bool in [false, true]:
+		_pick(30, &"skewer" if with_it else &"")
+		await _stand(at)
+		var line: Array[Node3D] = [await _still_perch(p)]
+		var way: Vector3 = (p - player.get("camera").global_position).normalized()
+		for i in 2:
+			var f := _take_perch(line)
+			f.global_position = p + way * 0.22 * (i + 1)
+			line.append(f)
+		await _aim_at(p)
+		await _hold_and_throw()
+		await _until([S.CAUGHT, S.STUCK, S.RETURN])
+		var n := line.filter(func(f: Variant) -> bool: return _gone(f)).size()
+		_check(n == (3 if with_it else 1), "a throw at three in a line takes %d %s Skewer" % [n, "with" if with_it else "without"])
+		Input.action_press("gather")
+		await _until([S.LIFT, S.RECOVER, S.IDLE], 400)
+		Input.action_release("gather")
+		await _until([S.IDLE])
+
+	# Still water: near fish at half pace while it's drawn, and back after
+	_pick(40, &"still_water")
+	var school: GDScript = load("res://scripts/fish_school.gd")
+	await _aim_at(p)
+	Input.action_press("gather")
+	await _settle(80)
+	_check(is_equal_approx(school.get("still_pace"), 0.5), "Still water: the fish slow down as you hold a throw")
+	Input.action_release("gather")
+	await _until([S.IDLE])
+	await _settle(60)
+	_check(school.get("still_pace") == 1.0, "...and not after")
+
+	# Quiet wading
+	var perch := _take_perch()
+	for quiet: bool in [false, true]:
+		_pick(10, &"quiet_wading" if quiet else &"")
+		await _stand(Vector3(CENTER.x - 5.0, 0, CENTER.y))
+		perch.global_position = player.global_position + Vector3(0.4, 0.3, 0)
+		perch.set("state", 0)
+		player.get_node("Footsteps").call("_play", 0.0, 1.0, 1.0)
+		_check((int(perch.get("state")) == 0) == quiet, "a step in the water %s them%s" % ["doesn't scatter" if quiet else "scatters", " (Quiet wading)" if quiet else ""])
+
+	# Follow-through: a click after the catch stabs again
+	for follow: bool in [false, true]:
+		_pick(20, &"follow_through" if follow else &"")
+		await _stand(Vector3(CENTER.x - 5.7, 0, CENTER.y))
+		var here := Vector3(CENTER.x - 4.2, SURFACE - 0.25, CENTER.y)
+		var a := await _still_perch(here)
+		await _aim_at(here)
+		spear.call("thrust")
+		await _until([S.HOLD])
+		if not _gone(a):
+			print("       state %s, fish %s, eye %s, tip %s, touched %s, target %s" % [spear.get("state"), a.global_position, player.get("camera").global_position, spear.get("_tip"), spear.get("_touched"), spear.get("fish_target")])
+		_check_quiet(_gone(a), "the first stab takes one")
+		var b := _take_perch([a])
+		b.global_position = here + Vector3(0, 0, 0.12)
+		await _settle(2)
+		Input.action_press("gather")
+		await _settle(12)
+		Input.action_release("gather")
+		_check(_gone(b) == follow, "a second click %s" % ["is a second stab (Follow-through)" if follow else "does nothing without the talent"])
+		await _until([S.IDLE])
+	_pick(0, &"")
+	var old := {"picks": {"fishing": {"40": "spear_throw"}}}
+	talents.call("from_dict", old)
+	_check(talents.call("has", &"still_water"), "an old save's Spear throw is Still water now")
+	_pick(0, &"")
+
+
+## Just this fishing talent ("" for none).
+func _pick(milestone: int, id: StringName) -> void:
+	var picks: Dictionary = root.get_node("Skills").get("talents").get("picks")
+	picks.clear()
+	if id != &"":
+		picks[&"fishing"] = {milestone: id}
 
 
 # --- helpers ------------------------------------------------------------------------------------

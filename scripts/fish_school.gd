@@ -112,9 +112,18 @@ func adopt(f: Fish) -> void:
 	_alert = species.calm_down
 
 
+## Still water (the spearman's talent, plans/spear.md): while a throw's held drawn, the fish within
+## STILL_RADIUS m of `still_at` live at `still_pace` of their usual pace. SpearFishing sets them.
+const STILL_RADIUS := 7.0
+static var still_at := Vector3.INF
+static var still_pace := 1.0
+
+
 func _physics_process(delta: float) -> void:
 	if fish.is_empty():
 		return
+	if still_pace < 1.0 and fish[0].global_position.distance_to(still_at) < STILL_RADIUS:
+		delta *= still_pace
 	_alert = maxf(_alert - delta, 0.0)
 	_update_goal(delta)
 	_regrow(delta)

@@ -4,10 +4,10 @@
 
 [resource]
 script = ExtResource("1_script")
-id = &"spear_throw"
+id = &"still_water"
 skill = &"fishing"
 milestone = 40
 style = &"spearman"
 style_name = "Spearman"
-display_name = "Spear throw"
-text = "Throw the spear up to 8 m at a fish, then pull it back: it reaches the rod's water."
+display_name = "Still water"
+text = "With a throw drawn back, the ripples calm and the fish nearby slow to half their pace."

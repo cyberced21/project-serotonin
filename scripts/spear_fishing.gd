@@ -68,6 +68,12 @@ const CLICK := 0.2
 ## Seconds between the pulls as you haul it in.
 const PULL_EVERY := 0.36
 
+## A Follow-through's point counts as this much thicker.
+const FOLLOW_WIDER := 2.5
+## Still water: the fish's pace, and the water's ripples (of the usual), with a throw drawn.
+const STILL_PACE := 0.5
+const STILL_RIPPLES := 0.25
+
 ## How wide the ring on the water is, 2.5 m off (m).
 const RING := 0.2
 
@@ -132,6 +138,11 @@ var _pulling := false
 var _heading := Vector3.FORWARD
 var _bubbles: CPUParticles3D
 
+var _still := 0.0  # 0 .. 1 how far Still water has settled in
+var _still_mat: ShaderMaterial
+var _still_was: Variant  # its ripples before (null: the shader's own)
+var _still_from := 0.22
+
 var _ring: MeshInstance3D
 var _t := 0.0  # time in the state
 var _tip := 2.0  # how far down the crosshair's line the point is now (m from the eye)
@@ -140,6 +151,7 @@ var _tip_last := 2.0  # ... at the last tick (the sweep's start)
 var _lean := 0.0
 var _raise := 0.0  # 0 aimed .. 1 lifted, showing the catch
 var _carry := 1.0  # 0 aimed .. 1 carried upright (no water in front)
+var _followed := false  # this stab is a Follow-through
 var _wet := false  # this stab has gone through the surface
 var _stopped := false  # ... and hit the ground
 var _touched: Array[Fish] = []
@@ -160,6 +172,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	FishSchool.still_pace = 1.0
+	if _still_mat:
+		_still_mat.set_shader_parameter("ripple_strength", _still_was)
 	_give_all()
 
 
@@ -393,6 +408,8 @@ func _physics_process(delta: float) -> void:
 		State.STAB:
 			_stab(delta)
 		State.HOLD:
+			if _follow_through():
+				return
 			if _t >= hold_time:
 				_enter(State.LIFT)
 		State.FLY:
@@ -412,6 +429,8 @@ func _physics_process(delta: float) -> void:
 			if _t >= 0.18:
 				_take_in_hand()
 		State.LIFT:
+			if _follow_through():
+				return
 			_tip = lerpf(_tip_from, rest_reach() - 0.35, ease(clampf(_t / (lift_time * 0.5), 0.0, 1.0), 0.4))
 			if _t >= lift_time:
 				_fling_to_inventory()
@@ -424,9 +443,22 @@ func _physics_process(delta: float) -> void:
 				player._swinging = false
 
 
+## The spearman's Follow-through: a click right after a stab's catch is another stab, a wider one,
+## the first fish still on the spear. Once a catch.
+func _follow_through() -> bool:
+	if _thrown or _followed or not Skills.talents.has(&"follow_through") \
+			or not Input.is_action_just_pressed("gather") or not player._gather_mouse_ok():
+		return false
+	_aim()
+	_start_stab()
+	_followed = true
+	return true
+
+
 func _start_stab() -> void:
 	_enter(State.STAB)
 	_thrown = false
+	_followed = false
 	_tip_last = SWEEP_FROM  # (a fish by your feet, nearer than the drawn-back point, counts too)
 	_touched.clear()
 	_caught = 0
@@ -450,7 +482,7 @@ func _stab(_delta: float) -> void:
 	_stopped = ground < want - 0.001
 	_tip = ground
 	_go_wet(from, dir)
-	for f in _fish_between(from + dir * _tip_last, from + dir * _tip, _radius()):
+	for f in _fish_between(from + dir * _tip_last, from + dir * _tip, _radius() * (FOLLOW_WIDER if _followed else 1.0)):
 		if not _touched.has(f):
 			_touched.append(f)
 			_touch(f)
@@ -654,7 +686,7 @@ func _fly(delta: float) -> void:
 
 ## How many fish a throw goes through before it stops.
 func _most_on_throw() -> int:
-	return 1
+	return 3 if Skills.talents.has(&"skewer") else 1
 
 
 static func _nearest_on(a: Vector3, b: Vector3, p: Vector3) -> Vector3:
@@ -993,10 +1025,35 @@ func _process(delta: float) -> void:
 	_carry = lerpf(_carry, 1.0 if water == null and state == State.IDLE else 0.0, 1.0 - exp(-8.0 * delta))
 	spear.transform = _held()
 	_place_ring()
+	_still_water(delta)
 	if state != State.DRAW and state != State.WINDUP:
 		_drawn = move_toward(_drawn, 0.0, delta * 6.0)
 	if is_instance_valid(_flier):
 		_draw_flight()
+
+
+## The spearman's Still water: with a throw drawn, the ripples calm and the fish near slow down.
+func _still_water(delta: float) -> void:
+	var on := state == State.DRAW and _drawn >= 1.0 and water != null and Skills.talents.has(&"still_water")
+	var was := _still
+	_still = move_toward(_still, 1.0 if on else 0.0, delta * (3.0 if on else 1.5))
+	if _still == 0.0 and was == 0.0:
+		return
+	if on:
+		FishSchool.still_at = water_point if not under else _eye() + _dir() * 3.0
+	FishSchool.still_pace = lerpf(1.0, STILL_PACE, _still)
+	if on and _still_mat == null:
+		var surface := water.get_node_or_null("Surface") as MeshInstance3D
+		_still_mat = surface.get_active_material(0) as ShaderMaterial if surface and surface.mesh else null
+		if _still_mat:
+			var now: Variant = _still_mat.get_shader_parameter("ripple_strength")
+			_still_was = now
+			_still_from = float(now) if now != null else 0.22  # (water.gdshader's own)
+	if _still_mat:
+		_still_mat.set_shader_parameter("ripple_strength", lerpf(_still_from, _still_from * STILL_RIPPLES, _still))
+		if _still == 0.0:
+			_still_mat.set_shader_parameter("ripple_strength", _still_was)
+			_still_mat = null
 
 
 ## The spear out in the world: coming back to your hand (nothing on it, or the last of the haul),
