@@ -46,6 +46,9 @@ const CLEAR_FISH := 0.25
 ## How far off water still brings the spear out (m, along your aim).
 const READY_RANGE := 14.0
 
+## How wide the ring on the water is, 2.5 m off (m).
+const RING := 0.2
+
 ## How thick the point counts as (m, radius).
 @export var tip_radius := 0.06
 ## Extra XP per additional fish on the same stab (0.3 = +30% each).
@@ -74,6 +77,7 @@ var fish_target: Fish
 ## Under the water: no surface to go in through.
 var under := false
 
+var _ring: MeshInstance3D
 var _t := 0.0  # time in the state
 var _tip := 2.0  # how far down the crosshair's line the point is now (m from the eye)
 var _tip_from := 2.0  # ... as the state began
@@ -94,6 +98,8 @@ var _catch: Array[Dictionary] = []
 
 func _ready() -> void:
 	SaveGame.saving.connect(_give_all)
+	add_child(FishShadows.new())
+	_make_ring()
 
 
 func _exit_tree() -> void:
@@ -458,6 +464,43 @@ func _fling_to_inventory() -> void:
 			fish.queue_free())
 
 
+## The small ring on the water where the spear would go in.
+func _make_ring() -> void:
+	_ring = MeshInstance3D.new()
+	_ring.name = "EntryRing"
+	var quad := PlaneMesh.new()
+	quad.size = Vector2.ONE * RING
+	_ring.mesh = quad
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/water_ripple.gdshader")
+	mat.set_shader_parameter("progress", 0.0)
+	mat.set_shader_parameter("ring", 0.8)
+	mat.set_shader_parameter("thickness", 0.16)
+	mat.render_priority = 2  # (over the water it lies on)
+	_ring.material_override = mat
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.top_level = true
+	_ring.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_ring.visible = false
+	add_child(_ring)
+
+
+## On the water's surface (its waves and all) under the crosshair, bigger further off so it keeps
+## about the same size to the eye, fainter toward the end of your reach.
+func _place_ring() -> void:
+	var from := _eye()
+	var dir := _dir()
+	_ring.visible = water != null and not under and spear.visible and dir.y < -0.03 and state <= State.WINDUP
+	if not _ring.visible:
+		return
+	var t := (water.surface_height - from.y) / dir.y
+	t = (water.surface_y(from + dir * t) - from.y) / dir.y  # (the wave there)
+	var at := from + dir * t
+	_ring.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * clampf(t / 2.5, 0.8, 3.0)), at + Vector3.UP * 0.015)
+	var far := clampf(inverse_lerp(READY_RANGE, 2.0, t), 0.0, 1.0)
+	(_ring.material_override as ShaderMaterial).set_shader_parameter("color", Color(1, 1, 1, lerpf(0.12, 0.5, far)))
+
+
 # --- the spear in your hands ------------------------------------------------------------------
 
 func _process(delta: float) -> void:
@@ -467,6 +510,7 @@ func _process(delta: float) -> void:
 	_raise = lerpf(_raise, 1.0 if state == State.LIFT else 0.0, 1.0 - exp(-12.0 * delta))
 	_carry = lerpf(_carry, 1.0 if water == null and state == State.IDLE else 0.0, 1.0 - exp(-8.0 * delta))
 	spear.transform = _held()
+	_place_ring()
 
 
 ## The held spear, in the camera's own space: its point `_tip` down the crosshair's line (from the

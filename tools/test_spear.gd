@@ -33,6 +33,7 @@ func _run() -> void:
 	await _models()
 	await _stabs()
 	await _bed_and_rest()
+	await _depth_cues()
 	print("test_spear: %s" % ("all passed" if _fails == 0 else "%d FAILED" % _fails))
 	quit(1 if _fails else 0)
 
@@ -176,6 +177,41 @@ func _bed_and_rest() -> void:
 
 func _tip_at() -> Vector3:
 	return (spear.get("spear") as Node3D).global_transform * Vector3(0, 0, -float(spear.call("_front")))
+
+
+# --- judging depth --------------------------------------------------------------------------------
+
+## A fish's shadow lies on the bed right under it, fainter the higher it swims; the ring's on the
+## water under the crosshair, and gone under the water.
+func _depth_cues() -> void:
+	await _stand(Vector3(CENTER.x - 5.7, 0, CENTER.y))
+	var shadows: Node = null
+	for c in spear.get_children():
+		if c is Node3D and c.get("_decals") != null:
+			shadows = c
+	var alphas := []
+	for up: float in [0.12, 0.6]:
+		var x := CENTER.x - 3.6
+		var bed := SURFACE - float(pond.call("depth_here", Vector3(x, 0, CENTER.y)))
+		var f := await _still_perch(Vector3(x, bed + up, CENTER.y))
+		await _aim_at(f.global_position)
+		await _settle(20)
+		var mine: Decal = null
+		for d: Decal in shadows.get("_decals"):
+			if d.visible and Vector2(d.global_position.x - x, d.global_position.z - CENTER.y).length() < 0.05:
+				mine = d
+		_check(mine != null and absf(mine.global_position.y - bed) < 0.05, "a fish %.1f m up has its shadow on the bed" % up)
+		if mine:
+			alphas.append(mine.modulate.a)
+			_check(mine.global_position.y + mine.size.y / 2.0 <= f.global_position.y + 0.01, "...and isn't in it itself")
+	_check(alphas.size() == 2 and alphas[1] < alphas[0], "fainter the higher it swims (%s)" % [alphas])
+	var ring: Node3D = spear.get("_ring")
+	var eye: Vector3 = player.get("camera").global_position
+	var on_line: Vector3 = (ring.global_position - eye).normalized()
+	_check(ring.visible and on_line.dot(-player.get("camera").global_basis.z) > 0.9995, "the ring's on the water under the crosshair")
+	_look(0.3)
+	await _settle(5)
+	_check(not ring.visible, "looking up there's no ring")
 
 
 # --- helpers ------------------------------------------------------------------------------------
