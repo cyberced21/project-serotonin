@@ -66,3 +66,11 @@ Map, as built and proposed: https://claude.ai/artifact/4T7E1TNYLfmMhL2V1JNwwi
 
 - Which hut the playtest saw clipped by a "bed texture". Best guess: the miners' hut on the rim.
 - Game windows (stills, frame rate) need the user's word each time.
+
+## Where it stands (2026-12-21)
+
+Phases 1-7 are built. Lake bed: look D, all three weeds in their own stands over turf (picked by the
+user), about 1,600 tall plants and 5,100 tufts, 0.89 M triangles over the whole lake before culling.
+The audit used to miss walls hidden behind a busy mesh (the physics query answers a hit per triangle
+and stops at its limit); `--plant` now proves it works. A copy of a real save loads dry and above ground.
+Left: in-game stills (`tools/valley_shots.gd --only=wf_...`), frame rates before and after, a playtest.

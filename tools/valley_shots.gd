@@ -112,6 +112,18 @@ func _run() -> void:
 		["seam_coal", Vector3(46, -3.2, 252), Vector3(68, 0, 252)],
 		["seam_gold", Vector3(34, -3.2, 124), Vector3(34, 0, 100)],
 		["groves_air", Vector3(150, 90, 470), Vector3(160, 0, 250)],
+		# water and paths (plans/world-flow.md): the lake bed (from a metre over it), the shore path, the
+		# river's bends, the gorge from the pass road, the lookout path, the snowmelt, a pine close to
+		["wf_lake_bed", Vector3(160, 0.2, 84), Vector3(180, 0, 96)],
+		["wf_lake_bed2", Vector3(178, 0.6, 104), Vector3(166, 0, 88)],
+		["wf_lake_shore", Vector3(211, 0, 101), Vector3(171, 6, 94)],
+		["wf_river", Vector3(214, 6, 250), Vector3(192, 0, 330)],
+		["wf_gorge", Vector3(175, 1, 431), Vector3(205, 0, 440)],
+		["wf_lookout_path", Vector3(238, 0, 167), Vector3(246, 0, 134)],
+		["wf_snowmelt", Vector3(118, 0, 62), Vector3(80, 0, 46)],
+		["wf_brook_mouth", Vector3(206, 2, 220), Vector3(226, 0, 228)],
+		["wf_pines", Vector3(262, 0, 232), Vector3(270, 6, 222)],
+		["wf_hut", Vector3(44, -2.5, 146), Vector3(56, -5, 126)],
 		# motion and atmosphere (plans/motion.md): each waits for its things to fill the air; m_gust
 		# starts a gust coming over you first
 		["m_leaves", Vector3(217, 0, 121), Vector3(211, 3.5, 112)],
