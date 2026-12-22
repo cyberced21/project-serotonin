@@ -25,6 +25,8 @@ uniform int detail_layer = -1;
 // texture (tools/bark_real.py): UV.x = 2.5 + 8 * slice + tiles round the trunk, UV.y = tiles up it
 // (make_models.py bark_uv). Slices: 0 starter, 1 oak, 2 pine, 3 birch;
 // 4 is birch again without its dark foot, for the little logs it drops.
+// Past those (UV.x >= SAWN), the palette again: a log's sawn end, its rings left clear of plank grain.
+const float SAWN = 42.0;
 global uniform sampler2DArray bark_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2DArray bark_normal : filter_linear_mipmap_anisotropic, repeat_enable;
 const float BIRCH_SLICE = 3.0;
@@ -303,9 +305,12 @@ vec3 bark_bump(vec3 n, vec3 p, vec2 uv, vec2 map) {
 
 void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+#ifdef ROCK
 	vec3 base = texture(palette, UV).rgb * albedo.rgb;
-#ifndef ROCK
-	bool barked = UV.x > 1.5;
+#else
+	bool sawn = UV.x >= SAWN;
+	vec3 base = texture(palette, sawn ? UV - vec2(SAWN, 0.0) : UV).rgb * albedo.rgb;
+	bool barked = UV.x > 1.5 && !sawn;
 #ifndef FOLIAGE
 	barked = barked && UV2.x > -3.0 + INNER_BARK_RINGS;  // (the notch's faces show their rings)
 #endif
@@ -363,7 +368,7 @@ void fragment() {
 #elif defined(ROCK)
 	base *= detail_layer < 0 ? DETAIL(UV) : DETAIL_LAYER(detail_layer);
 #else
-	if (!barked) {
+	if (!barked && !sawn) {
 		base *= detail_layer < 0 ? DETAIL(UV) : DETAIL_LAYER(detail_layer);
 	}
 #endif

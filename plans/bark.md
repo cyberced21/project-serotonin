@@ -40,5 +40,5 @@ the same trunks, C new bark on rounder trunks. Picked: **C for all four**.
 
 ## Open
 - Not played yet.
-- The dropped logs are checked in Blender and by test_bark, not seen in the game yet (`bark_shots.gd -- --logs`).
+- Pictures of the dropped logs: `bark_shots.gd -- --logs` (docs/images/bark/logs_game.jpg).
 - From below, a faint line still shows where the oak's trunk ends and its limbs begin.

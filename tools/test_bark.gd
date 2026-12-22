@@ -37,7 +37,7 @@ func _check(ok: bool, what: String, why: String) -> void:
 		print("  FAIL %s: %s" % [what, why])
 
 
-## A dropped log: its tree's bark all round it, sawn ends off the palette, and drawn by the plain
+## A dropped log: its tree's bark all round it, sawn ends off the palette (the oak's leaves aren't its Item), and drawn by the plain
 ## palette material (a UV2 or colour layer would hand it to another).
 func _test_log(item: String, slice: int) -> void:
 	var scene := (load("res://models/items/%s.glb" % item) as PackedScene).instantiate()
@@ -49,7 +49,7 @@ func _test_log(item: String, slice: int) -> void:
 	for uv: Vector2 in mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]:
 		if _slice(uv) == slice:
 			barked += 1
-		elif _slice(uv) == -1:
+		elif uv.x >= 42.0 and uv.x <= 43.0:  # (SAWN: the palette with no plank grain)
 			ends += 1
 		else:
 			other += 1

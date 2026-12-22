@@ -3286,6 +3286,12 @@ def salmon():
 
 # --- item models (for icons, later maybe for pickups) -----------------------------------------
 
+def sawn_uv(swatch):
+    """A palette swatch with no plank grain over it (node_surface.gdshaderinc SAWN)."""
+    u, v = swatch_uv(swatch)
+    return (u + 42.0, v)
+
+
 def cut_log(bark, radius, length, seed, end=("wood.7", "wood.5", "wood.4")):
     """The log a tree drops, lying down: round, in its tree's own bark (shrunk to fit once round a
     log this slim), its two sawn ends ringed like the stump's (end: pale wood, the ring lines, the heart)."""
@@ -3325,11 +3331,11 @@ def cut_log(bark, radius, length, seed, end=("wood.7", "wood.5", "wood.4")):
                 quad = (ring[i], ring[j], inner[j], inner[i])
                 f = bm.faces.new(quad if up else tuple(reversed(quad)))
                 for loop in f.loops:
-                    loop[uv].uv = swatch_uv(swatch)
+                    loop[uv].uv = sawn_uv(swatch)
             ring = inner
         f = bm.faces.new(ring if up else list(reversed(ring)))
         for loop in f.loops:
-            loop[uv].uv = swatch_uv(heart)
+            loop[uv].uv = sawn_uv(heart)
     bm.normal_update()
     make_object("Item", bm, rotation=(math.pi / 2, 0, 0.3))  # lying down
 
