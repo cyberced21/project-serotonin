@@ -698,7 +698,12 @@
 			"lilies": 16,
 			"reeds": 12,
 			"stones": 16,
-			"seed": 31
+			"seed": 31,
+			"weeds": [
+				"eelgrass",
+				"pondweed",
+				"milfoil"
+			]
 		},
 		{
 			"id": "river",

@@ -714,6 +714,13 @@ func _pond(s: Dictionary) -> Node3D:
 	dressing.set("lily_pads", int(s.get("lilies", span * 0.45)))
 	dressing.set("stones", int(s.get("stones", span * 0.4)))
 	body.add_child(dressing)
+	if s.has("weeds"):  # (what grows on its bed: LakeWeeds' plants, e.g. ["eelgrass", "milfoil"])
+		var weeds := Node3D.new()
+		weeds.name = "Weeds"
+		weeds.set_script(load("res://scripts/lake_weeds.gd"))
+		weeds.set("plants", PackedStringArray(s["weeds"]))
+		weeds.set("seed", int(s.get("seed", hash(s.get("id", "pond")) % 1000)))
+		body.add_child(weeds)
 	var species: Variant = s.get("fish", true)
 	if species is bool:
 		species = ["perch", "perch", "trout"] if species else []
