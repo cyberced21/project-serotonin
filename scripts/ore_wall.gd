@@ -37,7 +37,7 @@ const ORES := [
 	{"item": &"coal", "tier": 1, "level": 20, "xp": 9, "uv": Vector2(0.6875, 0.1875), "color": Color(1.0, 0.35, 0.12)},
 	{"item": &"iron", "tier": 1, "level": 15, "xp": 8, "uv": Vector2(0.4375, 0.1875), "color": Color(0.72, 0.74, 0.82)},
 	{"item": &"gold", "tier": 2, "level": 30, "xp": 12, "uv": Vector2(0.5625, 0.1875), "color": Color(1.0, 0.82, 0.3)},
-	{"item": &"crystal", "tier": 2, "level": 40, "xp": 16, "uv": Vector2(0.9375, 0.1875), "color": Color(0.73, 0.55, 1.0)},
+	{"item": &"crystal", "tier": 2, "level": 40, "xp": 16, "uv": Vector2(0.9375, 0.1875), "color": Color(0.62, 0.84, 1.0)},
 ]
 enum { STONE, COPPER, COAL, IRON, GOLD, CRYSTAL }
 ## What a vein can be, by how deep it is: the layer, plus up to RING_BONUS more for a ring further

@@ -82,7 +82,7 @@ func _run() -> void:
 		["lane_west", Vector3(124, 0, 214), Vector3(70, 3, 214)],
 		["canyon_gap", Vector3(92, 0, 210), Vector3(50, -4, 250)],
 		["canyon_rim", Vector3(80, 0, 300), Vector3(40, -6, 220)],
-		["canyon_floor", Vector3(40, -2.0, 250), Vector3(38, 2, 150)],
+		["canyon_floor", Vector3(48, 0.2, 262), Vector3(38, -4, 190)],
 		["lane_east_bridge", Vector3(196, 0, 220), Vector3(214, 3, 212)],
 		["mill", Vector3(184, 0, 266), Vector3(198, 3, 278)],
 		["river_down", Vector3(206, 0, 250), Vector3(170, 0, 400)],
@@ -156,7 +156,7 @@ func _run() -> void:
 			root.get_node("Wind").call("gust_now", 26.0)
 		player.set("swimming", String(v[0]).begins_with("wf_lake_bed"))  # (the haze of the water, as when diving)
 		# (a seam's crystals grow once its ground loads; the motion views fill the air first)
-		await _wait(6.0 if String(v[0]).begins_with("seam") else 1.9 if v[0] == "m_gust" else 8.0 if String(v[0]).begins_with("m_") else 6.0 if v[0] == "wf_hut" else 1.5)
+		await _wait(6.0 if String(v[0]).begins_with("seam") else 1.9 if v[0] == "m_gust" else 8.0 if String(v[0]).begins_with("m_") else 6.0 if v[0] in ["wf_hut", "canyon_floor"] else 1.5)
 		await _shot(v[0])
 		if frames > 1 and String(v[0]).begins_with("m_"):  # (a clip: frames a twelfth of a second apart)
 			for k in frames:

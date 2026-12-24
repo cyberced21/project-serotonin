@@ -43,6 +43,7 @@ var _heights_size := Vector2i.ZERO
 ## You've been in the cave under mesa M (its frames go up on the board: canyon:cave). Saved.
 var cave_found := false
 var works: CanyonWorks
+var dressing: CanyonFloor  # the grass and stones on the floor
 ## How near (m) the cave's third point you must come to have found it.
 const CAVE_FOUND_NEAR := 3.0
 ## The basin in the world now, if there is one (Biome, Roads and the rest ask it where the canyon is).
@@ -104,6 +105,10 @@ func _ready() -> void:
 	works.name = "CanyonWorks"
 	works.basin = self
 	add_child(works)
+	dressing = CanyonFloor.new()
+	dressing.name = "CanyonFloor"
+	dressing.basin = self
+	add_child(dressing)
 	print("QuarryBasin: built in %d ms (heights %d, generator %d, hole %d, rest %d; %d terrain vertices cut, %d boulders, %d things put away)" % [
 		Time.get_ticks_msec() - t0, t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_msec() - t3, holes, boulders, put_away])
 
@@ -235,9 +240,6 @@ func _build() -> void:
 	_tune(t)
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
-	for a in OS.get_cmdline_user_args():  # TRIAL (the pick page)
-		if a.begins_with("--canyon-look="):
-			mat.set_shader_parameter("look", int(a.get_slice("=", 1)))
 	ground_mat = mat
 	t.material = mat
 	t.set_meta("voxel_rock", self)
@@ -334,6 +336,14 @@ func _grow_box(box: AABB) -> void:
 	print("QuarryBasin: cave crystals grown in %d ms" % (Time.get_ticks_msec() - t0))
 
 
+## A bite: the grass and stones on it go too.
+func _paint_fresh(spheres: Array[Vector4]) -> void:
+	super._paint_fresh(spheres)
+	if dressing:
+		for s in spheres:
+			dressing.clear(to_global(Vector3(s.x, s.y, s.z)), s.w + 0.25)
+
+
 func _hold() -> void:
 	_held = true
 	_player.process_mode = Node.PROCESS_MODE_DISABLED
@@ -417,6 +427,7 @@ func _dress_rim() -> void:
 			var sc := rng.randf_range(0.9, 1.7)
 			var basis := Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))).scaled(Vector3.ONE * sc)
 			xforms[k].append(Transform3D(basis, Vector3(p.x, g - 0.35 * sc, p.y)))
+	var rock := CanyonFloor.stone_material()  # (loose rock of the canyon's own)
 	for k in meshes.size():
 		if xforms[k].is_empty():
 			continue
@@ -429,6 +440,7 @@ func _dress_rim() -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "RimBoulders%d" % k
 		mmi.multimesh = mm
+		mmi.material_override = rock
 		add_child(mmi)
 		mmi.global_transform = Transform3D.IDENTITY
 		boulders += xforms[k].size()

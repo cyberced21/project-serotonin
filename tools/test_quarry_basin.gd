@@ -118,6 +118,20 @@ func _run() -> void:
 		await _settle(3)
 		_check(basin.call("material_at", spot) == -1, "and leaves a hole")
 
+	# the grass and stones on the floor (CanyonFloor): a bite takes what stood on it
+	var bare := Vector3.INF
+	var tf := Time.get_ticks_msec()
+	while bare == Vector3.INF and Time.get_ticks_msec() - tf < 20000:
+		await process_frame
+		bare = _nearest_standing(player.global_position)
+	_check(bare != Vector3.INF, "grass and stones lie on the canyon's floor (%d)" % int(basin.get("dressing").get("laid")))
+	if bare != Vector3.INF:
+		var over := bare + Vector3.UP * 1.5
+		var down := _ray(over, Vector3.DOWN, 3.0)
+		var stood := _standing_near(bare, 0.3)
+		_check(not down.is_empty() and basin.call("dig", _info(down, over)), "a bite where one stands (%d there)" % stood)
+		_check(stood > 0 and _standing_near(bare, 0.3) == 0, "and it's gone with the ground")
+
 	# dig down onto a copper vein and pry it loose
 	var chunks := await _pry_a_vein(gen)
 	_check(chunks > 0, "dug down to a vein and pried ore loose (%d chunks, drops %s)" % [chunks, basin.get("drops")])
@@ -141,6 +155,22 @@ func _run() -> void:
 				and Time.get_ticks_msec() - t0 < 15000:
 			await process_frame
 		_check(basin.call("material_at", spot) == -1, "after a save and reload the hole is still there")
+	if bare != Vector3.INF:
+		var cells: Dictionary = basin.get("dressing").get("_cells")
+		var key := Vector2i(floori(bare.x / 8.0), floori(bare.z / 8.0))
+		var tc := Time.get_ticks_msec()
+		while not cells.has(key) and Time.get_ticks_msec() - tc < 20000:
+			await process_frame
+		var floating := 0
+		var beside := 0
+		for p in _standing():
+			if p.distance_to(bare) < 1.5:
+				beside += 1
+				var foot := _ray(p + Vector3.UP * 0.5, Vector3.DOWN, 4.0)
+				if foot.is_empty() or (foot["position"] as Vector3).y < p.y - 0.25:
+					floating += 1
+		_check(cells.has(key), "its square is laid again after the reload")
+		_check(floating == 0, "with nothing floating over the hole (%d within 1.5 m, %d floating)" % [beside, floating])
 	_check((basin.get("lamps") as Array).size() == 1, "and the lamp")
 	_check(int(basin.get("digs")) == digs, "and the dig count (%d)" % int(basin.get("digs")))
 	_check(ground.call("voxels_at", player.global_position) == basin, "you're back in the basin (%s)" % player.global_position)
@@ -160,6 +190,29 @@ func _run() -> void:
 	else:
 		_check(false, "the map got built")
 	_finish()
+
+
+## Everything CanyonFloor has standing, in the world.
+func _standing() -> PackedVector3Array:
+	return (basin.get("dressing") as Node).call("standing")
+
+
+func _standing_near(at: Vector3, r: float) -> int:
+	var n := 0
+	for p in _standing():
+		n += int(p.distance_to(at) < r)
+	return n
+
+
+## The one nearest `from`, within 12 m, else INF.
+func _nearest_standing(from: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var near := 12.0
+	for p in _standing():
+		if p.distance_to(from) < near:
+			near = p.distance_to(from)
+			best = p
+	return best
 
 
 func _load_world(fresh: bool) -> void:

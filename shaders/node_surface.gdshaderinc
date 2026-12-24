@@ -71,6 +71,23 @@ uniform vec3 moss_color : source_color = vec3(0.2, 0.32, 0.1);
 uniform vec3 snow_color : source_color = vec3(0.9, 0.94, 1.0);
 uniform vec3 dust_color : source_color = vec3(0.8, 0.74, 0.64);
 #ifdef ROCK
+// Stone faces wear the canyon's photo-scanned rock (plans/canyon-look.md, tools/make_canyon_photo.py),
+// projected from three sides in the mesh's own space, so it stays put on pieces that break off. The
+// palette still says which colour the stone is; ore faces are packed with grains of their mineral.
+#include "res://shaders/ore_look.gdshaderinc"
+global uniform sampler2DArray canyon_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2DArray canyon_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform int photo_slice = 2;        // (granite)
+uniform float photo_metres = 1.5;   // how wide the photo is drawn
+uniform float photo_bump = 0.8;
+uniform float photo_own = 0.0;      // 1: the photo's own colour, not the palette's
+// each slice's mean colour (linear), as make_canyon_photo.py prints them
+const vec3 PHOTO_MEAN[5] = vec3[](vec3(0.334, 0.208, 0.104), vec3(0.399, 0.334, 0.267),
+		vec3(0.298, 0.267, 0.231), vec3(0.011, 0.008, 0.005), vec3(0.298, 0.22, 0.148));
+const vec3 STONE_TONE = vec3(0.2, 0.182, 0.158);  // the evened-out grey of a rock
+const vec3 VERDIGRIS = vec3(0.1, 0.24, 0.17);
+const vec3 CRYSTAL_BLUE = vec3(0.14, 0.42, 0.75);  // (as OreCrystals' crystal)
+varying flat mat3 v_to_view;  // (the mesh's space to the camera's, for the bumps)
 // A rock's weathered skin pulled toward the ground's range, as the terrain's own rock is: the
 // darkest stone lifted (linear) and the colour greyed a little, so it sits in the grass instead
 // of standing out of it like a cut-out. Ore and fresh breaks stay as made.
@@ -158,6 +175,7 @@ void vertex() {
 	v_local_y = VERTEX.y;
 #ifdef ROCK
 	v_shade = COLOR;
+	v_to_view = mat3(normalize(MODELVIEW_MATRIX[0].xyz), normalize(MODELVIEW_MATRIX[1].xyz), normalize(MODELVIEW_MATRIX[2].xyz));
 	int piece = int(UV2.x + 0.5) - 1;
 	bool gone = false;
 	if (use_crumbs) {
@@ -280,6 +298,29 @@ vec3 tree_rings(float rp, float n) {
 }
 #endif
 
+#ifdef ROCK
+// The photo at `p` (mesh space, m): colour and height, and the surface's tilt in mesh space.
+vec4 rock_photo(float slice, vec3 p, vec3 n, out vec3 tilt) {
+	vec3 w = max(pow(abs(normalize(n)), vec3(5.0)) - 0.02, vec3(0.0));
+	w /= w.x + w.y + w.z;
+	vec3 q = p / photo_metres;
+	vec3 ux = vec3(q.z, -q.y, slice);
+	vec3 uy = vec3(q.x, q.z, slice);
+	vec3 uz = vec3(q.x, -q.y, slice);
+	vec2 nx = texture(canyon_normal, ux).rg * 2.0 - 1.0;
+	vec2 ny = texture(canyon_normal, uy).rg * 2.0 - 1.0;
+	vec2 nz = texture(canyon_normal, uz).rg * 2.0 - 1.0;
+	tilt = w.x * vec3(0.0, nx.y, nx.x) + w.y * vec3(ny.x, 0.0, -ny.y) + w.z * vec3(nz.x, nz.y, 0.0);
+	return texture(canyon_albedo, ux) * w.x + texture(canyon_albedo, uy) * w.y + texture(canyon_albedo, uz) * w.z;
+}
+
+// Which ore a palette swatch is (its ore row): 4 coal, 5 copper, 6 iron, 7 gold, 8 crystal.
+int ore_of(vec2 uv) {
+	int c = int(floor(uv.x * 8.0));
+	return c < 2 ? 5 : c < 4 ? 6 : c == 4 ? 7 : c == 5 ? 4 : 8;
+}
+#endif
+
 #ifndef ROCK
 // A normal map's normal (OpenGL, xy only) turned into view space with no tangents in the mesh (a
 // carved trunk has none): the way the UVs run across the pixel gives them. UV.y runs down the
@@ -366,7 +407,48 @@ void fragment() {
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 #elif defined(ROCK)
-	base *= detail_layer < 0 ? DETAIL(UV) : DETAIL_LAYER(detail_layer);
+	int row = photo_own > 0.5 ? 0 : int(floor(UV.y * 8.0));  // (its own colour: any model, whatever its UVs)
+	vec3 tilt = vec3(0.0);
+	vec4 stone = vec4(1.0);
+	vec3 ore_gleam = vec3(0.0, 0.5, 0.0);  // (ore from grains: how much, its roughness, its metal)
+	int column = int(floor(UV.x * 8.0));
+	bool crystal = (row == 1 && ore_of(UV) == 8) || (row == 6 && column >= 6);
+	if (row != 5 && (row != 6 || crystal)) {  // (all but metal and paint)
+		stone = rock_photo(float(photo_slice), v_detail_pos, v_detail_nrm, tilt);
+		vec3 grit = stone.rgb / PHOTO_MEAN[photo_slice];
+		if (row == 3 || (row == 4 && column == 6)) {
+			// verdigris bled out of the copper (leaves row), or moss: uneven, thin over the stone's high points
+			float n = theme_noise(v_world * 9.0) * 0.6 + theme_noise(v_world * 31.0) * 0.4;
+			vec3 stain = row == 3 ? VERDIGRIS * grit : mix(base, moss_color, 0.6);
+			float bare = smoothstep(0.42, 0.6, stone.a * 0.5 + theme_noise(v_world * 5.0) * 0.5);
+			base = mix(stain * (0.5 + 0.9 * n), STONE_TONE * grit, bare * 0.85);
+		} else if (row != 1 && !crystal) {
+			// (the models paint each face its own shade: evened out, or the faces show as a patchwork)
+			if (row == 0 || row == 4) {
+				base = mix(base, STONE_TONE * albedo.rgb, 0.8);
+			} else if (row == 2) {  // (iron and gold rocks borrow the wood row's browns)
+				base = mix(vec3(dot(base, vec3(0.299, 0.587, 0.114))) + vec3(0.05, 0.035, 0.025), base, 0.55);
+			} else if (row == 7 && column < 5) {  // (coal's shale: dark, without the palette's lavender)
+				base = vec3(dot(base, vec3(0.299, 0.587, 0.114))) * vec3(0.5, 0.48, 0.47);
+			}
+			base = mix(base * grit, stone.rgb * albedo.rgb, photo_own);
+		} else if (crystal) {
+			// a crystal's face: clear, with veils and healed cracks hanging behind it
+			base = mix(base, CRYSTAL_BLUE, 0.75);
+			float veil = noise3(v_detail_pos * vec3(9.0, 4.0, 9.0)) * 0.6 + noise3(v_detail_pos * 21.0 + 5.0) * 0.4;
+			float crack = smoothstep(0.93, 0.99, 1.0 - abs(noise3(v_detail_pos * 9.0 + 4.0) * 2.0 - 1.0));
+			base = mix(base * 0.45, mix(base, vec3(1.0), 0.45), clamp(smoothstep(0.2, 0.9, veil) * 0.6 + crack * 0.2 + rim * 0.5, 0.0, 1.0));
+			tilt *= 0.12;
+			ore_gleam = vec3(1.0, 0.1, 0.0);
+		} else {
+			Grains o = ore_grains(ore_of(UV), v_detail_pos, 0.35 + 0.5 * noise3(v_detail_pos * 5.0), stone.a, length(VERTEX));
+			base = mix(vec3(0.07, 0.06, 0.052) * grit, o.col * albedo.rgb, o.cover);
+			tilt = tilt + o.lean * 0.45 * o.cover;
+			ore_gleam = vec3(1.0, mix(0.9, o.rough, o.cover), o.metal * o.cover);
+		}
+	} else {
+		base *= detail_layer < 0 ? DETAIL(UV) : DETAIL_LAYER(detail_layer);
+	}
 #else
 	if (!barked && !sawn) {
 		base *= detail_layer < 0 ? DETAIL(UV) : DETAIL_LAYER(detail_layer);
@@ -378,7 +460,7 @@ void fragment() {
 	// (baked as seen, sRGB: brought into linear like any colour, or the shading barely shows.
 	// Squared, near enough: pow(shade, 2.2) came out NaN on some pixels, which the glow smeared
 	// into big white blobs)
-	base *= mix(v_shade.rgb * v_shade.rgb, vec3(fresh_brightness), fresh);
+	base *= mix(mix(v_shade.rgb * v_shade.rgb, vec3(1.0), photo_own * 0.65), vec3(fresh_brightness), fresh);
 	if (fault_shadow.w > 0.0) {
 		float gap = 1.0 - smoothstep(fault_shadow.w * 0.5, fault_shadow.w, distance(v_world, fault_shadow.xyz));
 #ifdef WALL
@@ -387,7 +469,6 @@ void fragment() {
 #endif
 		base *= mix(1.0, 0.1, fresh * gap);
 	}
-	int row = int(floor(UV.y * 8.0));
 	float ore = float(row == 1 || row == 5);  // the palette's ore and metal rows glint
 #ifdef WALL
 	vec3 wall_glint = vec3(0.0);
@@ -400,14 +481,16 @@ void fragment() {
 		float fleck = step(0.8, theme_noise(v_panel * 16.0 + 4.0)) * halo;
 		vein = max(vein, fleck);
 		// on the weathered face the ore is dulled; a fresh break shows it bright; never one flat colour
-		float grain = theme_noise(v_panel * 9.0 + 2.0);
-		vec3 ore_c = texture(palette, ore_uv[kind]).rgb * mix(0.62, 1.12, fresh) * mix(0.72, 1.18, grain);
+		Grains o = ore_grains(ore_of(ore_uv[kind]), v_panel, 0.2 + 0.55 * noise3(v_panel * 3.5 + 8.0), stone.a, length(VERTEX));
+		vec3 ore_c = mix(vec3(0.07, 0.06, 0.052), o.col, o.cover) * mix(0.7, 1.15, fresh);
 		base = mix(base, ore_c, vein);
+		tilt = mix(tilt, tilt + o.lean * 0.45, vein * o.cover);
+		ore_gleam = mix(ore_gleam, vec3(1.0, mix(0.9, o.rough, o.cover), o.metal * o.cover), vein);
 		ore = max(ore, vein);
 		// glints: points of the vein catching the light as you move past them, so a seam reads
 		// even at the back of a dark alcove
 		float spark = smoothstep(0.86, 0.97, theme_noise(v_panel * 26.0 + VIEW * 2.5));
-		wall_glint = ore_c * spark * vein;
+		wall_glint = o.col * spark * vein;
 		row = vein > 0.5 ? 1 : row;  // (glows like the palette's ore row, below)
 	}
 #endif
@@ -418,6 +501,10 @@ void fragment() {
 	base *= mix(1.0, theme_b.w, ore);
 	ROUGHNESS = mix(mix(0.95, 0.4, wet), ore_roughness, ore);
 	METALLIC = ore * ore_metallic * theme_b.w;
+	ROUGHNESS = mix(ROUGHNESS, ore_gleam.y, ore_gleam.x);
+	METALLIC = mix(METALLIC, ore_gleam.z, ore_gleam.x);
+	vec3 bump = v_to_view * tilt * photo_bump;
+	NORMAL = normalize(NORMAL + bump - NORMAL * dot(bump, NORMAL));
 	SPECULAR = mix(mix(0.2, 0.45, wet), 0.5, ore);
 #else
 	// the palette's leaves row takes the leaves' colour; cut wood (the pale wood swatches the axe's

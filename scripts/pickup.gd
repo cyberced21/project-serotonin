@@ -21,6 +21,11 @@ extends RigidBody3D
 @export var model_scale := 0.9
 
 
+## Ore drops as a chunk of its mineral, as it comes out of a vein (OreCrystals' numbers), this much bigger.
+const ORE_CRYSTALS := preload("res://scripts/voxel_hill/ore_crystals.gd")
+const ORE_LOOKS: Dictionary[StringName, int] = {&"coal": 4, &"ore": 5, &"iron": 6, &"gold": 7, &"crystal": 8}
+const ORE_SCALE := 1.5
+
 var item: StringName = &"wood"
 ## The skill that dropped it: its long-reach perk (Perks) widens magnet_radius.
 var skill: StringName = &""
@@ -40,17 +45,28 @@ var _vel := Vector3.ZERO
 func _ready() -> void:
 	_reach = magnet_radius * (1.0 + Perks.bonus(skill, &"reach"))
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON  # flies on physics ticks
-	var scene := Items.model(item)
-	if scene:
+	var ore: int = ORE_LOOKS.get(item, -1)
+	var scene := Items.model(item) if ore < 0 else null
+	if scene or ore >= 0:
 		# the item itself, tumbling as the body bounces (rigid body rotation does the rest)
-		_model = scene.instantiate() as Node3D
+		if scene:
+			_model = scene.instantiate() as Node3D
+		else:
+			_model = Node3D.new()
+			var chunk := MeshInstance3D.new()
+			chunk.mesh = ORE_CRYSTALS.chunk(ore, posmod(hash(get_instance_id()), ORE_CRYSTALS.VARIANTS))
+			chunk.scale = Vector3.ONE * ORE_SCALE
+			_model.add_child(chunk)
 		add_child(_model)
 		_model.scale = Vector3.ONE * model_scale
 		var bounds := AABB()
 		var first := true
 		for m in _model.find_children("*", "MeshInstance3D", true, false):
 			var mesh := m as MeshInstance3D
-			PaletteMaterial.apply(mesh)
+			if scene:
+				PaletteMaterial.apply(mesh)
+				if item == &"stone":
+					mesh.material_override = PaletteMaterial.ROCK  # (the canyon's photo stone)
 			var box := global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
 			bounds = box if first else bounds.merge(box)
 			first = false

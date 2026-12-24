@@ -7,10 +7,10 @@ disp.jpg at 1k: E:/Godot/downloads/canyon-pick on the dev box. Get them from
 https://polyhaven.com/a/<name> (1K, JPG): all CC0.
 
 Writes, one 1024 px slice per rock, stacked top to bottom (imported as Texture2DArrays, the globals
-canyon_albedo and canyon_normal that shaders/voxel_hill.gdshader reads):
+canyon_albedo and canyon_normal that shaders/voxel_hill.gdshader and node_surface.gdshaderinc read):
   art/textures/canyon_albedo.png  RGB = colour, A = height (the displacement map)
   art/textures/canyon_normal.png  RG = the OpenGL normal's right and up, B = 0.5
-and prints each slice's mean colour (linear), for the shader's ROCK_MEAN.
+and prints each slice's mean colour (linear), for node_surface's PHOTO_MEAN.
 """
 import os
 import sys
@@ -18,13 +18,11 @@ import sys
 from PIL import Image, ImageOps
 
 SLICES = [
-    "cliff_side",            # 0 sandstone A: red layered cliff
-    "marble_cliff_03",       # 1 sandstone B: golden slabs
-    "worn_rock_natural_01",  # 2 sandstone C: buff rock, under painted bands
-    "rock_boulder_dry",      # 3 limestone
-    "marble_cliff_05",       # 4 granite
-    "dark_rock",             # 5 the veins' host rock
-    "rocky_trail",           # 6 the floor and ledges: sand and stones
+    "marble_cliff_03",       # 0 sandstone: golden slabs
+    "rock_boulder_dry",      # 1 limestone
+    "marble_cliff_05",       # 2 granite
+    "dark_rock",             # 3 the veins' host rock
+    "rocky_trail",           # 4 the floor and ledges: sand and stones
 ]
 SIZE = 1024
 OUT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "art", "textures"))

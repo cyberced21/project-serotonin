@@ -222,9 +222,6 @@ func _build() -> void:
 	t.max_view_distance = 1024
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
-	for a in OS.get_cmdline_user_args():  # TRIAL (the pick page)
-		if a.begins_with("--canyon-look="):
-			mat.set_shader_parameter("look", int(a.get_slice("=", 1)))
 	ground_mat = mat
 	terrain.material_override = mat
 	terrain.set_meta("voxel_rock", self)
@@ -601,7 +598,7 @@ func _dig_effects(info: HitInfo, r: float, layer: int, dug: Dictionary) -> void:
 		while _stone_dug[k] >= per:
 			_stone_dug[k] -= per
 			var item: StringName = LAYERS[k]["item"]
-			_drop(item, _slide_feet(info) if last_slide else at + info.normal * 0.25, info, dropped, k if k >= FIRST_ORE else -1)
+			_drop(item, _slide_feet(info) if last_slide else at + info.normal * 0.25, info, dropped)
 			dropped += 1
 			drops[item] = drops.get(item, 0) + 1
 			if item == &"stone":
@@ -718,14 +715,14 @@ func _pry(info: HitInfo, inside: Vector3, layer: int) -> bool:
 	if randf() < Village.stat(&"mine_ore"):
 		n += 1
 	for i in n:
-		_drop(item, at + info.normal * 0.25, info, i, layer)
+		_drop(item, at + info.normal * 0.25, info, i)
 		drops[item] = drops.get(item, 0) + 1
 	if gem != Vector3i.MAX:  # (Gem eye: pried on the glint)
 		gems += 1
 		if _in_granite(inside):
 			Trophies.found(&"geode", at)
 		else:
-			_drop(&"crystal", at + info.normal * 0.25, info, n, CRYSTAL)
+			_drop(&"crystal", at + info.normal * 0.25, info, n)
 			drops[&"crystal"] = drops.get(&"crystal", 0) + 1
 	elif item in Trophies.GEODE_ORES and randf() < Trophies.GEODE_CHANCE * finds():
 		Trophies.found(&"geode", at)
@@ -886,19 +883,6 @@ func _shake_clusters(c: Vector3, r: float, crack: float) -> void:
 		t.tween_property(mi, "position", home, 0.08)
 
 
-## A dropped ore looks like the chunk it came out as (the pickup's own model hidden).
-func _chunk_look(p: Node, ore: int) -> void:
-	var model: Node3D = p.get("_model")
-	if model == null:
-		return
-	for m in model.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).visible = false
-	var mi := MeshInstance3D.new()
-	mi.mesh = ORE_CRYSTALS.chunk(ore, randi() % ORE_CRYSTALS.VARIANTS)
-	mi.scale = Vector3.ONE * 1.5
-	model.add_child(mi)
-
-
 # --- the XP tally ------------------------------------------------------------------------------
 # Digging fast made a "+N" per bite, drawn over everything at a size fixed in the world: in a
 # tunnel a wall of huge numbers right in front of you. Instead one number that counts up while
@@ -983,14 +967,12 @@ static func ore_pitch(ore: int) -> float:
 	return 0.85 + 0.07 * float(maxi(ore - FIRST_ORE, 0))
 
 
-func _drop(item: StringName, at: Vector3, info: HitInfo, i: int, ore := -1) -> void:
+func _drop(item: StringName, at: Vector3, info: HitInfo, i: int) -> void:
 	var p := PICKUP_SCENE.instantiate()
 	p.item = item
 	p.skill = &"mining"
 	p.icon = Items.icon(item)
 	add_child(p)
-	if ore >= FIRST_ORE:
-		_chunk_look(p, ore)
 	var vel := -info.away() * randf_range(1.0, 2.0) + Vector3.UP * randf_range(2.5, 3.5) \
 		+ Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.6
 	p.launch(at, vel, 0.05 + i * 0.08)
