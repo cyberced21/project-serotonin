@@ -44,7 +44,7 @@ shots: steep faces now show their sandstone (soil thins on slopes), a speckle wh
 grass (layer indices now `flat` in the shader), the meadow's edge (flat strips in the hill's own
 grass), and the ground loading only ~64 m round you (view distance now covers the whole hill).
 
-Sandstone look picked 2026-12-17 from six on a page (`tools/voxel_hill_sand.gd`, shots in
+Sandstone look picked 2026-12-17 from six on a page (tool removed: plans/canyon-look.md; `voxel_hill_sand.gd`, shots in
 `docs/images/voxel_hill/sand/`): style 5, painted stripes (bands of cream, ochre and rust). The
 "brick courses" were mostly grass colour bleeding into bare rock along the voxel grid, now fixed.
 
@@ -99,7 +99,7 @@ the cave when you went in under it (he now also catches up when you're 2.5 m abo
 Look notes: lantern glass reads white; the cave is plain round tubes of facets; the copper's
 green and brown is clear, gold glints well in the dark.
 
-Cave rock look picked 2026-12-17 from six on a page (`tools/voxel_hill_rock.gd`, shots in
+Cave rock look picked 2026-12-17 from six on a page (tool removed: plans/canyon-look.md; `voxel_hill_rock.gd`, shots in
 `docs/images/voxel_hill/rock/`; the user found the cave a good start but wanted more texture):
 style 3, rough (`rock_style` in the shader: a bumpy, pitted limestone and granite face that
 catches the lamp light, tone mottled, over the big facets). Others kept in the shader: chipped,
