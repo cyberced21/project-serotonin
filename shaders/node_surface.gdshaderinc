@@ -455,4 +455,10 @@ void fragment() {
 #ifdef WALL
 	EMISSION += wall_glint;
 #endif
+	// A leaf or twig far off can come out with no direction at all (its normal cancels to nothing, or
+	// NaN). Direct light hides that, but global illumination turns the pixel infinite, and the bloom
+	// smears it into a blinding white ball. Face it at you instead. (tools/glare_probe.gd)
+	if (!(dot(NORMAL, NORMAL) > 0.0001)) {
+		NORMAL = VIEW;
+	}
 }

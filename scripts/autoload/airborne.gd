@@ -25,6 +25,8 @@ const LEAVES := [90, 10.0, 0.16, 0.9, [Color(0.5, 0.66, 0.22), Color(0.86, 0.74,
 ## Seed fluff (phase 4): by day, over meadow, grass and crops near you: how many in the air at
 ## once, how big (m), how long each drifts (s).
 const FLUFF := [34, 0.14, 14.0]
+## Its colour with the sun low (white at noon).
+const FLUFF_LOW_SUN := Color(0.62, 0.5, 0.42)
 ## The box round you they float in (m), and the hours they're about.
 const POLLEN_BOX := Vector3(18.0, 3.0, 18.0)
 const POLLEN_HOURS := Vector2(8.0, 19.5)
@@ -172,6 +174,9 @@ func _pollen(at: Vector3) -> void:
 		p.global_position = at + Vector3(0, POLLEN_BOX.y * 0.5 - 0.3, 0)
 		p.emitting = on and p.amount > 1
 		p.gravity = Vector3(w.x * 0.5, 0.02, w.z * 0.5)
+		# unlit, so it's dimmed by hand as the sun gets low, or it glows like a lamp at sunset
+		var mat := (p.mesh as QuadMesh).material as StandardMaterial3D
+		mat.albedo_color = FLUFF_LOW_SUN.lerp(Color.WHITE, smoothstep(0.05, 0.6, DayNight.sun_height()))
 
 
 ## Snow: up the peak and round the tarn, falling and blowing hard on the wind, thicker in a gust.
@@ -216,6 +221,10 @@ func _make_pollen(amount: int, size: float, colour: Color, life: float, glint: b
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_texture = _soft_dot()  # (round and soft, not a square)
+	# (one drifting right past your eyes isn't a white ball in your face: it fades out close up)
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = 0.8
+	mat.distance_fade_max_distance = 3.0
 	if glint:  # (a warm speck catching the sun: a soft round glow)
 		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	q.material = mat
