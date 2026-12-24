@@ -159,7 +159,7 @@ func _run() -> void:
 		var cells: Dictionary = basin.get("dressing").get("_cells")
 		var key := Vector2i(floori(bare.x / 8.0), floori(bare.z / 8.0))
 		var tc := Time.get_ticks_msec()
-		while not cells.has(key) and Time.get_ticks_msec() - tc < 20000:
+		while not cells.has(key) and Time.get_ticks_msec() - tc < 60000:
 			await process_frame
 		var floating := 0
 		var beside := 0

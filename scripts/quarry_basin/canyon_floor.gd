@@ -5,12 +5,11 @@ extends Node3D
 ## the canyon's own rock where it's bare, thicker under the walls. Seeded: the same every visit.
 ##
 ## The ground can be dug, so it's laid square by square (CELL m) once that square's voxels are loaded
-## and you're near, a little each frame, only where the ground is still as it was; a bite takes what
+## and you're near, only where the ground is still as it was; a bite takes what
 ## stood on it (clear()). Looks only: nothing to bump into. Follows GraphicsSettings (grass_density,
 ## foliage_distance).
 
 const CELL := 8
-const BUDGET_USEC := 1500
 const SEED := 4117
 ## Per m², and how far (m) each is drawn.
 const GRASS_PER_M2 := 10.0
@@ -54,6 +53,7 @@ var _cells: Dictionary[Vector2i, Array] = {}  # -> its MultiMeshInstance3Ds
 var _stand: Dictionary[MultiMeshInstance3D, Array] = {}
 var _reach := 0.0
 var _laying := false
+var _task := -1
 var _rest_till := 0  # (process frame)
 var _round := 0  # (goes up when it all starts over: a square half laid is dropped)
 var _bites: Array[Vector4] = []  # taken while a square was being laid
@@ -148,18 +148,14 @@ func _drop_far(here: Vector2) -> void:
 			_todo.append(key)
 
 
-## Lays one square, over as many frames as it needs; false: its ground isn't loaded yet.
+## Lays one square, worked out on another thread; false: its ground isn't loaded yet.
 func _lay(key: Vector2i) -> bool:
-	var round_ := _round
-	var start := Time.get_ticks_usec()
 	var corner := Vector2(key * CELL)
 	if basin.edge(corner.x + CELL * 0.5, corner.y + CELL * 0.5) < -CELL:
 		return true  # (out past the rim)
-	# what's worked out once a metre: height, how green, may anything lie there
+	# its heights, once a metre, and a copy of its voxels
 	var n := CELL + 1
 	var hs := PackedFloat32Array()
-	var greens := PackedFloat32Array()
-	var ok := PackedByteArray()
 	var low := INF
 	var high := -INF
 	for z in n:
@@ -168,35 +164,73 @@ func _lay(key: Vector2i) -> bool:
 			hs.append(h)
 			low = minf(low, h)
 			high = maxf(high, h)
-	var box := AABB(Vector3(corner.x, low - 1.5, corner.y), Vector3(CELL, high - low + 3.0, CELL))
-	var local := AABB(basin.to_local(box.position) / basin.voxel, box.size / basin.voxel)
-	if not (basin.get("_tool") as VoxelTool).is_area_editable(AABB(local.position.floor(), local.size.ceil())):
+	var tool := basin.get("_tool") as VoxelTool
+	var from := Vector3i((basin.to_local(Vector3(corner.x, low - 1.0, corner.y)) / basin.voxel).floor())
+	var size := Vector3i((Vector3(CELL, high - low + 1.5, CELL) / basin.voxel).ceil()) + Vector3i.ONE * 2
+	if not tool.is_area_editable(AABB(from, size)):
 		return false
-	for z in n:
-		for x in n:
-			var at := Vector3(corner.x + x, hs[z * n + x], corner.y + z)
-			greens.append(patches(at.x, at.z))
-			ok.append(int(basin.edge(at.x, at.z) > FROM_RIM and not _kept(at.x, at.z)
-				and (_gen.call("ramp_at", at.x, at.z) as Vector2).x > float(_gen.get("RAMP_HALF")) + FROM_RAMP))
-			if Time.get_ticks_usec() - start > BUDGET_USEC:
-				await _next_frame
-				if round_ != _round or not is_inside_tree():
-					return true
-				start = Time.get_ticks_usec()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([SEED, key])
+	var voxels := VoxelBuffer.new()
+	voxels.create(size.x, size.y, size.z)
+	tool.copy(from, voxels, 1 << VoxelBuffer.CHANNEL_SDF)
 	var centre := Vector3(corner.x + CELL * 0.5, (low + high) * 0.5, corner.y + CELL * 0.5)
+	var tufts := int(GRASS_PER_M2 * float(GraphicsSettings.get_value(&"grass_density")) * CELL * CELL)
 	var stand: Array[Array] = []
+	var buffers: Array[PackedFloat32Array] = []
 	for k in _kinds:
 		stand.append([] as Array[Transform3D])
-	var tufts := int(GRASS_PER_M2 * float(GraphicsSettings.get_value(&"grass_density")) * CELL * CELL)
+		buffers.append(PackedFloat32Array())
+	var round_ := _round
+	_task = WorkerThreadPool.add_task(_work_out.bind(key, hs, voxels, from, centre, tufts, stand, buffers))
+	while not WorkerThreadPool.is_task_completed(_task):
+		await _next_frame
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	if round_ != _round:
+		return true
+	var made: Array = []
+	var reach: float = GraphicsSettings.get_value(&"foliage_distance")
+	for k in _kinds.size():
+		if stand[k].is_empty():
+			continue
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = _multimesh(_kinds[k]["mesh"], stand[k].size(), k == 0, buffers[k])
+		mmi.material_override = _kinds[k]["material"]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if k == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mmi.visibility_range_end = float(_kinds[k]["far"]) * reach + (CELL if k == 0 else 0)  # (the blades fade themselves)
+		if k > 0:
+			mmi.visibility_range_end_margin = 6.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		mmi.set_meta(&"grass", k == 0)
+		add_child(mmi)
+		mmi.global_position = centre
+		laid += stand[k].size()
+		made.append(mmi)
+		_stand[mmi] = stand[k]
+	_cells[key] = made
+	for b: Vector4 in _bites.duplicate():
+		clear(Vector3(b.x, b.y, b.z), b.w)
+	return true
+
+
+## On another thread: what stands where in a square (`stand`, a list per kind, from `centre`), and
+## the same as the renderer takes it (`buffers`). Reads only what's fixed: the generator's grids.
+func _work_out(key: Vector2i, hs: PackedFloat32Array, voxels: VoxelBuffer, from: Vector3i, centre: Vector3,
+		tufts: int, stand: Array[Array], buffers: Array[PackedFloat32Array]) -> void:
+	var corner := Vector2(key * CELL)
+	var n := CELL + 1
+	# once a metre: how green, may anything lie there
+	var greens := PackedFloat32Array()
+	var ok := PackedByteArray()
+	for z in n:
+		for x in n:
+			var at := corner + Vector2(x, z)
+			greens.append(patches(at.x, at.y))
+			ok.append(int(basin.edge(at.x, at.y) > FROM_RIM and not _kept(at.x, at.y)
+				and (_gen.call("ramp_at", at.x, at.y) as Vector2).x > float(_gen.get("RAMP_HALF")) + FROM_RAMP))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([SEED, key])
 	var stones := int(STONES_PER_M2 * CELL * CELL)
 	for i in stones + tufts:  # (the stones first: the same ones whatever the grass setting)
-		if i % 32 == 0 and Time.get_ticks_usec() - start > BUDGET_USEC:
-			await _next_frame
-			if round_ != _round or not is_inside_tree():
-				return true
-			start = Time.get_ticks_usec()
 		var grass := i >= stones
 		var fx := rng.randf() * CELL
 		var fz := rng.randf() * CELL
@@ -226,50 +260,57 @@ func _lay(key: Vector2i) -> bool:
 				k += 1
 			s = lerpf(_kinds[k]["from"], _kinds[k]["to"], size * size)
 		var y := lerpf(lerpf(hs[a], hs[a + 1], tx), lerpf(hs[a + n], hs[a + n + 1], tx), tz)
-		if basin.sdf_at(Vector3(corner.x + fx, y - PROBE, corner.y + fz)) >= 0.0:
+		if not _solid(voxels, Vector3(corner.x + fx, y - PROBE, corner.y + fz) / basin.voxel - Vector3(from)):
 			continue  # (dug away)
 		var turn := Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, yaw)
 		stand[k].append(Transform3D(turn.scaled(Vector3.ONE * s),
 			Vector3(corner.x + fx, y, corner.y + fz) - centre - up * (0.02 if grass else -0.03 * s)))
-	var made: Array = []
-	var reach: float = GraphicsSettings.get_value(&"foliage_distance")
-	for k in _kinds.size():
-		if stand[k].is_empty():
-			continue
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = _multimesh(_kinds[k]["mesh"], stand[k], k == 0, centre)
-		mmi.material_override = _kinds[k]["material"]
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if k == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		mmi.visibility_range_end = float(_kinds[k]["far"]) * reach + (CELL if k == 0 else 0)  # (the blades fade themselves)
-		if k > 0:
-			mmi.visibility_range_end_margin = 6.0
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		mmi.set_meta(&"grass", k == 0)
-		add_child(mmi)
-		mmi.global_position = centre
-		laid += stand[k].size()
-		made.append(mmi)
-		_stand[mmi] = stand[k]
-	_cells[key] = made
-	for b: Vector4 in _bites.duplicate():
-		clear(Vector3(b.x, b.y, b.z), b.w)
-	return true
+	for k in stand.size():
+		buffers[k] = _buffer(stand[k], k == 0, centre)
 
 
-## `grass`: each clump its own green, from its place (so a bite nearby doesn't recolour the rest).
-static func _multimesh(mesh: Mesh, stand: Array[Transform3D], grass: bool, centre: Vector3) -> MultiMesh:
+## The copied ground at `g` (in voxels from the copy's corner) is rock, blended between voxels.
+static func _solid(voxels: VoxelBuffer, g: Vector3) -> bool:
+	var lo := Vector3i(g.floor())
+	var f := g - Vector3(lo)
+	var s := 0.0
+	for i in 8:
+		var o := Vector3i(i & 1, (i >> 1) & 1, (i >> 2) & 1)
+		var w := (f.x if o.x else 1.0 - f.x) * (f.y if o.y else 1.0 - f.y) * (f.z if o.z else 1.0 - f.z)
+		s += voxels.get_voxel_f(lo.x + o.x, lo.y + o.y, lo.z + o.z, VoxelBuffer.CHANNEL_SDF) * w
+	return s < 0.0
+
+
+## `stand` as a MultiMesh's buffer. `grass`: each clump its own green, from its place (so a bite
+## nearby doesn't recolour the rest).
+static func _buffer(stand: Array, grass: bool, centre: Vector3) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for t: Transform3D in stand:
+		var b := t.basis
+		out.append_array([b.x.x, b.y.x, b.z.x, t.origin.x, b.x.y, b.y.y, b.z.y, t.origin.y, b.x.z, b.y.z, b.z.z, t.origin.z])
+		if grass:
+			var at := t.origin + centre
+			var tint := fposmod(sin(snappedf(at.x, 0.01) * 12.9898 + snappedf(at.z, 0.01) * 78.233) * 43758.5453, 1.0)
+			var c := (GRASS_COLOR.lerp(GRASS_DRY, tint * tint) * (1.12 + 0.25 * tint)).srgb_to_linear()
+			out.append_array([c.r, c.g, c.b, 1.0])
+	return out
+
+
+static func _multimesh(mesh: Mesh, count: int, grass: bool, buffer: PackedFloat32Array) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = grass
 	mm.mesh = mesh
-	mm.instance_count = stand.size()
-	for i in stand.size():
-		mm.set_instance_transform(i, stand[i])
-		if grass:
-			var at := stand[i].origin + centre
-			var tint := fposmod(sin(snappedf(at.x, 0.01) * 12.9898 + snappedf(at.z, 0.01) * 78.233) * 43758.5453, 1.0)
-			mm.set_instance_color(i, (GRASS_COLOR.lerp(GRASS_DRY, tint * tint) * (1.12 + 0.25 * tint)).srgb_to_linear())
+	mm.instance_count = count
+	if count > 0:
+		mm.buffer = buffer
 	return mm
+
+
+func _exit_tree() -> void:
+	if _task >= 0:  # (it reads the basin: let it finish first)
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 ## A bite taken at `at` (world), `r` m round: whatever stood on it goes.
@@ -289,7 +330,8 @@ func clear(at: Vector3, r: float) -> void:
 				if stand.size() < stood.size():
 					laid -= stood.size() - stand.size()
 					_stand[mmi] = stand
-					mmi.multimesh = _multimesh(mmi.multimesh.mesh, stand, mmi.get_meta(&"grass"), mmi.global_position)
+					mmi.multimesh = _multimesh(mmi.multimesh.mesh, stand.size(), mmi.get_meta(&"grass"),
+						_buffer(stand, mmi.get_meta(&"grass"), mmi.global_position))
 
 
 func _kept(x: float, z: float) -> bool:
