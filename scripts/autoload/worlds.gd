@@ -33,6 +33,8 @@ var current := ""
 var current_meta: Dictionary = {}
 ## True when the command line names a world: the menu skips its backdrop (it'd be gone next frame).
 var skip_menu := false
+## True from enter() until its loading screen starts to fade: you're not in the world yet.
+var entering := false
 var _session_start := 0  # ticks (ms) when playtime was last banked
 
 
@@ -171,6 +173,30 @@ func play(id: String, show_around := false) -> void:
 	Tutorial.start_next = false
 	_session_start = Time.get_ticks_msec()
 	get_tree().change_scene_to_file(CLASSIC_SCENE)
+
+
+## play() behind a loading screen: how the menus go into a world. (Tools, tests and the command line
+## call play() itself, which changes the scene at once.)
+func enter(id: String, show_around := false) -> void:
+	if entering:
+		return
+	var m := meta(id)
+	if m.is_empty():
+		play(id)  # (says so)
+		return
+	entering = true
+	var screen := LoadingScreen.new(m.get("name", id))
+	get_tree().root.add_child(screen)
+	var paths: Array[String] = [CLASSIC_SCENE]
+	if Maps.current() != Maps.DEFAULT:
+		paths.append(Maps.path("scene"))  # (LayoutAnchors swaps it in as the scene comes up)
+	var held := await screen.load_scenes(paths)
+	await screen.before_set_up()
+	play(id, show_around)
+	await screen.world_ready()
+	held.clear()
+	entering = false
+	screen.let_go()
 
 
 ## Hearthvale from the start (its save wiped), then play it: for tools and benches, which run

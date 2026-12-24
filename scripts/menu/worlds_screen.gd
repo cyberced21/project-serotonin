@@ -177,7 +177,7 @@ func _select(id: String) -> void:
 
 func _on_play() -> void:
 	if not _selected.is_empty():
-		Worlds.play(_selected, _show_around.visible and _show_around.button_pressed)
+		Worlds.enter(_selected, _show_around.visible and _show_around.button_pressed)
 
 
 func _on_delete() -> void:

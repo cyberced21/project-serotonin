@@ -207,7 +207,7 @@ func _process(delta: float) -> void:
 			_elder.queue_free()
 			_elder = null
 		return
-	if not active:
+	if not active or Worlds.entering:  # (he's not to start before you can see him)
 		return
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var scene := get_tree().current_scene as Node3D
