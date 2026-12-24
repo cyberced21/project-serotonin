@@ -235,6 +235,9 @@ func _build() -> void:
 	_tune(t)
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
+	for a in OS.get_cmdline_user_args():  # TRIAL (the pick page)
+		if a.begins_with("--canyon-look="):
+			mat.set_shader_parameter("look", int(a.get_slice("=", 1)))
 	ground_mat = mat
 	t.material = mat
 	t.set_meta("voxel_rock", self)

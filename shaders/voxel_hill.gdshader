@@ -1,36 +1,33 @@
 shader_type spatial;
 
-// The test hill's ground (plans/voxel-world.md, phase 1; VoxelHill). What each voxel is comes
-// from the mesher (Transvoxel, "single" texturing): CUSTOM1 carries up to four indices and their
-// weights (HillGenerator's layers):
+// The canyon's and the test hill's ground (plans/canyon-look.md; VoxelHill, QuarryBasin). What each
+// voxel is comes from the mesher (Transvoxel, "single" texturing): CUSTOM1 carries up to four
+// indices and their weights (the generators' layers):
 //   0 soil: grass where it faces up and hasn't been dug, earth on banks
-//   1 sandstone, 2 limestone, 3 granite: stone broken into facets with dark cracks, in 3D cells so
-//     it never stretches round a tunnel's bend
-//   4 coal, 5 copper, 6 iron, 7 gold, 8 crystal (the veins, phase 2): a dark rock full of nuggets of
-//     the ore's colour; gold and crystal glint a little, so a vein shows in a dark cave
-//   16 and up: the same, freshly dug (VoxelHill paints round every bite): bare earth, paler stone
-// Lambert, like the terrain. No textures: everything is worked out from world position.
+//   1 sandstone (`look`), 2 limestone, 3 granite
+//   4 coal, 5 copper, 6 iron, 7 gold, 8 crystal: dark host rock with the ore running through it
+//   16 and up: the same, freshly dug (VoxelHill paints round every bite): cleaner, brighter stone
+// Photo-scanned rock (tools/make_canyon_photo.py, and the terrain's own grass and earth), projected
+// from three sides in world space, since voxel meshes have no UVs. Side projections keep the
+// photo's up as up, so beds of rock lie level round the whole canyon. Lambert, like the terrain.
 
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert;
 
-uniform vec3 grass_color : source_color = vec3(0.34, 0.52, 0.22);
-uniform vec3 grass_color_2 : source_color = vec3(0.45, 0.58, 0.25);
-uniform vec3 earth_color : source_color = vec3(0.40, 0.29, 0.19);
-uniform vec3 sandstone_color : source_color = vec3(0.80, 0.64, 0.43);
-uniform vec3 limestone_color : source_color = vec3(0.77, 0.75, 0.69);
-uniform vec3 granite_color : source_color = vec3(0.47, 0.47, 0.51);
-uniform float facet_scale = 2.2;
-uniform float fresh_facet_scale = 3.4;
-uniform float crack_width = 0.05;
-uniform float crack_dark = 0.6;
-uniform float facet_tilt = 0.4;
-uniform vec3 shadow_tint = vec3(0.86, 0.9, 0.97);
-uniform float fresh_brightness = 1.18;
-// which sandstone look (see sandstone()); 0 the faceted, bedded one; 5 (painted stripes) picked 2026-12-17
-uniform int sand_style = 5;
-// how much finer detail the limestone and granite carry (see rock_detail()); 0 the plain facets;
-// 3 (rough) picked 2026-12-17
-uniform int rock_style = 3;
+global uniform sampler2DArray canyon_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2DArray canyon_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2DArray ground_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2DArray ground_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+// tools/make_canyon_photo.py's slices
+const float LIMESTONE = 3.0;
+const float GRANITE = 4.0;
+const float HOST = 5.0;
+const float RUBBLE = 6.0;
+
+// which sandstone: 0 red layered cliff, 1 golden slabs, 2 buff rock under painted bands
+uniform int look = 0;
+uniform vec3 grass_color : source_color = vec3(0.36, 0.43, 0.19);
+uniform float fresh_brightness = 1.22;
+uniform float normal_strength = 1.0;
 // where grass gives way to bare earth on a slope (normal y)
 uniform float grass_slope = 0.62;
 // Fault sight (the mining talent): where one layer of rock meets the next shows as a faint dark line.
@@ -41,15 +38,27 @@ varying vec3 v_world_normal;
 varying flat vec4 v_indices;  // (flat: blending two indices across a triangle made a speckle)
 varying vec4 v_weights;
 
+// What the ground is at a pixel.
+struct Ground {
+	vec3 col;
+	float height;  // (which of two grounds shows where they meet)
+	vec3 tilt;
+	float metal;
+	float rough;
+};
+
+// The pixel's place in the world, how it changes across the screen, and its three projections' weights.
+struct Spot {
+	vec3 p;
+	vec3 dx;
+	vec3 dy;
+	vec3 side;
+	float dist;
+};
+
 vec4 decode_8bit_vec4(float v) {
 	uint i = floatBitsToUint(v);
 	return vec4(float(i & 0xffu), float((i >> 8u) & 0xffu), float((i >> 16u) & 0xffu), float((i >> 24u) & 0xffu));
-}
-
-vec3 hash33(vec3 p) {
-	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-	p += dot(p, p.yxz + 33.33);
-	return fract((p.xxy + p.yxx) * p.zyx);
 }
 
 float hash12(vec2 p) {
@@ -69,6 +78,26 @@ float noise2(vec2 p) {
 	vec2 f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
+}
+
+float noise3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	vec3 u = f * f * (3.0 - 2.0 * f);
+	float a = mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), u.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), u.x), u.y);
+	float b = mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), u.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), u.x), u.y);
+	return mix(a, b, u.z);
+}
+
+float fbm3(vec3 p) {
+	return noise3(p) * 0.55 + noise3(p * 2.03 + 7.1) * 0.3 + noise3(p * 4.1 + 3.3) * 0.15;
+}
+
+
+vec3 hash33(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.xxy + p.yxx) * p.zyx);
 }
 
 // The facet at `p` (cells a unit apart): x the gap to the next facet (0 on a crack), y a tone.
@@ -97,124 +126,196 @@ vec2 facet(vec3 p, out vec3 tilt) {
 	return vec2(sqrt(d2) - sqrt(d1), h.x);
 }
 
-float noise3(vec3 p) {
-	vec3 i = floor(p);
-	vec3 f = fract(p);
-	vec3 u = f * f * (3.0 - 2.0 * f);
-	float a = mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), u.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), u.x), u.y);
-	float b = mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), u.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), u.x), u.y);
-	return mix(a, b, u.z);
-}
-
-float fbm3(vec3 p) {
-	return noise3(p) * 0.55 + noise3(p * 2.03 + 7.1) * 0.3 + noise3(p * 4.1 + 3.3) * 0.15;
-}
-
-// Sandstone looks to choose from (sand_style; 0 is the faceted, bedded look above):
-//   1 soft bedding: no blocks, wavy bands of paler and warmer sand, fine grain
-//   2 weathered: big soft blotches of cream, tan and ochre, faint wide bands
-//   3 cross-bedded: thin slanted laminations in sets a metre or so tall, each set its own slant
-//   4 big slabs: a few large soft-edged blocks, faint bedding across them
-//   5 ochre stripes: strong bands of cream, ochre and rust, painted-desert style
-vec3 sandstone(int style, bool fresh, inout vec3 tilt) {
-	vec3 p = v_world;
-	float grain = noise3(p * 14.0) * 0.08 - 0.04;
-	vec3 cream = sandstone_color * vec3(1.12, 1.08, 1.02);
-	vec3 tan = sandstone_color;
-	vec3 ochre = sandstone_color * vec3(1.05, 0.82, 0.58);
-	vec3 rust = sandstone_color * vec3(0.95, 0.6, 0.45);
-	vec3 col = tan;
+// Slice `s` of the canyon's photos (or the terrain's: `terrain`), `metres` across, from three sides:
+// colour and height, and the surface's tilt in world space.
+vec4 photo(Spot at, bool terrain, float s, float metres, out vec3 tilt) {
+	vec3 p = at.p / metres;
+	vec3 dx = at.dx / metres;
+	vec3 dy = at.dy / metres;
+	vec4 c = vec4(0.0);
 	tilt = vec3(0.0);
-	if (style == 1) {
-		float bed = p.y * 2.2 + fbm3(p * 0.25) * 3.0;
-		float b = 0.5 + 0.5 * sin(bed * 3.14159);
-		col = mix(tan, cream, b * 0.7) * (0.94 + 0.06 * sin(bed * 9.0));
-		tilt.y = cos(bed * 3.14159) * 0.12;
-	} else if (style == 2) {
-		float blot = fbm3(p * 0.35);
-		col = mix(mix(ochre, tan, smoothstep(0.3, 0.5, blot)), cream, smoothstep(0.55, 0.75, blot));
-		col *= 0.95 + 0.05 * sin((p.y + fbm3(p * 0.2) * 2.0) * 4.0);
-		col *= 0.9 + fbm3(p * 1.5) * 0.2;
-	} else if (style == 3) {
-		float set_h = 1.1;
-		float set_i = floor((p.y + noise2(p.xz * 0.15) * 0.6) / set_h);
-		float a = hash12(vec2(set_i, 3.7)) * 6.2832;
-		float slant = 0.35 + hash12(vec2(set_i, 9.1)) * 0.5;
-		float lam = p.y * 5.0 - dot(p.xz, vec2(cos(a), sin(a))) * slant * 5.0 + noise3(p * 0.8) * 1.5;
-		col = mix(tan, cream, 0.5 + 0.5 * sin(lam * 3.14159)) * mix(1.0, 0.98, step(0.5, hash12(vec2(set_i, 1.3))));
-		float edge = abs(fract((p.y + noise2(p.xz * 0.15) * 0.6) / set_h) - 0.5);
-		col *= mix(0.86, 1.0, smoothstep(0.42, 0.5, 0.5 - edge + 0.42));
-	} else if (style == 4) {
-		vec3 t;
-		vec2 fc = facet(p * vec3(0.38, 0.6, 0.38), t);
-		float crack = 1.0 - smoothstep(0.0, 0.035, fc.x);
-		col = mix(tan, cream, fc.y * 0.6) * mix(1.0, 0.82, crack);
-		col *= 0.95 + 0.05 * sin((p.y + noise2(p.xz * 0.3)) * 7.0);
-		tilt = t * 0.18;
-	} else if (style == 5) {
-		float bed = p.y * 0.9 + fbm3(p * 0.18) * 2.2;
-		float k = fract(bed);
-		col = k < 0.35 ? cream : (k < 0.6 ? ochre : (k < 0.8 ? tan : rust));
-		col = mix(col, tan, 0.15) * (0.95 + 0.05 * sin(bed * 40.0));
+	if (at.side.x > 0.0) {
+		vec3 uv = vec3(p.z, -p.y, s);
+		vec2 gx = vec2(dx.z, -dx.y);
+		vec2 gy = vec2(dy.z, -dy.y);
+		c += at.side.x * (terrain ? textureGrad(ground_albedo, uv, gx, gy) : textureGrad(canyon_albedo, uv, gx, gy));
+		vec2 n = (terrain ? textureGrad(ground_normal, uv, gx, gy).rg : textureGrad(canyon_normal, uv, gx, gy).rg) * 2.0 - 1.0;
+		tilt += at.side.x * vec3(0.0, terrain ? -n.y : n.y, n.x);
 	}
-	return col * (1.0 + grain);
+	if (at.side.y > 0.0) {
+		vec3 uv = vec3(p.x, p.z, s);
+		vec2 gx = dx.xz;
+		vec2 gy = dy.xz;
+		c += at.side.y * (terrain ? textureGrad(ground_albedo, uv, gx, gy) : textureGrad(canyon_albedo, uv, gx, gy));
+		vec2 n = (terrain ? textureGrad(ground_normal, uv, gx, gy).rg : textureGrad(canyon_normal, uv, gx, gy).rg) * 2.0 - 1.0;
+		tilt += at.side.y * vec3(n.x, 0.0, terrain ? n.y : -n.y);
+	}
+	if (at.side.z > 0.0) {
+		vec3 uv = vec3(p.x, -p.y, s);
+		vec2 gx = vec2(dx.x, -dx.y);
+		vec2 gy = vec2(dy.x, -dy.y);
+		c += at.side.z * (terrain ? textureGrad(ground_albedo, uv, gx, gy) : textureGrad(canyon_albedo, uv, gx, gy));
+		vec2 n = (terrain ? textureGrad(ground_normal, uv, gx, gy).rg : textureGrad(canyon_normal, uv, gx, gy).rg) * 2.0 - 1.0;
+		tilt += at.side.z * vec3(n.x, terrain ? -n.y : n.y, 0.0);
+	}
+	return c;
 }
 
-// Bumps: the slope of a small fbm, to lean the normal by (tilt) so the light catches a rough face.
-vec3 bump(vec3 p, float scale) {
-	float e = 0.12;
-	vec3 q = p * scale;
-	float f = fbm3(q);
-	return vec3(fbm3(q + vec3(e, 0, 0)) - f, fbm3(q + vec3(0, e, 0)) - f, fbm3(q + vec3(0, 0, e)) - f) / e;
-}
-
-// Finer detail on the limestone and granite over the big facets (rock_style), for the cave:
-//   1 chipped: small facets and hairline cracks inside the big ones, fine grain
-//   2 the rock's own grain: limestone in beds with thin dark partings and pale shell flecks;
-//     granite salt-and-pepper (dark mica, pink feldspar, white quartz crystals)
-//   3 rough: a bumpy, pitted face that catches the lamp light, tone mottled
-//   4 stained: mineral streaks running down the walls (rust, dark seeps), pale calcite crusts
-//   5 rich: 1, 2 and 4 together, with a little of 3's bumps
-void rock_detail(int style, bool lime, inout vec3 col, inout vec3 tilt) {
-	vec3 p = v_world;
-	bool chips = style == 1 || style == 5;
-	bool grain = style == 2 || style == 5;
-	bool rough = style == 3 || style == 5;
-	bool stain = style == 4 || style == 5;
-	if (chips) {
+// A rock: its photo up close, giving way with distance to the same photo drawn much bigger, so a far
+// wall shows ledges and cracks instead of a small tile over and over.
+Ground rock(Spot at, float s, float metres) {
+	Ground g;
+	vec4 c = photo(at, false, s, metres, g.tilt);
+	// here and there the photo shifted along its beds, so it doesn't show as a repeating tile
+	float shift = smoothstep(0.46, 0.54, noise3(at.p * vec3(0.33, 0.7, 0.33) + 5.0) + (c.a - 0.5) * 0.15);
+	if (shift > 0.0) {
 		vec3 t2;
-		vec2 fc = facet(p * facet_scale * 3.4, t2);
-		float crack = 1.0 - smoothstep(0.0, 0.07, fc.x);
-		col *= (0.92 + 0.16 * fc.y) * mix(1.0, 0.78, crack);
-		col *= 0.95 + noise3(p * 22.0) * 0.1;
-		tilt += t2 * 0.22;
+		Spot moved = at;
+		moved.p += vec3(0.43, 0.27, 0.43) * metres;
+		c = mix(c, photo(moved, false, s, metres, t2), shift);
+		g.tilt = mix(g.tilt, t2, shift);
 	}
-	if (grain && lime) {
-		float bed = p.y * 1.6 + fbm3(p * 0.2) * 1.2;
+	float far = smoothstep(18.0, 80.0, at.dist) * 0.8;
+	if (far > 0.0) {
+		vec3 big_tilt;
+		vec4 big = photo(at, false, s, metres * 4.7, big_tilt);
+		c = mix(c, big, far);
+		g.tilt = mix(g.tilt, big_tilt, far);
+	}
+	g.col = c.rgb * (0.82 + 0.36 * noise3(at.p * 0.11));
+	g.height = c.a;
+	g.metal = 0.0;
+	g.rough = 0.95;
+	return g;
+}
+
+Ground sandstone(Spot at, float up) {
+	Ground g;
+	if (look == 0) {
+		g = rock(at, 0.0, 5.0);
+		g.col *= vec3(1.25, 1.45, 1.7);  // (the photo is a deep red: eased toward the valley's earth)
+	} else if (look == 1) {
+		g = rock(at, 1.0, 5.0);
+	} else {
+		g = rock(at, 2.0, 3.0);
+		float bed = at.p.y * 0.55 + fbm3(at.p * 0.12) * 1.8 + (g.height - 0.5) * 0.25;
 		float k = fract(bed);
-		float parting = 1.0 - smoothstep(0.0, 0.045, min(k, 1.0 - k));
-		col *= (0.93 + 0.14 * hash12(vec2(floor(bed), 5.3))) * mix(1.0, 0.62, parting);
-		vec3 t3;
-		vec2 fl = facet(p * 17.0, t3);
-		col = mix(col, col * 1.25, step(0.93, fl.y) * smoothstep(0.02, 0.1, fl.x) * 0.6);
-	} else if (grain) {
-		vec3 t3;
-		vec2 xt = facet(p * 20.0, t3);
-		float h = xt.y;
-		vec3 crystal = h < 0.1 ? col * 0.55 : (h > 0.86 ? mix(col, vec3(0.74, 0.55, 0.5), 0.35) : (h > 0.72 ? col * 1.14 : col));
-		col = mix(col * 0.95, crystal, smoothstep(0.0, 0.05, xt.x));
+		vec3 band = mix(vec3(1.05, 1.0, 0.95), vec3(1.0, 0.74, 0.55), smoothstep(0.3, 0.42, k) - smoothstep(0.62, 0.75, k));
+		band = mix(band, vec3(0.78, 0.5, 0.38), smoothstep(0.78, 0.84, k) - smoothstep(0.93, 0.99, k));
+		g.col *= band;
 	}
-	if (rough) {
-		tilt += bump(p, 2.5) * (style == 5 ? 0.35 : 0.9) + bump(p, 9.0) * (style == 5 ? 0.12 : 0.3);
-		col *= 0.9 + fbm3(p * 1.3) * 0.2;
-		col *= mix(0.75, 1.0, smoothstep(0.16, 0.3, fbm3(p * 5.5)));  // pits
+	// sand and stones gather on ledges
+	float ledge = smoothstep(0.72, 0.9, up + (g.height - 0.5) * 0.15);
+	if (ledge > 0.0) {
+		Ground r = rock(at, RUBBLE, 2.5);
+		g.col = mix(g.col, r.col, ledge);
+		g.tilt = mix(g.tilt, r.tilt, ledge);
 	}
-	if (stain) {
-		float streak = fbm3(p * vec3(2.6, 0.22, 2.6) + vec3(0.0, fbm3(p * 0.5) * 0.6, 0.0));
-		col = mix(col, col * vec3(1.12, 0.78, 0.55), smoothstep(0.56, 0.7, streak) * 0.65);
-		col *= mix(1.0, 0.68, smoothstep(0.33, 0.2, streak));
-		col = mix(col, col * vec3(1.15, 1.13, 1.08), smoothstep(0.6, 0.75, fbm3(p * 0.7 + 11.0)) * 0.5);
+	return g;
+}
+
+Ground soil(Spot at, float up, bool fresh) {
+	Ground g;
+	g.metal = 0.0;
+	g.rough = 1.0;
+	vec4 earth = photo(at, true, 1.0, 2.5, g.tilt);
+	g.col = earth.rgb;
+	g.height = earth.a;
+	float grassy = fresh ? 0.0 : smoothstep(grass_slope, grass_slope + 0.12, up);
+	if (grassy > 0.0) {
+		// a dry floor: grass in broad patches, sand and stones showing between
+		float patches = fbm3(vec3(at.p.xz * 0.09, 3.0)) + (earth.a - 0.5) * 0.12;
+		float green = smoothstep(0.44, 0.54, patches);
+		Ground r = rock(at, RUBBLE, 2.5);
+		vec3 t;
+		vec4 leaf = photo(at, true, 0.0, 2.2, t);
+		vec3 grass = grass_color * (0.35 + 1.3 * smoothstep(0.0, 0.35, dot(leaf.rgb, vec3(0.3, 0.6, 0.1))))
+				* (0.85 + 0.3 * noise3(at.p * 0.4));
+		g.col = mix(g.col, mix(r.col, grass, green), grassy);
+		g.tilt = mix(g.tilt, mix(r.tilt, t, green), grassy);
 	}
+	return g;
+}
+
+// An ore: dark host rock packed with angular grains of the ore, thick along its beds and scattered
+// between them, each grain tilted its own way so they glint one by one as you pass. (The crystals
+// that grow out of it are meshes: OreCrystals.)
+Ground ore(Spot at, int k) {
+	Ground g = rock(at, k == 8 ? GRANITE : HOST, 2.2);
+	if (k == 8) {
+		g.col *= vec3(0.5, 0.52, 0.6);
+	} else if (k != 4) {
+		g.col = g.col * 5.0 + vec3(0.012, 0.01, 0.008);  // (the photo is near black: coal's, as it is)
+	} else {
+		g.col *= 1.6;
+	}
+	vec3 warp = vec3(noise3(at.p * 9.0), noise3(at.p * 9.0 + 9.0), noise3(at.p * 9.0 + 21.0)) * 0.05;
+	float bed = fbm3(at.p * vec3(0.9, 3.2, 0.9) + warp * 6.0);
+	float rich = smoothstep(0.44, 0.72, bed + (0.5 - g.height) * 0.3) * 0.62 + 0.03;
+	vec3 lean;
+	vec2 grain = facet((at.p + warp) * vec3(27.0, 40.0, 27.0), lean);
+	vec3 lean_2;
+	vec2 speck = facet((at.p + warp) * 85.0, lean_2);
+	float vein = step(1.0 - rich, grain.y) * smoothstep(0.0, 0.1, grain.x);
+	float dust = step(1.0 - rich * 0.6, speck.y) * smoothstep(0.0, 0.1, speck.x);
+	lean = vein > dust ? lean : lean_2;
+	vein = max(vein, dust * 0.85) * mix(0.7, 1.0, smoothstep(0.2, 0.5, g.height));
+	// (from further off than you could see a grain, just how rich the rock is)
+	vein = mix(vein, rich * 0.55, smoothstep(6.0, 18.0, at.dist));
+	g.tilt += lean * 0.45 * vein * (1.0 - smoothstep(6.0, 18.0, at.dist));
+	float tone = mix(noise3(at.p * 7.0), fract(grain.y * 17.0), 0.45);
+	vec3 c;
+	float metal = 0.0;
+	float rough = 0.5;
+	if (k == 4) {
+		c = vec3(0.02, 0.02, 0.024);
+		rough = 0.22;  // (bright coal: glassy black bands)
+	} else if (k == 5) {
+		float green = smoothstep(0.35, 0.55, tone);  // verdigris over native copper
+		c = mix(vec3(0.72, 0.33, 0.17), vec3(0.09, 0.36, 0.27), green);
+		metal = 1.0 - green;
+		rough = mix(0.35, 0.7, green);
+	} else if (k == 6) {
+		float rust = smoothstep(0.4, 0.6, tone);
+		c = mix(vec3(0.36, 0.35, 0.36), vec3(0.36, 0.13, 0.05), rust);
+		metal = 0.9 * (1.0 - rust);
+		rough = mix(0.32, 0.85, rust);
+	} else if (k == 7) {
+		float quartz = smoothstep(0.52, 0.66, tone);  // gold in white quartz
+		c = mix(vec3(1.0, 0.68, 0.22), vec3(0.46, 0.43, 0.38), quartz);
+		metal = 1.0 - quartz;
+		rough = 0.32;
+	} else {
+		c = mix(vec3(0.3, 0.48, 0.62), vec3(0.62, 0.74, 0.82), tone);
+		rough = 0.15;
+	}
+	g.col = mix(g.col, c * (0.45 + 0.75 * fract(grain.y * 31.0)) * (0.7 + 0.5 * g.height), vein);
+	g.metal = metal * vein;
+	g.rough = mix(g.rough, rough, vein);
+	g.height = mix(g.height, 1.0, vein * 0.5);
+	return g;
+}
+
+Ground ground(Spot at, float id, float up) {
+	bool fresh = id > 15.5;
+	int layer = int(mod(id, 16.0) + 0.5);
+	Ground g;
+	if (layer == 0) {
+		return soil(at, up, fresh);
+	} else if (layer == 1) {
+		g = sandstone(at, fresh ? 0.0 : up);
+	} else if (layer == 2) {
+		g = rock(at, LIMESTONE, 3.0);
+	} else if (layer == 3) {
+		g = rock(at, GRANITE, 3.0);
+		g.col *= vec3(0.62, 0.64, 0.7);
+	} else {
+		g = ore(at, layer);
+	}
+	if (fresh) {
+		g.col *= fresh_brightness;
+	}
+	return g;
 }
 
 // VoxelLodTerrain's seams between levels of detail (Voxel Tools' Transvoxel shader snippet): a
@@ -240,93 +341,55 @@ void vertex() {
 	v_weights = decode_8bit_vec4(CUSTOM1.y) / 255.0;
 }
 
-// An ore: nuggets (whole facet cells) of the ore's colour in a darker rock.
-void ore(float id, bool fresh, inout vec3 col, inout vec3 tilt, inout vec3 glow) {
-	int k = int(id + 0.5);
-	vec3 rock = k == 4 ? vec3(0.16, 0.15, 0.15) : (k == 8 ? granite_color * 0.8 : vec3(0.36, 0.33, 0.31));
-	vec3 nug = k == 4 ? vec3(0.05, 0.05, 0.06) : k == 5 ? vec3(0.27, 0.62, 0.45) : k == 6 ? vec3(0.62, 0.3, 0.16)
-		: k == 7 ? vec3(0.95, 0.75, 0.25) : vec3(0.62, 0.82, 0.98);
-	// the vein's face: its dark host rock in facets, flecked with small sharp facets of the ore
-	// (the crystals themselves are meshes, OreCrystals; this is just the ground they grow from)
-	vec3 t;
-	vec2 fc = facet(v_world * 3.0, t);
-	float crack = 1.0 - smoothstep(0.0, crack_width, fc.x);
-	vec3 t2;
-	vec2 fl = facet(v_world * 9.0, t2);
-	float is_nug = step(k == 4 ? 0.6 : (k == 8 ? 0.93 : 0.86), fl.y) * smoothstep(0.0, 0.08, fl.x);
-	col = mix(rock * (0.75 + 0.35 * fc.y), nug * (0.6 + 0.3 * fl.y), is_nug * 0.7) * mix(1.0, crack_dark, crack);
-	tilt = t * facet_tilt + t2 * 0.35 * is_nug;
-	if (fresh) {
-		col *= fresh_brightness;
-	}
-}
-
-void material(float id, vec3 n, inout vec3 col, inout vec3 tilt, inout vec3 glow) {
-	bool fresh = id > 15.5;
-	float layer = mod(id, 16.0);
-	tilt = vec3(0.0);
-	glow = vec3(0.0);
-	if (layer > 3.5) {
-		ore(layer, fresh, col, tilt, glow);
-		return;
-	}
-	if (layer < 0.5) {
-		// soil: grass on top, earth where it's steep or dug
-		float g = noise2(v_world.xz * 0.35) * 0.6 + noise2(v_world.xz * 2.1) * 0.4;
-		vec3 grass = mix(grass_color, grass_color_2, g);
-		float earthy = noise2(v_world.xz * 3.0 + v_world.y) * 0.25;
-		vec3 earth = earth_color * (0.85 + earthy);
-		float up = fresh ? 0.0 : smoothstep(grass_slope, grass_slope + 0.12, n.y);
-		col = mix(earth, grass, up);
-		return;
-	}
-	bool sand = layer < 1.5;
-	vec3 base = sand ? sandstone_color : (layer < 2.5 ? limestone_color : granite_color);
-	vec3 t;
-	// sandstone: soft and bedded, flatter blocks with faint joints; the harder rock: sharper facets
-	vec3 fp = sand ? v_world * vec3(0.8, 1.5, 0.8) : v_world * facet_scale;
-	vec2 fc = facet(fp * (fresh ? fresh_facet_scale / facet_scale : 1.0), t);
-	float crack = 1.0 - smoothstep(0.0, crack_width * (fresh ? 0.6 : 1.0), fc.x);
-	tilt = t * facet_tilt * (sand ? 0.5 : 1.0);
-	col = base * mix(shadow_tint, vec3(2.0) - shadow_tint, mix(0.5, fc.y, sand ? 0.45 : 1.0));
-	col *= mix(1.0, sand ? mix(1.0, crack_dark, 0.22) : crack_dark, crack);
-	if (sand && sand_style == 0) {
-		// bedding: bands of warmer and paler sand, wavy
-		float bed = v_world.y * 2.6 + noise2(v_world.xz * 0.4) * 2.5;
-		col *= 0.9 + 0.1 * sin(bed * 3.14159) + 0.06 * sin(bed * 7.3);
-		col = mix(col, col * vec3(1.06, 0.97, 0.88), 0.5 + 0.5 * sin(bed * 0.9));
-	} else if (sand) {
-		col = sandstone(sand_style, fresh, tilt);
-	} else if (rock_style > 0) {
-		rock_detail(rock_style, layer < 2.5, col, tilt);
-	}
-	if (fresh) {
-		col *= fresh_brightness;
-	}
-}
-
 void fragment() {
 	vec3 n = normalize(v_world_normal);
-	vec3 albedo = vec3(0.0);
-	vec3 tilt = vec3(0.0);
-	vec3 glow = vec3(0.0);
+	Spot at;
+	at.p = v_world;
+	at.dx = dFdx(v_world);
+	at.dy = dFdy(v_world);
+	at.dist = length(VERTEX);
+	vec3 side = max(pow(abs(n), vec3(5.0)) - 0.02, vec3(0.0));
+	at.side = side / (side.x + side.y + side.z);
+
+	// the one to four grounds here; where two meet, the higher stones of each stand over the other
+	Ground here[4];
+	float w[4];
+	float top = 0.0;
 	float total = 0.0;
 	for (int i = 0; i < 4; i++) {
-		float w = v_weights[i];
-		if (w <= 0.01) continue;
-		vec3 c; vec3 tl; vec3 g;
-		material(v_indices[i], n, c, tl, g);
-		albedo += c * w;
-		tilt += tl * w;
-		glow += g * w;
-		total += w;
+		w[i] = 0.0;
+		if (v_weights[i] > 0.01) {
+			here[i] = ground(at, v_indices[i], n.y);
+			w[i] = v_weights[i] + here[i].height * 0.45 * min(v_weights[i] * 4.0, 1.0);
+			top = max(top, w[i]);
+			total += v_weights[i];
+		}
 	}
+	vec3 albedo = vec3(0.0);
+	vec3 tilt = vec3(0.0);
+	float metal = 0.0;
+	float rough = 0.0;
 	if (total <= 0.0) {
-		material(0.0, n, albedo, tilt, glow);
+		Ground g = ground(at, 0.0, n.y);  // (a plain mesh, with no indices: grass)
+		albedo = g.col;
+		tilt = g.tilt;
+		rough = g.rough;
 	} else {
-		albedo /= total;
-		tilt /= total;
-		glow /= total;
+		float sum = 0.0;
+		for (int i = 0; i < 4; i++) {
+			float k = w[i] > 0.0 ? max(w[i] - top + 0.22, 0.0) : 0.0;
+			if (k > 0.0) {
+				albedo += here[i].col * k;
+				tilt += here[i].tilt * k;
+				metal += here[i].metal * k;
+				rough += here[i].rough * k;
+				sum += k;
+			}
+		}
+		albedo /= sum;
+		tilt /= sum;
+		metal /= sum;
+		rough /= sum;
 	}
 	if (fault_sight > 0.0 && total > 0.0) {
 		// the two rock layers (sandstone, limestone, granite) blended here, and how evenly
@@ -341,9 +404,10 @@ void fragment() {
 		float band = smoothstep(0.06, 0.3, min(wa, wb) / total);
 		albedo = mix(albedo, albedo * 0.5 + vec3(0.05, 0.04, 0.03), band * fault_sight * 0.55);
 	}
-	vec3 nn = normalize(n + (tilt - n * dot(tilt, n)));
-	NORMAL = mat3(VIEW_MATRIX) * nn;
+	vec3 lean = tilt * normal_strength;
+	NORMAL = mat3(VIEW_MATRIX) * normalize(n + (lean - n * dot(lean, n)) * 0.95);
 	ALBEDO = albedo;
-	EMISSION = glow;
-	ROUGHNESS = 1.0;
+	METALLIC = metal;
+	ROUGHNESS = rough;
+	SPECULAR = mix(0.2, 0.5, 1.0 - rough);
 }

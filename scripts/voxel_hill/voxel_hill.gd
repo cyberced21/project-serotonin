@@ -222,6 +222,9 @@ func _build() -> void:
 	t.max_view_distance = 1024
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
+	for a in OS.get_cmdline_user_args():  # TRIAL (the pick page)
+		if a.begins_with("--canyon-look="):
+			mat.set_shader_parameter("look", int(a.get_slice("=", 1)))
 	ground_mat = mat
 	terrain.material_override = mat
 	terrain.set_meta("voxel_rock", self)

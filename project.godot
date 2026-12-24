@@ -94,6 +94,14 @@ ground_normal={
 "type": "sampler2DArray",
 "value": "res://art/textures/ground_normal.png"
 }
+canyon_albedo={
+"type": "sampler2DArray",
+"value": "res://art/textures/canyon_albedo.png"
+}
+canyon_normal={
+"type": "sampler2DArray",
+"value": "res://art/textures/canyon_normal.png"
+}
 bark_albedo={
 "type": "sampler2DArray",
 "value": "res://art/textures/bark_albedo.jpg"

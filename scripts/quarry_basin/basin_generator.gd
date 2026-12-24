@@ -37,6 +37,8 @@ static var ROUGH := 0.0
 ## ore index, length along the wall (m)], from the map's `canyon` `seams`. Hearthvale has none.
 static var SEAMS: Array = []
 const SEAM_ORES := {"coal": COAL, "copper": COPPER, "iron": IRON, "gold": GOLD}
+## How far each of a seam's four strands runs, of its length (top to bottom).
+const SEAM_REACH := [0.7, 1.15, 1.25, 0.85]
 ## Each seam's rows of ore on the face (where its crystals grow): [[a, b], ...] per seam.
 var seam_faces: Array = []
 ## The ramp down the east wall: its line (x, z m) from the quarry road's end on the rim down to the
@@ -303,9 +305,10 @@ func ramp_at(x: float, z: float) -> Vector2:
 	return best
 
 
-## The seams' veins: for each, four rows along the wall a metre apart, mid-height on it, each
-## following the wall's bays in 1.5 m pieces: one on the face itself (thick, so it shows as an
-## unbroken band), then 2.5 m and 5 m further into the rock (thicker: richer as you dig in).
+## The seams' veins: for each, four strands along the wall about a metre apart, mid-height on it,
+## following the wall's bays in 1.5 m pieces: one on the face itself, then 2.5 m and 5 m further into
+## the rock (thicker: richer as you dig in). Like a real vein they dip along the wall, wander, swell
+## and pinch, and run out at different lengths, so the seam has no straight edge.
 func _lay_seams() -> void:
 	seam_faces.clear()
 	for sm: Array in SEAMS:
@@ -322,26 +325,37 @@ func _lay_seams() -> void:
 		var rim := height(at.x - inward.x * 4.0, at.y - inward.y * 4.0)
 		var mid := lerpf(FLOOR_Y, rim, 0.45)
 		var faces := []
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(Vector2i(roundi(at.x), roundi(at.y)))
+		var dip := rng.randf_range(0.06, 0.14) * (1.0 if rng.randf() < 0.5 else -1.0)
 		for row in 4:
-			var y := mid + (row - 1.5) * 1.0
-			var line := []  # the face at this height, every 1.5 m along
-			var t := -half
-			while t <= half + 0.01:
+			var phase := rng.randf() * TAU
+			var from: float = -half * SEAM_REACH[row] * rng.randf_range(0.85, 1.15)
+			var to: float = half * SEAM_REACH[row] * rng.randf_range(0.85, 1.15)
+			var line := []  # the face along this strand, every 1.5 m
+			var ys: Array[float] = []
+			var swell: Array[float] = []
+			var t := from
+			while t <= to + 0.01:
+				var out := absf(t) / maxf(absf(from if t < 0.0 else to), 0.01)  # 0 the middle .. 1 its end
+				var y := mid + (row - 1.5) * (1.0 - 0.45 * out * out) + dip * t + sin(t * 0.8 + phase) * 0.3
 				var base := at + along * t
 				for k in 160:
 					var q := base + inward * (-8.0 + k * 0.25)
 					if height(q.x, q.y) <= y:
 						line.append(q)
+						ys.append(y)
+						swell.append(maxf((1.05 + 0.25 * sin(t * 1.3 + phase * 2.0)) * (1.0 - 0.4 * out * out), 0.65))
 						break
 				t += 1.5
 			for i in line.size() - 1:
 				for step: Array in [[0.0, 0.55], [2.5, 0.55], [5.0, 0.7]]:
 					var c0: Vector2 = line[i] - inward * float(step[0])
 					var c1: Vector2 = line[i + 1] - inward * float(step[0])
-					_seg_a.append(Vector3(c0.x, y, c0.y))
-					_seg_b.append(Vector3(c1.x, y, c1.y))
-					_seg_info.append(Vector2(float(step[1]), float(ore)))
-				faces.append([Vector3(line[i].x, y, line[i].y), Vector3(line[i + 1].x, y, line[i + 1].y)])
+					_seg_a.append(Vector3(c0.x, ys[i], c0.y))
+					_seg_b.append(Vector3(c1.x, ys[i + 1], c1.y))
+					_seg_info.append(Vector2(float(step[1]) * swell[i], float(ore)))
+				faces.append([Vector3(line[i].x, ys[i], line[i].y), Vector3(line[i + 1].x, ys[i + 1], line[i + 1].y)])
 		seam_faces.append(faces)
 
 
