@@ -47,6 +47,7 @@ func _run() -> void:
 	var bare := false
 	var esc_tried := false
 	var last := 0.0
+	var redraws := 0
 	var began := Time.get_ticks_msec()
 	while worlds.get("entering") and Time.get_ticks_msec() - began < 100000:
 		await process_frame
@@ -57,6 +58,7 @@ func _run() -> void:
 			break
 		back = back or bar.value < last
 		last = bar.value
+		redraws = screen.get("redraws")
 		if current_scene == menu:
 			steps[snappedf(bar.value, 0.01)] = true
 		if get_first_node_in_group("player") != null and not esc_tried:
@@ -71,6 +73,8 @@ func _run() -> void:
 	_check(not worlds.get("entering"), "it let go (%d ms)" % (Time.get_ticks_msec() - began))
 	_check(steps.size() >= 4, "the bar moved while loading (%d places)" % steps.size())
 	_check(not back, "and never went back")
+	_check(redraws > 5, "it was drawn while the world was set up (%d times)" % redraws)
+	_check(not root.disable_3d and not root.is_input_disabled(), "the world's drawn, and hears the keys again")
 	_check(last > 0.95, "to the end (%.2f)" % last)
 	_check(current_scene != null and current_scene.scene_file_path == "res://scenes/main.tscn", "the world's in")
 	_check(worlds.get("current") == "classic", "and it's the one being played")

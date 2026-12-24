@@ -3,10 +3,10 @@ extends CanvasLayer
 ## The screen up while a world loads (Worlds.enter()): a picture of the valley, a tip, a line saying
 ## what's going on and a bar. Three parts:
 ##   1. the scenes load on a background thread: the bar moves
-##   2. the world is set up on the main thread, which stands still for some seconds: so what's shown
-##      has to read well as a still (nothing spins, and the line is drawn before it starts)
-##   3. the world runs behind the picture until the ground under you is solid and the frames have
-##      calmed down (the last building work and the shaders being made happen out of sight)
+##   2. the world is set up on the main thread, in one go that takes some seconds. No frames run, so
+##      the screen draws itself now and then from inside it (_on_added), only the bar moving
+##   3. the world runs behind the picture until the ground under you is solid, the plants are all in
+##      (SceneryScatter spreads them over frames) and the frames have calmed down (the last building work and the shaders being made happen out of sight)
 ## Then it fades. It takes every key and click until then.
 
 const PICTURES := ["windmill", "canyon", "lake", "birches", "clock_tower"]
@@ -31,7 +31,12 @@ const CALM_MAX := 8.0
 const GROUND_MAX := 45.0
 ## Where on the bar each part ends.
 const LOADED := 0.6
-const SET_UP := 0.85
+const SET_UP := 0.8
+const PLANTED := 0.9
+## While the world's set up: a drawing this often (ms), and about how many nodes there are to come
+## (only the bar's pace: it nears the end of its part however many there are).
+const REDRAW := 120
+const NODES := 30000.0
 
 ## Which picture and tip (indexes); random unless set before it's added (tests, shots).
 var picture := -1
@@ -42,6 +47,9 @@ var _bar: ProgressBar
 var _line: Label
 var _world_name := ""
 var _letting_go := false
+var _creep: ColorRect  # over the bar while the world's set up
+var _added := 0
+var _drawn := 0
 
 
 func _init(world_name := "") -> void:
@@ -103,6 +111,11 @@ func _ready() -> void:
 	_bar.add_theme_stylebox_override("background", MenuUI.box(Color(1, 1, 1, 0.18), 0.0, Color.TRANSPARENT, 4))
 	_bar.add_theme_stylebox_override("fill", MenuUI.box(MenuUI.ACCENT, 0.0, Color.TRANSPARENT, 4))
 	column.add_child(_bar)
+	_creep = ColorRect.new()
+	_creep.color = MenuUI.ACCENT
+	_creep.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_creep.visible = false
+	_bar.add_child(_creep)
 	_line = MenuUI.label("Opening the gate…", 16, MenuUI.DIM)
 	column.add_child(_line)
 
@@ -131,23 +144,76 @@ func load_scenes(paths: Array[String]) -> Array[Resource]:
 	return out
 
 
-## Says what's next and lets it be drawn: the main thread is about to stand still.
+## Says what's next and lets it be drawn: the main thread is about to be busy for some seconds.
 func before_set_up() -> void:
 	_line.text = "Setting out the valley…"
 	_reach(LOADED)
+	_creep.visible = true
+	_creep_to(LOADED)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	# Nothing of the half-built world is drawn or hears a key: the window's answered while it's built.
+	var window := get_tree().root
+	window.disable_3d = true
+	window.gui_release_focus()
+	window.set_disable_input(true)
+	_drawn = Time.get_ticks_msec()
+	get_tree().node_added.connect(_on_added)
+
+
+## Called for every node that comes in, in the thick of the set-up: every so often, moves the bar and
+## draws. (Straight to the RenderingServer: a control only redraws itself between frames.)
+func _on_added(_node: Node) -> void:
+	_added += 1
+	var now := Time.get_ticks_msec()
+	if now - _drawn < REDRAW:
+		return
+	_creep_to(lerpf(LOADED, SET_UP, 1.0 - exp(-2.5 * _added / NODES)))
+	DisplayServer.process_events()  # (or Windows takes the game for hung)
+	RenderingServer.force_draw()
+	redraws += 1
+	_drawn = Time.get_ticks_msec()
+
+## How many times it drew from inside the set-up (the test's).
+var redraws := 0
+
+
+func _creep_to(share: float) -> void:
+	RenderingServer.canvas_item_set_transform(_creep.get_canvas_item(), Transform2D(0.0, Vector2(share, 1.0), 0.0, Vector2.ZERO))
+
+
+## The world's there: frames run again.
+func _set_up_done() -> void:
+	if get_tree().node_added.is_connected(_on_added):
+		get_tree().node_added.disconnect(_on_added)
+	_reach(lerpf(LOADED, SET_UP, 1.0 - exp(-2.5 * _added / NODES)))
+	_creep.visible = false
 
 
 ## Until the player's in the new scene, the ground under them holds and the frames are calm.
 func world_ready() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_set_up_done()
 	var began := Time.get_ticks_msec()
 	while not _standing() and Time.get_ticks_msec() - began < GROUND_MAX * 1000.0:
 		await get_tree().process_frame
 	if not _standing():
 		push_warning("LoadingScreen: the player still isn't standing after %d s" % GROUND_MAX)
+		get_tree().root.disable_3d = false
 		return
+	_line.text = "Planting the meadows…"
+	var most := maxi(get_tree().get_node_count_in_group(&"still_building"), 1)
+	while Time.get_ticks_msec() - began < GROUND_MAX * 1000.0:
+		var left := get_tree().get_node_count_in_group(&"still_building")
+		if left == 0:
+			break
+		_reach(lerpf(SET_UP, PLANTED, 1.0 - float(left) / most))
+		await get_tree().process_frame
 	_line.text = "Almost there…"
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().root.disable_3d = false  # (its first drawing, behind the picture, is a slow one)
 	began = Time.get_ticks_msec()
 	var last := began
 	var calm_from := began
@@ -158,7 +224,7 @@ func world_ready() -> void:
 			calm_from = now
 		last = now
 		var calm := (now - calm_from) / 1000.0 / CALM
-		_reach(lerpf(SET_UP, 1.0, clampf(calm, 0.0, 1.0)))
+		_reach(lerpf(PLANTED, 1.0, clampf(calm, 0.0, 1.0)))
 		if calm >= 1.0 or now - began > CALM_MAX * 1000.0:
 			break
 
@@ -172,6 +238,7 @@ func _standing() -> bool:
 ## Fades out and is gone; keys and clicks go to the game again from the start of the fade.
 func let_go() -> void:
 	_letting_go = true
+	get_tree().root.set_disable_input(false)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var t := create_tween()
 	t.tween_property(_root, "modulate:a", 0.0, FADE)

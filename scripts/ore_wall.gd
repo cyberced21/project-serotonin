@@ -160,7 +160,7 @@ func _process(delta: float) -> void:
 # --- the template ----------------------------------------------------------------------------
 
 ## The baked panel's pieces, loaded once: per layer, {"mesh": the layer merged into one ArrayMesh
-## (piece index + 1 in UV2.x), "pieces": [{"name", "mesh" (centred), "xform", "seed", "centre",
+## (piece index + 1 in UV2.x; null until _read_layer), "pieces": [{"name", "mesh" (centred), "xform", "seed", "centre",
 ## "points" (hull, panel space), "links": [indices]}]}.
 static func _template(n: int) -> Array:
 	if _cache.has(n):
@@ -187,26 +187,56 @@ static func _template(n: int) -> Array:
 			var s: Array = data["seeds"][nm]
 			var mesh: Mesh = by_name[nm][0]
 			var xf: Transform3D = by_name[nm][1]
-			var seen := {}
-			var points := PackedVector3Array()
-			for surf in mesh.get_surface_count():
-				for v: Vector3 in mesh.surface_get_arrays(surf)[Mesh.ARRAY_VERTEX]:
-					var p := (xf * v).snappedf(0.005)
-					if not seen.has(p):
-						seen[p] = true
-						points.append(p)
 			pieces.append({"name": nm, "mesh": mesh, "xform": xf, "seed": Vector3(s[0], s[1], s[2]),
-				"centre": xf * mesh.get_aabb().get_center(), "points": points, "links": PackedInt32Array()})
+				"centre": xf * mesh.get_aabb().get_center(), "points": PackedVector3Array(), "links": PackedInt32Array()})
 		for nm: String in index:
 			var links := PackedInt32Array()
 			for o: String in data["links"].get(nm, []):
 				if index.has(o):
 					links.append(index[o])
 			pieces[index[nm]]["links"] = links
-		layers.append({"mesh": _merge(pieces), "pieces": pieces})
+		layers.append({"mesh": null, "pieces": pieces})  # (its mesh and hulls: _read_layer)
 	inst.free()
 	_cache[n] = layers
 	return layers
+
+
+## Layer k of template n with its pieces' hull points and its merged mesh: read the first time the
+## layer's wanted (the deep ones aren't until you dig there), or from the baked file (BAKED).
+static func _read_layer(n: int, k: int) -> Dictionary:
+	var layer: Dictionary = _template(n)[k]
+	if layer["mesh"] != null:
+		return layer
+	var pieces: Array = layer["pieces"]
+	var baked := _baked(n, k)
+	if baked and (baked.points as Array).size() == pieces.size():
+		for i in pieces.size():
+			pieces[i]["points"] = baked.points[i]
+		layer["mesh"] = baked.layer
+		return layer
+	for piece: Dictionary in pieces:
+		var seen := {}
+		var points := PackedVector3Array()
+		for v in MeshReads.vertices(piece["mesh"]):
+			var p := ((piece["xform"] as Transform3D) * v).snappedf(0.005)
+			if not seen.has(p):
+				seen[p] = true
+				points.append(p)
+		piece["points"] = points
+	layer["mesh"] = _merge(pieces)
+	return layer
+
+
+## The layers you meet first (tools/bake_walls.gd), read from the panels' models ahead of time: their
+## thousands of pieces took 5 s to read back while the world loaded. Null for a layer not baked.
+const BAKED := "res://models/walls/panel_%d_L%d.baked.res"
+
+static func _baked(n: int, k: int) -> WallBake:
+	var path := BAKED % [n, k]
+	return load(path) as WallBake if use_baked and ResourceLoader.exists(path) else null
+
+## Off for the tool that bakes them, and its test.
+static var use_baked := true
 
 
 ## One mesh of a layer's pieces (all of them, or just `only`), each vertex carrying its piece's
@@ -323,7 +353,7 @@ func _tier_of(kind: int) -> int:
 
 
 func _layer_pieces(layer: int) -> Array:
-	return _template(template)[layer]["pieces"]
+	return _read_layer(template, layer)["pieces"]
 
 
 func _piece(layer: int, i: int) -> Dictionary:
@@ -368,7 +398,7 @@ func _refresh_layers() -> void:
 func _make_layer(k: int) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.name = "Layer%d" % k
-	m.mesh = _template(template)[k]["mesh"]
+	m.mesh = _read_layer(template, k)["mesh"]
 	m.material_override = _layer_material(k)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if k == front else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if draw_distance > 0.0:
@@ -942,7 +972,7 @@ func _dug(info: HitInfo) -> void:
 		_drop_slab(fell[0], fell[1], info)
 		return
 	_crumble(info)
-	while front < LAYERS and _gone[front].size() >= _layer_pieces(front).size():
+	while front < LAYERS and _gone[front].size() >= _template(template)[front]["pieces"].size():
 		front += 1
 		_layer_cleared()
 	_check_depth()
@@ -998,7 +1028,7 @@ func dig_layers(n: int) -> void:
 		for i in _layer_pieces(k).size():
 			_gone[k][i] = true
 	front = 0
-	while front < LAYERS and _gone[front].size() >= _layer_pieces(front).size():
+	while front < LAYERS and _gone[front].size() >= _template(template)[front]["pieces"].size():
 		front += 1
 	_refresh_layers()
 	_rebuild_shapes()
@@ -1111,7 +1141,9 @@ func _layer_crumbs(k: int) -> Dictionary:
 		crumbs.append({"block": block, "mesh": mesh, "xform": xf, "centre": xf * mesh.get_aabb().get_center(),
 			"core": bool(d["core"]), "links": links})
 		(by_block.get_or_add(block, []) as Array).append(i)
-	var out := {"crumbs": crumbs, "mesh": ResourceNode.merge_crumbs(crumbs), "by_block": by_block}
+	var baked := _baked(template, k)
+	var whole := baked != null and baked.crumb_count == crumbs.size()
+	var out := {"crumbs": crumbs, "mesh": baked.crumbs if whole else ResourceNode.merge_crumbs(crumbs), "by_block": by_block}
 	_crumb_layers[key] = out
 	return out
 
@@ -1249,7 +1281,7 @@ func from_dict(d: Dictionary) -> void:
 	for k in mini(gone.size(), LAYERS):
 		_gone[k].clear()
 		for i in gone[k]:
-			if int(i) < _layer_pieces(k).size():
+			if int(i) < _template(template)[k]["pieces"].size():
 				_gone[k][int(i)] = true
 	var crumbs: Array = d.get("crumbs", [])
 	for k in mini(crumbs.size(), LAYERS):
@@ -1257,7 +1289,7 @@ func from_dict(d: Dictionary) -> void:
 		for c in crumbs[k]:
 			_crumbs_out[k][int(c)] = true
 	front = 0
-	while front < LAYERS and _gone[front].size() >= _layer_pieces(front).size():
+	while front < LAYERS and _gone[front].size() >= _template(template)[front]["pieces"].size():
 		front += 1
 	_refresh_layers()
 	_rebuild_shapes()

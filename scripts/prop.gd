@@ -51,7 +51,7 @@ func _ready() -> void:
 		for m in inst.find_children("*", "MeshInstance3D", true, false):
 			var mesh := m as MeshInstance3D
 			var shape := CollisionShape3D.new()
-			shape.shape = mesh.mesh.create_trimesh_shape()
+			shape.shape = MeshReads.trimesh(mesh.mesh)
 			add_child(shape)
 			shape.global_transform = mesh.global_transform
 	elif collide and not first:

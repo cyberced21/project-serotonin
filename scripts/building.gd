@@ -295,8 +295,8 @@ func _build_tiers() -> void:
 				var shape := CollisionShape3D.new()
 				# a kit wall's hull would close its doorway and windows: kit pieces collide as they are,
 				# but a stair's hull, a smooth ramp, is what you walk up (its steps are too tall to)
-				shape.shape = m.mesh.create_trimesh_shape() if kit and not piece.begins_with("KitStair") \
-						else m.mesh.create_convex_shape(true, false)  # simplify=true takes seconds per building
+				shape.shape = MeshReads.trimesh(m.mesh) if kit and not piece.begins_with("KitStair") \
+						else MeshReads.hull(m.mesh)  # simplify=true takes seconds per building
 				shape.transform = xform
 				_bodies[t].add_child(shape)
 		elif n.name.to_lower().contains("smoke"):
@@ -364,7 +364,7 @@ func _add_addon_piece(n: Node, inst: Node) -> void:
 		var aabb := m.get_aabb()
 		if aabb.size.x * aabb.size.y * aabb.size.z >= MIN_COLLIDER_VOLUME:
 			var shape := CollisionShape3D.new()
-			shape.shape = m.mesh.create_convex_shape(true, false)
+			shape.shape = MeshReads.hull(m.mesh)
 			shape.transform = xform
 			shape.disabled = true
 			_addon_bodies[id].add_child(shape)
@@ -430,7 +430,7 @@ func _add_door(t: int, m: MeshInstance3D) -> void:
 	body.collision_layer = WORLD_LAYER
 	body.collision_mask = 0
 	var shape := CollisionShape3D.new()
-	shape.shape = m.mesh.create_trimesh_shape()
+	shape.shape = MeshReads.trimesh(m.mesh)
 	shape.disabled = true
 	body.add_child(shape)
 	m.add_child(body)

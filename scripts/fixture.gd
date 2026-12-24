@@ -132,8 +132,8 @@ func _build() -> void:
 			var aabb := m.get_aabb()
 			if aabb.size.x * aabb.size.y * aabb.size.z >= Building.MIN_COLLIDER_VOLUME:
 				var shape := CollisionShape3D.new()
-				shape.shape = m.mesh.create_trimesh_shape() if kit and not piece.begins_with("KitStair") \
-						else m.mesh.create_convex_shape(true, false)
+				shape.shape = MeshReads.trimesh(m.mesh) if kit and not piece.begins_with("KitStair") \
+						else MeshReads.hull(m.mesh)
 				shape.transform = xform
 				_bodies[t].add_child(shape)
 		elif String(n.name).to_lower().contains("smoke"):

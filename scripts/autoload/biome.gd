@@ -197,6 +197,8 @@ func hide_card() -> void:
 
 
 func _show_card(mood: BiomeMood, first: bool) -> void:
+	while Worlds.entering:  # (not behind the loading screen)
+		await get_tree().process_frame
 	_title.text = mood.display_name
 	for type in WorldMap.AREAS:  # (the map editor's name for it, if it gave one: plans/map-maker.md)
 		if WorldMap.AREAS[type]["biome"] == current and WorldMap.area(type).get("name", "") != "":

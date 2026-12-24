@@ -1779,13 +1779,11 @@ func _fit_collision() -> void:
 			if not mesh.visible or mesh.mesh == null or mesh == _merged or mesh == _loose or mesh == _crumb_mesh:
 				continue
 			var xform := to_visual * mesh.global_transform
-			for s in mesh.mesh.get_surface_count():
-				var verts: PackedVector3Array = mesh.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
-				for v in verts:
-					var p := (xform * v).snappedf(0.005)  # flat-shaded meshes repeat every corner
-					if not seen.has(p):
-						seen[p] = true
-						points.append(p)
+			for v in MeshReads.vertices(mesh.mesh):
+				var p := (xform * v).snappedf(0.005)  # flat-shaded meshes repeat every corner
+				if not seen.has(p):
+					seen[p] = true
+					points.append(p)
 		if points.size() >= 4:
 			var hull := ConvexPolygonShape3D.new()
 			hull.points = points
@@ -2917,8 +2915,8 @@ func _seam_up(p: Vector3) -> Vector3:
 
 ## Each outside triangle of a piece's mesh: [centres, normals], in the piece's own space. Its cut
 ## faces are left out: the generator marks them red in the vertex colour (models without one
-## count every face as outside). Cached per mesh.
-var _tri_cache := {}
+## count every face as outside). Cached per mesh, for every node made of it.
+static var _tri_cache := {}
 
 func _piece_tris(piece: MeshInstance3D) -> Array:
 	if _tri_cache.has(piece.mesh):

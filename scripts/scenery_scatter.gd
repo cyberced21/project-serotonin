@@ -66,9 +66,18 @@ var _highest_water := -INF
 ## scenery either way.
 var frame_budget_ms := 0.0
 var done := false
+## Behind the loading screen every scatter shares this many ms of a frame, so its bar keeps moving;
+## those still at it are in the group &"still_building", which the screen waits for.
+const LOADING_BUDGET := 40.0
+static var _shared_frame := -1
+static var _shared_start := 0
 
 
 func _ready() -> void:
+	var worlds := get_node_or_null(^"/root/Worlds")  # (by path: a tool script compiling this has no autoloads yet)
+	if worlds and worlds.get("entering"):
+		frame_budget_ms = LOADING_BUDGET
+		add_to_group(&"still_building")
 	_scatter.call_deferred()  # once the terrain, buildings and props are all in place
 
 
@@ -78,7 +87,6 @@ func _scatter() -> void:
 		push_warning("SceneryScatter: no terrain to scatter on")
 		_finish()
 		return
-	var frame_start := Time.get_ticks_usec()
 	_collect_keep_out()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
@@ -89,9 +97,9 @@ func _scatter() -> void:
 		var cells: Dictionary[Vector2i, Array] = {}
 		var shapes: Array[Transform3D] = []
 		for i in int(area.get_area() / 100.0 * layer.density):
-			if frame_budget_ms > 0.0 and i % 64 == 0 and Time.get_ticks_usec() - frame_start > frame_budget_ms * 1000.0:
-				await get_tree().process_frame
-				frame_start = Time.get_ticks_usec()
+			if frame_budget_ms > 0.0 and i % 64 == 0:
+				while _frame_spent():
+					await get_tree().process_frame
 			var centre := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
 			for j in rng.randi_range(layer.cluster.x, maxi(layer.cluster.x, layer.cluster.y)):
 				# draw every random number before checking, so a rejected spot doesn't shift the rest
@@ -138,8 +146,18 @@ func _build_swapped(layer: ScatterLayer, swap: Array, cells: Dictionary[Vector2i
 			_build_cells(layer, mesh, by[k])
 
 
+## Whether this frame's share is used up (all the scatters' together).
+func _frame_spent() -> bool:
+	var frame := Engine.get_process_frames()
+	if frame != _shared_frame:
+		_shared_frame = frame
+		_shared_start = Time.get_ticks_usec()
+	return Time.get_ticks_usec() - _shared_start > frame_budget_ms * 1000.0
+
+
 func _finish() -> void:
 	done = true
+	remove_from_group(&"still_building")
 	finished.emit()
 
 

@@ -774,8 +774,9 @@ func _take_ore(c: Vector3) -> int:
 	return taken
 
 
-## Clusters on ore that's newly open to the air within `r` of `c` (local).
-func _grow_clusters(c: Vector3, r: float) -> void:
+## Clusters on ore that's newly open to the air within `r` of `c` (local). Growing along a line, one
+## step's reach overlaps the next's: `tried` (voxel -> true) keeps what's been looked at already.
+func _grow_clusters(c: Vector3, r: float, tried := {}) -> void:
 	var cv := c / voxel
 	var rv := r / voxel
 	var lo := Vector3i((cv - Vector3.ONE * rv).floor())
@@ -784,7 +785,8 @@ func _grow_clusters(c: Vector3, r: float) -> void:
 		for y in range(lo.y, hi.y + 1):
 			for x in range(lo.x, hi.x + 1):
 				var v := Vector3i(x, y, z)
-				if Vector3(v).distance_to(cv) <= rv:
+				if Vector3(v).distance_to(cv) <= rv and not tried.has(v):
+					tried[v] = true
 					_try_cluster(v)
 
 

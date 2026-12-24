@@ -138,11 +138,13 @@ func from_dict(d: Dictionary) -> void:
 
 ## Which marked seams have had their crystals grown (once each, when their ground first loads).
 var _seams_grown := {}
+var _seam_next := false  # one grew just now: try the next one next frame
 
 
 ## Crystals along each marked seam's face, so it glints from across the canyon: once its ground is
 ## loaded (then they're in the save, like the cave's).
 func _grow_seams() -> void:
+	_seam_next = false
 	var faces: Array = _gen.get("seam_faces")
 	for i in faces.size():
 		if _seams_grown.has(i) or (faces[i] as Array).is_empty():
@@ -157,13 +159,16 @@ func _grow_seams() -> void:
 		var local := AABB(to_local(box.position), box.size)
 		if not _tool.is_area_editable(AABB((local.position / voxel).floor(), (local.size / voxel).ceil())):
 			continue
+		var tried := {}
 		for row: Array in faces[i]:
 			var a: Vector3 = row[0]
 			var b: Vector3 = row[1]
 			var steps := maxi(ceili(a.distance_to(b) / 0.6), 1)
 			for k in steps + 1:
-				_grow_clusters(to_local(a.lerp(b, float(k) / steps)), 0.9)
+				_grow_clusters(to_local(a.lerp(b, float(k) / steps)), 0.9, tried)
 		_seams_grown[i] = true
+		_seam_next = true
+		return  # (one a frame: all eight at once held the game still for 2.5 s)
 
 
 func _exit_tree() -> void:
@@ -298,7 +303,7 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if _player == null or _held:
 		return
-	if _gen and Engine.get_physics_frames() % 30 == 7:
+	if _gen and (_seam_next or Engine.get_physics_frames() % 30 == 7):
 		_grow_seams()
 	var p := _player.global_position
 	if not cave_found:
@@ -322,6 +327,7 @@ func _physics_process(delta: float) -> void:
 ## in the cave's box, is far too slow in a box this size).
 func _grow_box(box: AABB) -> void:
 	var t0 := Time.get_ticks_msec()
+	var tried := {}
 	for v: Array in _gen.call("veins"):
 		var a: Vector3 = v[0]
 		var b: Vector3 = v[1]
@@ -332,7 +338,7 @@ func _grow_box(box: AABB) -> void:
 		for i in steps + 1:
 			var p := a.lerp(b, float(i) / steps)
 			if absf(float(_gen.call("cave_sdf", p))) < r + 1.0:
-				_grow_clusters(to_local(p), r + 0.75)
+				_grow_clusters(to_local(p), r + 0.75, tried)
 	print("QuarryBasin: cave crystals grown in %d ms" % (Time.get_ticks_msec() - t0))
 
 
