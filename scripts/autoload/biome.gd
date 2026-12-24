@@ -204,6 +204,8 @@ func _show_card(mood: BiomeMood, first: bool) -> void:
 	_title.add_theme_font_size_override("font_size", 46 if first else 34)
 	_subtitle.text = "Discovered" if first else mood.subtitle
 	_subtitle.add_theme_font_size_override("font_size", 24 if first else 18)
+	_card.anchor_top = 0.04 if Tutorial.active else 0.18  # (clear of what Old Rowan says, over his head)
+	_card.anchor_bottom = _card.anchor_top
 	if first:
 		Music.play_cue(&"discovery")
 	else:
