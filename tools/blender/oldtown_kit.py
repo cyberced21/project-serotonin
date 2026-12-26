@@ -132,9 +132,9 @@ class House:
         for o in holes:
             l, r, b, t = o["x"] - o["w"] / 2, o["x"] + o["w"] / 2, o["z"], o["z"] + o["h"]
             top = t - o["w"] / 2 if o.get("arch") else t
-            put([(l, 0, b), (l, 0, top), (l, REVEAL, top), (l, REVEAL, b)])
-            put([(r, 0, b), (r, REVEAL, b), (r, REVEAL, top), (r, 0, top)])
-            put([(l, 0, b), (l, REVEAL, b), (r, REVEAL, b), (r, 0, b)])
+            put([(l, REVEAL, b), (l, REVEAL, top), (l, 0, top), (l, 0, b)])
+            put([(r, 0, top), (r, REVEAL, top), (r, REVEAL, b), (r, 0, b)])
+            put([(r, 0, b), (r, REVEAL, b), (l, REVEAL, b), (l, 0, b)])
             if o.get("arch"):
                 a = arch(o["x"], b, o["w"], o["h"])
                 for part, cor in ((a[:5], (r, t)), (a[4:], (l, t))):
@@ -143,7 +143,7 @@ class House:
                 for p, q in zip(a, a[1:]):
                     put([(p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], REVEAL, q[1]), (p[0], REVEAL, p[1])])
             else:
-                put([(l, 0, t), (r, 0, t), (r, REVEAL, t), (l, REVEAL, t)])
+                put([(l, REVEAL, t), (r, REVEAL, t), (r, 0, t), (l, 0, t)])
 
     def stone(s, *a, **k):
         s.m("Stone", "ot_stone").box(*a, **k)
@@ -175,7 +175,7 @@ class House:
             t0, t1, key = math.pi * i / n + .012, math.pi * (i + 1) / n - .012, i == n // 2
             r0, r1, y, c = w / 2, w / 2 + (.28 if key else .23), -.10 if key else -.07, s.tone()
             p = lambda q, y_, k: (X + q * math.cos(k), y_, t - w / 2 + q * math.sin(k))
-            S.poly([p(r0, y, t1), p(r0, y, t0), p(r1, y, t0), p(r1, y, t1)][::-1], c)
+            S.poly([p(r0, y, t1), p(r0, y, t0), p(r1, y, t0), p(r1, y, t1)], c)
             S.poly([p(r1, y, t0), p(r1, .02, t0), p(r1, .02, t1), p(r1, y, t1)], c)
             S.poly([p(r0, y, t0), p(r0, y, t1), p(r0, .06, t1), p(r0, .06, t0)], c)
             for k, f in ((t0, 1), (t1, -1)):
@@ -318,6 +318,10 @@ class House:
             L = (d / 2 + EAVE) * ln
             R.poly(f([at(-o, -EAVE, .05), at(w + o, -EAVE, .05), at(w + o, d / 2, .05), at(-o, d / 2, .05)]), base, uv=f([(-o, 0), (w + o, 0), (w + o, L), (-o, L)]))
             W.poly(f([at(-o, d / 2, -.03), at(w + o, d / 2, -.03), at(w + o, -EAVE, -.03), at(-o, -EAVE, -.03)]), (.36, .25, .17))
+            edge = lambda x, y: (at(x, y, -.03), at(x, y, .05))  # the roof's thickness, along the eave and up the sides
+            (a0, a1), (b0, b1), (c0, c1), (d0, d1) = edge(-o, -EAVE), edge(w + o, -EAVE), edge(-o, d / 2), edge(w + o, d / 2)
+            for q in ([a0, b0, b1, a1], [c0, a0, a1, c1], [b0, d0, d1, b1]):
+                W.poly(f(q), (.36, .25, .17))
             n = int(w / .55)
             for i in range(n + 1):  # rafter tails
                 x = .04 + (w - .16) * i / n
@@ -325,7 +329,7 @@ class House:
                 q = [at(x, y0, -.03), at(x, y0, -.13), at(x, y1, -.15), at(x, y1, -.03)]
                 q2 = [(p[0] + .08, p[1], p[2]) for p in q]
                 c = (.40, .27, .18)
-                W.poly(f(q), c), W.poly(f(q2[::-1]), c), W.poly(f([q[0], q2[0], q2[1], q[1]][::-1]), c), W.poly(f([q[1], q2[1], q2[2], q[2]][::-1]), c)
+                W.poly(f(q[::-1]), c), W.poly(f(q2), c), W.poly(f([q[0], q2[0], q2[1], q[1]][::-1]), c), W.poly(f([q[1], q2[1], q2[2], q[2]][::-1]), c)
             # real barrel tiles along the eave, where they're seen against the sky
             for i in range(round(w / tw)):
                 if s.t == 1 and s.wear_rnd.random() < .10:
@@ -333,20 +337,21 @@ class House:
                 cx = tw * (i + .5)
                 slip = -s.wear_rnd.uniform(0, .12) if s.t == 1 and s.wear_rnd.random() < .25 else s.rnd.uniform(-.012, .012)
                 c = tuple(b * k for b, k in zip(base, s.tone(.2)))
-                s.barrel(R, lambda x, y, z: at(cx + x, -EAVE - .03 + slip + y / ln, .045 + z), .42, f, c, uo=(s.rnd.uniform(0, 2), s.rnd.uniform(0, 2)))
+                s.barrel(R, lambda x, y, z: at(cx + x, -EAVE - .03 + slip + y / ln, .045 + z), .42, f, c, uo=(s.rnd.uniform(0, 2), s.rnd.uniform(0, 2)), n=4 if side > 0 else 3)
         n = max(2, round(w / .42))
         for i in range(n):  # the ridge
             c = tuple(b * k for b, k in zip(base, s.tone(.18)))
             x0, a = w * i / n - .02, 5
             P = [[(x0 + dx, d / 2 + (.125 - .012 * (dx > .1)) * math.cos(math.pi * j / a), top + .02 + .10 * math.sin(math.pi * j / a) + (.012 if not dx else 0)) for j in range(a + 1)] for dx in (0, w / n + .04)]
             for j in range(a):
-                R.poly([P[0][j], P[1][j], P[1][j + 1], P[0][j + 1]], c, uv=[(.1, .1), (.1, .35), (.2, .35), (.2, .1)])
+                R.poly([P[0][j + 1], P[1][j + 1], P[1][j], P[0][j]], c, uv=[(.2, .1), (.2, .35), (.1, .35), (.1, .1)])
 
-    def barrel(s, R, at, L, f, c, uo):
-        n, r0, r1 = 4, .098, .080
+    def barrel(s, R, at, L, f, c, uo, n):
+        r0, r1 = .098, .080
         P = [[at(r * math.cos(math.pi * j / n), y, r * .85 * math.sin(math.pi * j / n)) for j in range(n + 1)] for y, r in ((0, r0), (L, r1))]
         Q = [at((r0 - .018) * math.cos(math.pi * j / n), 0, (r0 - .018) * .85 * math.sin(math.pi * j / n)) for j in range(n + 1)]
         u = lambda j, y: (uo[0] + .1 * j / n, uo[1] + y)
+        R.poly(f([at(r0 * .98 * math.cos(math.pi * j / n), .02, r0 * .83 * math.sin(math.pi * j / n)) for j in range(n + 1)]), (.16, .13, .11))  # (mortared shut)
         for j in range(n):
             R.poly(f([P[0][j + 1], P[0][j], P[1][j], P[1][j + 1]]), c, uv=f([u(j + 1, 0), u(j, 0), u(j, .3), u(j + 1, .3)]))
             R.poly(f([P[0][j], P[0][j + 1], Q[j + 1], Q[j]]), tuple(k * .75 for k in c), uv=f([u(j, 0), u(j + 1, 0), u(j + 1, .02), u(j, .02)]))
@@ -398,7 +403,8 @@ class House:
             s.stone(cx + x - .05, cy - .2, cz + 1.08, cx + x + .05, cy + .2, cz + 1.3, s.tone(), skip="du")
         for e in (-1, 1):
             q = [(cx, cy - .36, cz + 1.5), (cx, cy + .36, cz + 1.5), (cx + e * .44, cy + .36, cz + 1.27), (cx + e * .44, cy - .36, cz + 1.27)]
-            s.m("Roof", "ot_roof").poly(q if e < 0 else q[::-1], (.95, .9, .86), uv=[(0, 0), (.7, 0), (.7, .5), (0, .5)])
+            for g, v in ((q, 1.), (q[::-1], .4)) if e < 0 else ((q[::-1], 1.), (q, .4)):
+                s.m("Roof", "ot_roof").poly(g, (.95 * v, .9 * v, .86 * v), uv=[(0, 0), (.7, 0), (.7, .5), (0, .5)])
         iron, ic = s.m("Iron", "ot_paint"), RUST if s.t == 1 else IRON
         if o.get("balcony"):
             s.balcony(*o["balcony"], iron, ic)

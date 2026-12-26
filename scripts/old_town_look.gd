@@ -13,6 +13,9 @@ const MATERIALS := {
 ## The kit's pieces you bump into; the rest (shutters, flowers, awnings...) you don't.
 const SOLID: Array[String] = ["KitWall", "KitStone", "KitRoof", "KitWood", "KitPot", "KitWindowGlassOld"]
 
+## ...and those too thin or too deep in for their shadow to show.
+const NO_SHADOW: Array[String] = ["KitCurtain", "KitIron"]
+
 
 ## Whether the piece is one of the kit's (dressed, or its window glass).
 static func is_piece(m: MeshInstance3D) -> bool:
@@ -33,6 +36,9 @@ static func apply(m: MeshInstance3D) -> void:
 		var dressed: Material = MATERIALS.get(StringName(own.resource_name)) if own != null else null
 		if dressed != null:
 			m.set_surface_override_material(i, dressed)
+	var piece := String(m.name).substr(3)
+	if NO_SHADOW.any(func(p: String) -> bool: return piece.begins_with(p)):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func is_solid(m: MeshInstance3D) -> bool:

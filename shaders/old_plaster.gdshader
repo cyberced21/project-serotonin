@@ -25,7 +25,7 @@ void fragment() {
 	vec4 broad = texture(wear_map, p / 8.0);
 	vec4 near = texture(wear_map, p / 2.6);
 	float low = 1.0 - smoothstep(0.1, 2.4, up);
-	float line = 1.03 - wear * 0.42;
+	float line = 1.10 - wear * 0.48;
 	float at = broad.r * 0.90 + near.g * 0.10 + low * 0.10;
 	float hole = smoothstep(line, line + 0.012, at);
 	float rim = smoothstep(line - 0.035, line, at);
@@ -35,7 +35,7 @@ void fragment() {
 	paint *= 1.0 - 0.064 * smoothstep(0.55, 1.0, near.b);
 	float under = smoothstep(2.2, 0.1, UV2.x - up);
 	float foot = 1.0 - smoothstep(0.1, 1.4, up);
-	float dirt = smoothstep(0.35, 0.95, broad.a) * min(under * 0.8 + foot + 0.2, 1.0) * (0.30 + wear * 0.55);
+	float dirt = smoothstep(0.35, 0.95, broad.a) * min(under * 0.8 + foot + 0.2, 1.0) * (0.10 + wear * 0.74);
 	paint = mix(paint, DIRT, dirt);
 	paint = mix(paint, EDGE, rim * 0.5);
 

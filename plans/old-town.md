@@ -108,8 +108,10 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
    **Built 2026-12-26:** `tools/blender/oldtown_kit.py` makes six houses in three states each (4,100 to
    6,800 triangles), all in seven materials; paint and wear are stored in the mesh and one shader
    (`shaders/old_plaster.gdshader`) flakes and stains every wall. A house can taper for a bend.
-   `Building` shows them as they are. Checked by `tools/test_oldtown_kit.gd` and Blender renders;
-   **not yet seen in the game's own renderer**, frame cost unmeasured. Arches over lanes and outside
+   `Building` shows them as they are. Checked by `tools/test_oldtown_kit.gd` and in the game's own
+   renderer (`tools/oldtown_shots.gd`, `docs/images/oldtown/kit_in_game.jpg`). 48 loved houses in the
+   Playground, High, 1080p: 6.0 -> 8.1 ms a frame down a street, 7.5 -> 8.0 ms from over the roofs.
+   Arches over lanes and outside
    stairs wait for phase 5, when the layout says where they go; rooms behind the doors for phase 6.
 4. **People's bodies.** The skeleton, clips and named cast in `Villager`, `Elder` and the forge scene.
    Can ship alone, in the old village.

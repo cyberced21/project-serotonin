@@ -60,6 +60,7 @@ def run(kit, out, W, H, spp, cam):
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (.42, .60, .90, 1)
     w.node_tree.nodes["Background"].inputs[1].default_value = .7
+    cull()
     l = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
     l.data.energy, l.data.angle, l.data.color = 4.6, .012, (1, .86, .66)
     l.rotation_euler = (math.radians(50), 0, math.radians(-40))
@@ -71,6 +72,20 @@ def run(kit, out, W, H, spp, cam):
     c.rotation_euler = (Vector(look[1]) - Vector(look[0])).to_track_quat("-Z", "Y").to_euler()
     s.render.resolution_x, s.render.resolution_y, s.render.filepath = W, H, out
     bpy.ops.render.render(write_still=True)
+
+
+def cull():
+    """Faces seen from behind vanish, as in the game (a wrongly turned face shows here too)."""
+    for m in bpy.data.materials:
+        if m.name == "ot_plants" or not m.use_nodes:
+            continue
+        n, l = m.node_tree.nodes, m.node_tree.links
+        out = next(x for x in n if x.type == "OUTPUT_MATERIAL")
+        g, t, k = n.new("ShaderNodeNewGeometry"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeMixShader")
+        l.new(g.outputs["Backfacing"], k.inputs[0])
+        l.new(out.inputs[0].links[0].from_socket, k.inputs[1])
+        l.new(t.outputs[0], k.inputs[2])
+        l.new(k.outputs[0], out.inputs[0])
 
 
 def tree(m):
@@ -208,7 +223,7 @@ def dress(ART):
     M = lambda *x: op(n, l, *x)
     low = M("SUBTRACT", 1., step(n, l, z, .1, 2.4))
     patch = M("ADD", M("ADD", M("MULTIPLY", a[0], .90), M("MULTIPLY", c[1], .10)), M("MULTIPLY", low, .10))
-    line = M("SUBTRACT", 1.03, M("MULTIPLY", wear, .42))
+    line = M("SUBTRACT", 1.10, M("MULTIPLY", wear, .48))
     hole = step(n, l, patch, line, M("ADD", line, .012))
     rim = step(n, l, patch, M("SUBTRACT", line, .035), line)
     fade = M("MULTIPLY", wear, .45)
@@ -217,7 +232,7 @@ def dress(ART):
     col = mix(n, l, M("MULTIPLY", step(n, l, c[2], .55, 1.), .16), col, mix(n, l, 1., col, (.6, .6, .6), "MULTIPLY"))
     under = step(n, l, M("SUBTRACT", top, z), 2.2, .1)
     foot = M("SUBTRACT", 1., step(n, l, z, .1, 1.4))
-    dirt = M("MULTIPLY", M("MULTIPLY", step(n, l, a[3], .35, .95), M("MINIMUM", M("ADD", M("ADD", M("MULTIPLY", under, .8), foot), .2), 1.)), M("ADD", .30, M("MULTIPLY", wear, .55)))
+    dirt = M("MULTIPLY", M("MULTIPLY", step(n, l, a[3], .35, .95), M("MINIMUM", M("ADD", M("ADD", M("MULTIPLY", under, .8), foot), .2), 1.)), M("ADD", .10, M("MULTIPLY", wear, .74)))
     col = mix(n, l, dirt, col, (.13, .105, .075))
     col = mix(n, l, M("MULTIPLY", rim, .5), col, (.62, .56, .46))
     ru = scale(n, l, p, 1 / 2.4)
