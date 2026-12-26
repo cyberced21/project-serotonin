@@ -1,0 +1,129 @@
+# The old town
+
+A rework of the village into a compact, sun-warmed old town, with new people in it. Asked 2026-12-26
+from seven pictures: a painted Italian village on a stream, a narrow ochre street, two market streets,
+a square with a bell tower and cafe tables, and Riomaggiore. Nothing here is built yet.
+
+## What's wrong today
+
+- **Too open.** About 21 separate houses stand over 100 m of lawn. In the pictures, joined 2-3 storey
+  houses close in both sides of a paved street. This matters more than any texture.
+- **One kind of house.** Steep red roofs, dark timber frames, grey plaster, all from one kit.
+- **Bare walls and ground.** No balconies, vines, awnings, pots or steps. Grass runs up to the doors.
+- **Blocky people.** Villagers are separate boxes posed in code, with no skeleton. The rest of the
+  world has since gone realistic.
+
+## Picked (2026-12-26)
+
+1. **Layout: a compact old town.** A paved square with the clock tower, cafe tables and market, narrow
+   curving lanes of joined houses, an arched stone bridge. Barns and yards go to the edge.
+2. **Upgrades: a faded town, restored.** Every building stands from the start, run-down. Upgrades mend
+   it, then dress it. Costs, perks and the town hall's cap stay as they are.
+3. **People: a crowd that grows with the town.** The named villagers, plus townsfolk who shop, stroll
+   and sit. A few at first, more as the town is restored, most on market day.
+
+4. **Villagers: look B, softened** (2026-12-26, from
+   [Old town sample](https://claude.ai/artifact/7QE9qHeiWua8hQryXbVBuf)): real proportions, heads 10%
+   bigger, larger eyes, smoother skin. The page's street (three states) drew no changes.
+
+5. **A central market** (asked 2026-12-26, "in the full build, a central market would be nice"): a
+   covered hall with stalls round it at the heart of the town, in every layout. Idea, not yet agreed:
+   an empty hall while the town is faded, more stalls open as it's restored.
+
+## Kept
+
+The project board and its projects, every building's id, costs, perks and add-ons, walk-in rooms, the
+villagers' names, days and work yards, the tavern, dice, market, dog, carter, map editor and saves.
+
+## Assumed (say if wrong)
+
+- Realistic-leaning, like the trees and roads. The painted picture is for mood and colour.
+- Old-time country clothes, not the modern ones in the market photos.
+- Only the village changes. The farm, Pinewood, canyon and lake stay. The mountains already suit it.
+- Only the valley map gets this. Hearthvale, the old map, keeps the old village.
+- Everything that ships is CC0 or made by us, because the repo is public.
+
+## The town
+
+- **Place:** the square moves from the green at (140, 214) towards the river (x 212 there), so the
+  last houses stand on the bank by the bridge. About 60 m across instead of 100. The walk to the canyon
+  gap grows, the walk to the Pinewood shrinks. Drawn to scale before anything moves (phase 2).
+- **On the square:** town hall, clock tower, tavern with tables outside, bakery with its terrace,
+  market stalls, the well or fountain, the noticeboard.
+- **Lanes:** 3-4 m wide and gently curved, so each bend shows a new view. Steps and arches where the
+  ground allows. Filler houses (closed doors, lit windows) join the real ones into rows.
+- **On the river:** the stone bridge with flower boxes, steps to the water, the fisher, the washhouse.
+- **At the edge:** smithy, prospector and ore store on the canyon side, woodcutter and timber yard over
+  by the bridge, barn, stable, granary and cart shed to the south.
+- **Your home** gets a door on a quiet lane and a balcony.
+
+## The three states of a house
+
+| State | Walls | Roof and openings | Dressing |
+|---|---|---|---|
+| Faded (tier 1) | cracked, stained plaster, bare stone showing | slipped tiles, shutters closed or hanging | weeds, dry pots |
+| Mended (tier 2) | patched, repainted in the house's colour | tiles whole, shutters open, windows lit | first flower boxes |
+| Loved (tier 3+) | clean colour, stone door surround | balcony, awning, trade sign | vines, full flowers, lanterns |
+
+The upgrade scene (pieces dropping, then popping in) stays, played on plaster, shutters and flowers.
+Tier names and lines that speak of tents, lean-tos and fire pits get rewritten.
+
+## The people
+
+- **One skeleton for everyone**, with real clips blended together: idle, walk, talk, sit, carry, cheer,
+  dance, sleep and each trade's work. `Villager` keeps its schedule, walking and seats; only the body
+  underneath changes.
+- `Elder` has its own copy of the box posing and `ForgeCutscene` poses Greta's arms directly
+  (`script_pose`). Both move to the shared body.
+- **Named cast:** Mayor Hartwell, Rosa, Greta, Bram, Ollie, Edda, Maud and Old Rowan each get their own
+  face, build and clothes. Townsfolk are mixed from shared bodies, clothes and colours.
+- **Sources to try:** bodies from MPFB (the MakeHuman add-on for Blender; bundled assets are CC0) and
+  Quaternius. Clips from Quaternius' Universal Animation Libraries 1 and 2 (CC0; sitting in the first,
+  farming, fishing and drinking in the second). Trade clips they lack are keyed by us in Blender.
+  Each pack's licence file is read before use.
+- **Not Mixamo:** its files are free in a game but may not be handed out raw, and this repo is public.
+
+## Limits
+
+- **Frame time:** the green took about 10.5 ms on the 1080 Ti at 1080p (plans/trees.md). The new square
+  with its full crowd stays within 2 ms of a fresh measurement of main.
+- **Crowd:** starting guess 6 townsfolk at first, 25 on a market day. Far ones animate less often and
+  none cast far shadows. The number is set by measuring.
+- **Loading:** no more than 2 s added to today's 23 s.
+
+## Phases
+
+Each is its own commit. Phases marked **pick** stop for the user's choice on a page.
+
+1. **One corner, finished (pick).** Two joined houses in all three states, a stretch of paving, a
+   balcony, vines and flowers, plus two villagers (Greta and Rosa) in 2-3 looks, walking and working.
+   Rendered in Blender. This proves the look and the sources before the town depends on them.
+2. **The plan of the town (pick).** Three layouts drawn to scale over the real ground and checked for
+   overlaps, lane widths, the river, slopes and walking times (`tools/valley/oldtown_layouts.py`):
+   A one great square (recommended), B river street, C upper and lower town. Waiting for the pick.
+   Found: the west bank is flat (3.0 m) for 110 m; the far bank needs levelling for the woodcutter's
+   yard; C's 2.6 m rise has to be built.
+3. **The house kit.** Walls, stone corners, low tile roofs, shutters, balconies, arches, stairs and
+   paving, with the three states and a set of wall colours, as Blender scripts like `kit_buildings.py`.
+4. **People's bodies.** The skeleton, clips and named cast in `Villager`, `Elder` and the forge scene.
+   Can ship alone, in the old village.
+5. **The land and layout.** The square, lanes, bridge and filler rows in `tools/valley/make_layout.py`;
+   terrain and walkways regenerated; `Player.WORLD_VERSION` raised so nobody loads inside a wall.
+6. **The eight upgradable buildings** in the new kit, with rooms, add-ons, work yards and new lines.
+7. **The rest:** barns, stores, chapel, clock tower, market stalls and the projects' props.
+8. **Life.** Townsfolk, cafe tables, market day, washing lines, pigeons, street sounds.
+9. **Checks.** The full test suite, `audit_world.gd`, frame and load times, in-game pictures.
+
+## Risks
+
+- **Faces up close.** Realistic people look wrong more easily than stylised ones. Phase 1 decides it.
+- **Joined houses and rooms.** Rooms, doors and roofs were made for houses standing alone. Phase 6
+  starts with one joined pair before doing the rest.
+- **Tight lanes.** Villagers, the dog and the cart follow drawn paths. The cart stays off the lanes.
+- **Placement.** Yards, add-ons and projects are placed relative to their building or the green, so
+  moving the square moves them all. Expect the most fixing in phase 5.
+
+## Open
+
+- Final layout: picked in phase 2.
+- Whether the crowd shows any sign of what you restored (lines about the new bakery, for example).
