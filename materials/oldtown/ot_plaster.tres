@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://shaders/old_plaster.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://art/oldtown/wear.png" id="2"]
+[ext_resource type="Texture2D" path="res://art/oldtown/rubble_albedo.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://art/oldtown/rubble_normal.jpg" id="4"]
+
+[resource]
+resource_name = "ot_plaster"
+shader = ExtResource("1")
+shader_parameter/wear_map = ExtResource("2")
+shader_parameter/rubble_albedo = ExtResource("3")
+shader_parameter/rubble_normal = ExtResource("4")

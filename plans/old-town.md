@@ -100,11 +100,17 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
    Rendered in Blender. This proves the look and the sources before the town depends on them.
 2. **The plan of the town (pick).** Three layouts drawn to scale over the real ground and checked for
    overlaps, lane widths, the river, slopes and walking times (`tools/valley/oldtown_layouts.py`):
-   A one great square (recommended), B river street, C upper and lower town. Waiting for the pick.
+   A one great square, B river street, C upper and lower town. **Picked: A, one great square** (2026-12-26).
    Found: the west bank is flat (3.0 m) for 110 m; the far bank needs levelling for the woodcutter's
    yard; C's 2.6 m rise has to be built.
 3. **The house kit.** Walls, stone corners, low tile roofs, shutters, balconies, arches, stairs and
    paving, with the three states and a set of wall colours, as Blender scripts like `kit_buildings.py`.
+   **Built 2026-12-26:** `tools/blender/oldtown_kit.py` makes six houses in three states each (4,100 to
+   6,800 triangles), all in seven materials; paint and wear are stored in the mesh and one shader
+   (`shaders/old_plaster.gdshader`) flakes and stains every wall. A house can taper for a bend.
+   `Building` shows them as they are. Checked by `tools/test_oldtown_kit.gd` and Blender renders;
+   **not yet seen in the game's own renderer**, frame cost unmeasured. Arches over lanes and outside
+   stairs wait for phase 5, when the layout says where they go; rooms behind the doors for phase 6.
 4. **People's bodies.** The skeleton, clips and named cast in `Villager`, `Elder` and the forge scene.
    Can ship alone, in the old village.
 5. **The land and layout.** The square, lanes, bridge and filler rows in `tools/valley/make_layout.py`;

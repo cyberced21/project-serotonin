@@ -1,0 +1,15 @@
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://art/oldtown/paving_albedo.jpg" id="1"]
+[ext_resource type="Texture2D" path="res://art/oldtown/paving_normal.jpg" id="2"]
+
+[resource]
+resource_name = "ot_paving"
+vertex_color_use_as_albedo = true
+albedo_color = Color(1.49, 1.368, 1.211, 1)
+albedo_texture = ExtResource("1")
+roughness = 0.9
+normal_enabled = true
+normal_texture = ExtResource("2")
+uv1_scale = Vector3(0.3125, 0.3125, 1)
+texture_filter = 5

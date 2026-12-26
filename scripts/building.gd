@@ -236,7 +236,8 @@ func work_spot() -> Marker3D:
 ## Whether a mesh is a piece of the Medieval Village kit (named TN_Kit*, with its own material).
 static func _is_kit_piece(m: MeshInstance3D) -> bool:
 	return String(m.name).substr(3).begins_with("Kit") and m.mesh.get_surface_count() > 0 \
-			and m.mesh.surface_get_material(0) != null
+			and m.mesh.surface_get_material(0) != null \
+			and not OldTownLook.is_glass(m)  # (ours: the importer gives it a blank material)
 
 
 ## Sorts the model's meshes into one node per tier (by the TN_ name prefix), each with its own
@@ -276,6 +277,9 @@ func _build_tiers() -> void:
 			var kit := _is_kit_piece(m)
 			if not kit:  # kit pieces (tools/blender/kit_buildings.py) keep their own textured materials
 				PaletteMaterial.apply(m)  # (weathered stonework: the rock material)
+			var old_town := OldTownLook.is_piece(m)  # (tools/blender/oldtown_kit.py)
+			if old_town and kit:
+				OldTownLook.apply(m)
 			_homes[m] = xform
 			var piece := String(m.name).substr(3)
 			if kit and piece.begins_with("KitFloor"):
@@ -290,12 +294,14 @@ func _build_tiers() -> void:
 			if String(m.name).to_lower().contains("windowglass"):  # lit by who's home, not the sky
 				m.remove_from_group("night_glow")
 				_windows.append(m)
+			if old_town and not OldTownLook.is_solid(m):
+				continue
 			var aabb := m.get_aabb()
 			if aabb.size.x * aabb.size.y * aabb.size.z >= MIN_COLLIDER_VOLUME:
 				var shape := CollisionShape3D.new()
 				# a kit wall's hull would close its doorway and windows: kit pieces collide as they are,
 				# but a stair's hull, a smooth ramp, is what you walk up (its steps are too tall to)
-				shape.shape = MeshReads.trimesh(m.mesh) if kit and not piece.begins_with("KitStair") \
+				shape.shape = MeshReads.trimesh(m.mesh) if (kit or old_town) and not piece.begins_with("KitStair") \
 						else MeshReads.hull(m.mesh)  # simplify=true takes seconds per building
 				shape.transform = xform
 				_bodies[t].add_child(shape)
