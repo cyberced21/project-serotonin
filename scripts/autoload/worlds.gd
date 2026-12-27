@@ -190,6 +190,7 @@ func enter(id: String, show_around := false) -> void:
 	var paths: Array[String] = [CLASSIC_SCENE]
 	if Maps.current() != Maps.DEFAULT:
 		paths.append(Maps.path("scene"))  # (LayoutAnchors swaps it in as the scene comes up)
+	paths.append_array(BuildingDef.models_of_map())
 	var held := await screen.load_scenes(paths)
 	await screen.before_set_up()
 	play(id, show_around)

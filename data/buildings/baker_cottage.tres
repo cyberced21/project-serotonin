@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/building_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/building_tier.gd" id="2_tier"]
-[ext_resource type="PackedScene" path="res://models/village/baker_cottage.gltf" id="3_model"]
 [ext_resource type="Script" path="res://scripts/tier_effect.gd" id="4_effect"]
 [ext_resource type="Script" path="res://scripts/addon_def.gd" id="9_addon"]
 
@@ -22,6 +21,8 @@ text = "Fresh bread: walk and sprint 15% faster"
 script = ExtResource("2_tier")
 name = "Cottage"
 lines = PackedStringArray("New in the village! The mayor said the town was growing, so here I am. Bread on Thursdays.", "These flowers won't water themselves. Well, they would if it rained more.", "Birch makes the best oven fire. Bright, quick, sweet-smelling. Just so you know.", "A proper oven, that's what I need. Birch for the fire, logs for a roof over it, a little copper for the door.")
+town_name = "Shut-up Bakery"
+town_lines = PackedStringArray("New in town! The shop's been shut for years, but the oven's still standing. Mostly.", "Half the plaster's on the floor and there's a bird in the flue. I love it.", "Birch makes the best oven fire. Bright, quick, sweet-smelling. Just so you know.", "Logs for the shutters, birch for the fire, a little copper for the oven door. Then we'll see some bread.")
 
 [sub_resource type="Resource" id="Tier_2"]
 script = ExtResource("2_tier")
@@ -33,6 +34,8 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("Smell that? First loaves out of the new oven. Take one, you've earned it.", "Bread in your belly, spring in your step. You'll be up those hills in no time.", "A bakehouse with a shop front, now that'd be something. Pine for the beams, coal for a hotter oven, iron for the door.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_2_0")])
+town_name = "Bakery"
+town_lines = PackedStringArray("Smell that? First loaves out of the old oven. Take one, you've earned it.", "Bread in your belly, spring in your step. You'll be up those hills in no time.", "Flowers at every window, that's what this front wants. Pine for the boxes, coal for a hotter oven, iron for the door.")
 
 [sub_resource type="Resource" id="Tier_3"]
 script = ExtResource("2_tier")
@@ -45,6 +48,8 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("A shop front! Folk come from the whole valley now. Well, all six of them.", "Coal in the oven, pine in the beams, iron on the door. Best bread this side of the peak.", "Take a roll for the road. Nobody ever ran slower for a bit of bread.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_3_0")])
+town_name = "Bakehouse"
+town_lines = PackedStringArray("Look at those window boxes! Folk come from the whole valley now. Well, all six of them.", "Coal in the oven, flowers at the window, iron on the door. Best bread this side of the peak.", "Take a roll for the road. Nobody ever ran slower for a bit of bread.")
 
 [sub_resource type="Resource" id="AddonEffect_breadoven"]
 script = ExtResource("4_effect")
@@ -120,7 +125,8 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_pasty")])
 script = ExtResource("1_def")
 id = &"baker_cottage"
 display_name = "Rosa's Cottage"
-model = ExtResource("3_model")
+model_path = "res://models/village/baker_cottage.gltf"
+town_model_path = "res://models/village/town_baker_cottage.gltf"
 tiers = Array[ExtResource("2_tier")]([SubResource("Tier_1"), SubResource("Tier_2"), SubResource("Tier_3")])
 villager_name = "Rosa"
 villager_role = "Baker"

@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/building_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/building_tier.gd" id="2_tier"]
-[ext_resource type="PackedScene" path="res://models/village/prospector_cottage.gltf" id="3_model"]
 [ext_resource type="Script" path="res://scripts/tier_effect.gd" id="4_effect"]
 [ext_resource type="Script" path="res://scripts/addon_def.gd" id="90_addon"]
 
@@ -28,6 +27,8 @@ text = "Rocks and veins grow back 30% faster"
 script = ExtResource("2_tier")
 name = "Cottage"
 lines = PackedStringArray("Coal by the pass, gold up in the foothills of the peak. You'll need a good arm for both.", "Sorting rock is half the job. The other half is carrying it home.", "Pine burns long and hot, and it makes good straight beams besides.", "A shed for sorting, that's my first wish. Coal and pine to build it, and some copper to sort.")
+town_name = "Dusty House"
+town_lines = PackedStringArray("Nobody'd lived here for years. Good. Nobody to mind the rocks.", "Coal by the pass, gold up in the foothills of the peak. You'll need a good arm for both.", "Sorting rock is half the job. The other half is carrying it home.", "A proper bench for sorting, that's my first wish. Coal and pine for it, and some copper to sort.")
 
 [sub_resource type="Resource" id="Tier_2"]
 script = ExtResource("2_tier")
@@ -39,6 +40,7 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("With a proper sorting table I can show you where the good stuff sits. You'll get more out of every rock.", "Gold, now. Gold for the scales and the crucible. Bring me some and I'll open an assay office.", "Coal for the crucible and iron for the frame, too. Assaying isn't cheap.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_2_0")])
+town_name = "Assay Room"
 
 [sub_resource type="Resource" id="Tier_3"]
 script = ExtResource("2_tier")
@@ -51,6 +53,7 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("Scales, crucible, the lot! I can read a hillside like a book now.", "I've marked the best seams on my map. Knock one out and there's always another coming through.", "Gold in the village! The mayor keeps coming by to 'inspect' it.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_3_0"), SubResource("Effect_3_1")])
+town_name = "Assay Office"
 
 [sub_resource type="Resource" id="AddonEffect_orecart"]
 script = ExtResource("4_effect")
@@ -131,7 +134,8 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_survey")])
 script = ExtResource("1_def")
 id = &"prospector_cottage"
 display_name = "Edda's Cottage"
-model = ExtResource("3_model")
+model_path = "res://models/village/prospector_cottage.gltf"
+town_model_path = "res://models/village/town_prospector_cottage.gltf"
 tiers = Array[ExtResource("2_tier")]([SubResource("Tier_1"), SubResource("Tier_2"), SubResource("Tier_3")])
 villager_name = "Edda"
 villager_role = "Prospector"

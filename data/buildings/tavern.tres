@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/building_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/building_tier.gd" id="2_tier"]
-[ext_resource type="PackedScene" path="res://models/village/tavern.gltf" id="3_model"]
 [ext_resource type="Script" path="res://scripts/addon_def.gd" id="90_addon"]
 [ext_resource type="Script" path="res://scripts/tier_effect.gd" id="91_effect"]
 
@@ -10,6 +9,7 @@
 script = ExtResource("2_tier")
 name = "Boarded-up Tavern"
 lines = PackedStringArray("This was the Sleepy Hound, once. Best tavern this side of the pass. Look at it now.", "Mend the roof, pull the boards off, and I'll have the taps running by nightfall.", "Folk go home at dark and sit alone. A village needs somewhere to be together of an evening.")
+town_name = "Boarded-up Tavern"
 
 [sub_resource type="Resource" id="Tier_2"]
 script = ExtResource("2_tier")
@@ -20,6 +20,7 @@ cost = Dictionary[StringName, int]({
 })
 hall_tier = 1
 lines = PackedStringArray("Open again! Come by after dark, there's always a stool for you.", "Fancy a game of dice? The table by the window. Nobody plays for coin here, mind.", "A fire would be nice. And someone to play us a tune.")
+town_name = "Taproom"
 
 [sub_resource type="Resource" id="Tier_3"]
 script = ExtResource("2_tier")
@@ -32,6 +33,8 @@ cost = Dictionary[StringName, int]({
 })
 hall_tier = 2
 lines = PackedStringArray("Hear that fire crackle? Nights don't get better than this.", "Ollie's taken to playing of an evening. Don't tell him he's good, it'll go to his head.", "If only the room were bigger. Folk would dance, if there were room to.")
+town_name = "Fireside Tavern"
+town_lines = PackedStringArray("Hear that fire crackle? Nights don't get better than this.", "Ollie's taken to playing of an evening. Don't tell him he's good, it'll go to his head.", "There's a long room behind that wall, shut up since my mother's day. Folk would dance, if we opened it.")
 
 [sub_resource type="Resource" id="Tier_4"]
 script = ExtResource("2_tier")
@@ -44,6 +47,7 @@ cost = Dictionary[StringName, int]({
 })
 hall_tier = 3
 lines = PackedStringArray("The Sleepy Hound, as it was meant to be. Thank you.", "There's dancing most nights now. Even the mayor's been seen to tap a foot.", "Sit down, warm up, stay as long as you like.")
+town_name = "The Sleepy Hound"
 
 [sub_resource type="Resource" id="AddonEffect_beergarden"]
 script = ExtResource("91_effect")
@@ -123,7 +127,8 @@ effects = Array[ExtResource("91_effect")]([SubResource("AddonEffect_guestroom")]
 script = ExtResource("1_def")
 id = &"tavern"
 display_name = "The Sleepy Hound"
-model = ExtResource("3_model")
+model_path = "res://models/village/tavern.gltf"
+town_model_path = "res://models/village/town_tavern.gltf"
 tiers = Array[ExtResource("2_tier")]([SubResource("Tier_1"), SubResource("Tier_2"), SubResource("Tier_3"), SubResource("Tier_4")])
 villager_name = "Maud"
 villager_role = "Tavern keeper"

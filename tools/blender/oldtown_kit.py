@@ -89,9 +89,9 @@ class Mesh:
             s.poly(p, col, [((v[1], v[2]) if ax == 0 else (v[0], v[2]) if ax == 1 else (v[0], v[1])) for v in ((q_ + Vector((off, off, off))) for q_ in p)])
 
 
-def arch(x, z, w, h, n=8):
-    r = w / 2
-    return [(x + r * math.cos(math.pi * i / n), z + h - r + r * math.sin(math.pi * i / n)) for i in range(n + 1)]
+def arch(x, z, w, h, n=8, rise=None):
+    r, q = w / 2, w / 2 if rise is None else rise
+    return [(x + r * math.cos(math.pi * i / n), z + h - q + q * math.sin(math.pi * i / n)) for i in range(n + 1)]
 
 
 class House:
@@ -131,12 +131,12 @@ class House:
                 i = max(n, i + 1)
         for o in holes:
             l, r, b, t = o["x"] - o["w"] / 2, o["x"] + o["w"] / 2, o["z"], o["z"] + o["h"]
-            top = t - o["w"] / 2 if o.get("arch") else t
+            top = t - o.get("rise", o["w"] / 2) if o.get("arch") else t
             put([(l, REVEAL, b), (l, REVEAL, top), (l, 0, top), (l, 0, b)])
             put([(r, 0, top), (r, REVEAL, top), (r, REVEAL, b), (r, 0, b)])
             put([(r, 0, b), (r, REVEAL, b), (l, REVEAL, b), (l, 0, b)])
             if o.get("arch"):
-                a = arch(o["x"], b, o["w"], o["h"])
+                a = arch(o["x"], b, o["w"], o["h"], rise=o.get("rise"))
                 for part, cor in ((a[:5], (r, t)), (a[4:], (l, t))):
                     for p, q in zip(part, part[1:]):
                         put([(p[0], 0, p[1]), (cor[0], 0, cor[1]), (q[0], 0, q[1])])
@@ -163,18 +163,18 @@ class House:
                 s.stone(q, -.05, Z, q + .18, .06, t, s.tone(), skip="bd")
             s.stone(l - .24, -.07, t, r + .24, .06, t + .23, s.tone(), skip="b")
             return
-        z = Z
-        while z < t - w / 2 - .02:
-            hh = min(s.rnd.uniform(.28, .4), t - w / 2 - z)
+        z, rise = Z, o.get("rise", w / 2)
+        while z < t - rise - .02:
+            hh = min(s.rnd.uniform(.28, .4), t - rise - z)
             for e in (-1, 1):
                 a, b = sorted((X + e * w / 2, X + e * (w / 2 + s.rnd.uniform(.2, .27))))
                 s.stone(a, -.07, z + .006, b, .06, z + hh - .006, s.tone(), skip="b")
             z += hh
-        S, n = s.m("Stone", "ot_stone"), 9
+        S, n = s.m("Stone", "ot_stone"), max(9, round(w * 3.2) // 2 * 2 + 1)
         for i in range(n):
             t0, t1, key = math.pi * i / n + .012, math.pi * (i + 1) / n - .012, i == n // 2
             r0, r1, y, c = w / 2, w / 2 + (.28 if key else .23), -.10 if key else -.07, s.tone()
-            p = lambda q, y_, k: (X + q * math.cos(k), y_, t - w / 2 + q * math.sin(k))
+            p = lambda q, y_, k: (X + q * math.cos(k), y_, t - rise + (q - w / 2 + rise) * math.sin(k))
             S.poly([p(r0, y, t1), p(r0, y, t0), p(r1, y, t0), p(r1, y, t1)], c)
             S.poly([p(r1, y, t0), p(r1, .02, t0), p(r1, .02, t1), p(r1, y, t1)], c)
             S.poly([p(r0, y, t0), p(r0, y, t1), p(r0, .06, t1), p(r0, .06, t0)], c)
@@ -387,19 +387,8 @@ class House:
             x += b
         s.stone(0, -.05, o["floors"][0] - .06, w, .02, o["floors"][0] + .05, (1.05, 1.05, 1.05), skip="blr")
         s.roof()
-        cx, cy = w * .74, d * .34
-        cz = H + cy * PITCH
-        for q in (((-.3, -.25), (.3, -.25)), ((.3, -.25), (.3, .25)), ((.3, .25), (-.3, .25)), ((-.3, .25), (-.3, -.25))):
-            (a, b), (c, e) = q
-            v = [(cx + a, cy + b, cz - .3), (cx + c, cy + e, cz - .3), (cx + c, cy + e, cz + 1), (cx + a, cy + b, cz + 1)]
-            P.poly(v, uv=[(p[0] + p[1], p[2]) for p in v], col=(*o["col"], WEAR[s.t]), uv2=(H + 40, s.seed))
-        s.stone(cx - .36, cy - .31, cz + 1, cx + .36, cy + .31, cz + 1.08, s.tone())
-        for x in (-.24, .24):
-            s.stone(cx + x - .05, cy - .2, cz + 1.08, cx + x + .05, cy + .2, cz + 1.3, s.tone(), skip="du")
-        for e in (-1, 1):
-            q = [(cx, cy - .36, cz + 1.5), (cx, cy + .36, cz + 1.5), (cx + e * .44, cy + .36, cz + 1.27), (cx + e * .44, cy - .36, cz + 1.27)]
-            for g, v in ((q, 1.), (q[::-1], .4)) if e < 0 else ((q[::-1], 1.), (q, .4)):
-                s.m("Roof", "ot_roof").poly(g, (.95 * v, .9 * v, .86 * v), uv=[(0, 0), (.7, 0), (.7, .5), (0, .5)])
+        if o.get("chimney", 1):
+            s.chimney(*o.get("chimney", (w * .74, d * .34)))
         iron, ic = s.m("Iron", "ot_paint"), RUST if s.t == 1 else IRON
         if o.get("balcony"):
             s.balcony(*o["balcony"], iron, ic)
@@ -425,6 +414,21 @@ class House:
                 x += s.wear_rnd.uniform(.35, 1.1)
         for holes, at in ends:  # (last: the rest keeps the stones and tiles it had)
             s.turned(holes, at)
+
+    def chimney(s, cx, cy):
+        P, o = s.m("Wall", "ot_plaster"), s.o
+        cz = s.H + min(cy, o["d"] - cy) * PITCH
+        for q in (((-.3, -.25), (.3, -.25)), ((.3, -.25), (.3, .25)), ((.3, .25), (-.3, .25)), ((-.3, .25), (-.3, -.25))):
+            (a, b), (c, e) = q
+            v = [(cx + a, cy + b, cz - .3), (cx + c, cy + e, cz - .3), (cx + c, cy + e, cz + 1), (cx + a, cy + b, cz + 1)]
+            P.poly(v, uv=[(p[0] + p[1], p[2]) for p in v], col=(*o["col"], WEAR[s.t]), uv2=(s.H + 40, s.seed))
+        s.stone(cx - .36, cy - .31, cz + 1, cx + .36, cy + .31, cz + 1.08, s.tone())
+        for x in (-.24, .24):
+            s.stone(cx + x - .05, cy - .2, cz + 1.08, cx + x + .05, cy + .2, cz + 1.3, s.tone(), skip="du")
+        for e in (-1, 1):
+            q = [(cx, cy - .36, cz + 1.5), (cx, cy + .36, cz + 1.5), (cx + e * .44, cy + .36, cz + 1.27), (cx + e * .44, cy - .36, cz + 1.27)]
+            for g, v in ((q, 1.), (q[::-1], .4)) if e < 0 else ((q[::-1], 1.), (q, .4)):
+                s.m("Roof", "ot_roof").poly(g, (.95 * v, .9 * v, .86 * v), uv=[(0, 0), (.7, 0), (.7, .5), (0, .5)])
 
     def side(s, i):
         """A side wall's windows: one a floor, two on the first."""
@@ -517,7 +521,8 @@ class House:
             if not m.f:
                 continue
             V = [(x + (tl * (1 - x / w) - tr * x / w) * max(0, y) / d - w / 2, y - d / 2, z) for x, y, z in m.v]
-            name = "T%d_Kit%s" % (s.t, piece) if piece != "Glass" else "T%d_KitWindowGlassOld" % s.t
+            tag = getattr(s, "tag", None) or "T%d" % s.t
+            name = "%s_Kit%s" % (tag, piece if piece != "Glass" else "WindowGlassOld")
             me = bpy.data.meshes.new(name)
             me.from_pydata(V, [], m.f)
             uv, uv2 = me.uv_layers.new(name="UVMap"), me.uv_layers.new(name="UV2") if mat == "ot_plaster" else None

@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/building_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/building_tier.gd" id="2_tier"]
-[ext_resource type="PackedScene" path="res://models/village/smithy.gltf" id="3_model"]
 [ext_resource type="Script" path="res://scripts/tier_effect.gd" id="4_effect"]
 [ext_resource type="Script" path="res://scripts/addon_def.gd" id="9_addon"]
 
@@ -34,6 +33,8 @@ text = "Crystal edges: every 3rd hit in a row counts twice"
 script = ExtResource("2_tier")
 name = "Fire Pit"
 lines = PackedStringArray("An anvil on a stump and a fire in a hole. It's a start.", "Copper. Bring me copper, and some logs for a roof. I'm tired of rust.", "Every hammer stroke out here, the birds complain.")
+town_name = "Cold Forge"
+town_lines = PackedStringArray("An anvil, a cracked hearth and more daylight than wall. It's a start.", "Copper. Bring me copper, and some logs for the roof. I'm tired of rust.", "Every hammer stroke brings down a bit more plaster.")
 
 [sub_resource type="Resource" id="Tier_2"]
 script = ExtResource("2_tier")
@@ -44,6 +45,8 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("A real forge! Hot enough to work properly now.", "Iron next. There's a dark seam in the rocks east of here, if your pick's up to it.", "Walls next. Bellows. A sign, so folk know where to find me.", "And coal. Logs won't get a forge hot enough for proper iron. There's a black seam out by the pass.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_2_0")])
+town_name = "Mended Forge"
+town_lines = PackedStringArray("A real forge again! Hot enough to work properly now.", "Iron next. There's a dark seam in the rocks, if your pick's up to it.", "Bellows next. A grindstone. Something green up the wall, so folk aren't frightened of the place.", "And coal. Logs won't get a forge hot enough for proper iron. There's a black seam out by the pass.")
 
 [sub_resource type="Resource" id="Tier_3"]
 script = ExtResource("2_tier")
@@ -56,6 +59,7 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("Look at that chimney smoke. That's the smell of honest work.", "Bellows, grindstone, quench trough. Couldn't ask for more.", "One day I'll forge you something special. When I know what.", "They say there's crystal at the bottom of the old quarry, west past the peak. Bring me some and I'll put an edge on your tools you won't believe.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_3_0")])
+town_name = "Smithy"
 
 [sub_resource type="Resource" id="Tier_4"]
 script = ExtResource("2_tier")
@@ -69,6 +73,7 @@ cost = Dictionary[StringName, int]({
 hall_tier = 3
 lines = PackedStringArray("Crystal in the quench, crystal on the edge. Listen to it ring!", "Down at the bottom of the quarry, you said? Worth every step back up.", "No more pretty words from me. Go and hit something.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_4_0"), SubResource("Effect_4_1")])
+town_name = "Crystal Forge"
 
 [sub_resource type="Resource" id="AddonEffect_quench"]
 script = ExtResource("4_effect")
@@ -145,7 +150,8 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_toolrack")])
 script = ExtResource("1_def")
 id = &"smithy"
 display_name = "Smithy"
-model = ExtResource("3_model")
+model_path = "res://models/village/smithy.gltf"
+town_model_path = "res://models/village/town_smithy.gltf"
 tiers = Array[ExtResource("2_tier")]([SubResource("Tier_1"), SubResource("Tier_2"), SubResource("Tier_3"), SubResource("Tier_4")])
 villager_name = "Greta"
 villager_role = "Smith"

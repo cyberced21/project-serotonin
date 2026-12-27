@@ -737,7 +737,11 @@ func say(text: String) -> void:
 
 ## Free to come and play dice (DiceGame): out at the tavern and settled in, nothing else on.
 func free_for_dice() -> bool:
-	return _part == VillagerDay.Part.TAVERN and not _inside and not scripted and not _watching 		and _seat != null and _target == _seat and state == State.IDLE and _seat.is_in_group("seat")
+	return _part == VillagerDay.Part.TAVERN and not _inside and not scripted and not _watching 		and _seat != null and _target == _seat and state == State.IDLE and (_seat.is_in_group("seat") or is_dancing())
+
+
+func is_dancing() -> bool:
+	return _seat != null and _target == _seat and _seat.is_in_group("dance_spot")
 
 
 ## Comes over to the dice table and sits at `seat`.

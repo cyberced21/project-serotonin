@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/building_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/building_tier.gd" id="2_tier"]
-[ext_resource type="PackedScene" path="res://models/village/home.gltf" id="3_model"]
 [ext_resource type="Script" path="res://scripts/tier_effect.gd" id="4_effect"]
 [ext_resource type="Script" path="res://scripts/addon_def.gd" id="9_addon"]
 
@@ -53,6 +52,8 @@ script = ExtResource("2_tier")
 name = "Tent"
 lines = PackedStringArray("A tent, a fire and a view of the sunset. It's a start.", "The canvas flaps all night. A real roof would be nice.", "Some logs and birch, and this could be a cabin.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_1_0")])
+town_name = "Empty House"
+town_lines = PackedStringArray("A roof, a hearth and a bedroll on the floor. It's a start.", "The plaster's coming off in handfuls. It's yours, though. Every handful.", "Some logs and birch, and this could be a proper house.")
 
 [sub_resource type="Resource" id="Tier_2"]
 script = ExtResource("2_tier")
@@ -64,6 +65,8 @@ cost = Dictionary[StringName, int]({
 hall_tier = 1
 lines = PackedStringArray("Four walls, a stove and a proper bed. You sleep when the sun goes down now.", "The dog's taken the basket by the stove. Of course he has.", "The plaster's still drying. It smells like home already.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_2_0")])
+town_name = "Mended House"
+town_lines = PackedStringArray("Sound walls, a table and a proper bed. You sleep when the sun goes down now.", "The dog's taken the basket by the hearth. Of course he has.", "The plaster's still drying. It smells like home already.")
 
 [sub_resource type="Resource" id="Tier_3"]
 script = ExtResource("2_tier")
@@ -76,6 +79,8 @@ cost = Dictionary[StringName, int]({
 hall_tier = 2
 lines = PackedStringArray("A hearth of your own. The dog hasn't moved from in front of it.", "That wall by the desk is crying out for something to hang on it.", "The kettle's on. Nobody's coming, but it's on.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_3_0"), SubResource("Effect_3_1"), SubResource("Effect_3_2")])
+town_name = "Town House"
+town_lines = PackedStringArray("A vine over the terrace and a desk by the window. The dog hasn't moved from in front of the fire.", "That wall by the table is crying out for something to hang on it.", "The kettle's on. Nobody's coming, but it's on.")
 
 [sub_resource type="Resource" id="Tier_4"]
 script = ExtResource("2_tier")
@@ -89,6 +94,8 @@ cost = Dictionary[StringName, int]({
 hall_tier = 3
 lines = PackedStringArray("Two storeys, a porch and a loft to sleep in. You built this.", "On a clear evening you can see the whole valley go gold from the porch.", "Home. Just home.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_4_0"), SubResource("Effect_3_1"), SubResource("Effect_3_2"), SubResource("Effect_4_3")])
+town_name = "Casa"
+town_lines = PackedStringArray("Two storeys, a terrace in the shade and a bedroom upstairs. You brought it back.", "On a clear evening you can hear the whole town from the terrace.", "Home. Just home.")
 
 [sub_resource type="Resource" id="AddonEffect_swing"]
 script = ExtResource("4_effect")
@@ -165,7 +172,8 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_hearth")])
 script = ExtResource("1_def")
 id = &"home"
 display_name = "Your home"
-model = ExtResource("3_model")
+model_path = "res://models/village/home.gltf"
+town_model_path = "res://models/village/town_home.gltf"
 tiers = Array[ExtResource("2_tier")]([SubResource("Tier_1"), SubResource("Tier_2"), SubResource("Tier_3"), SubResource("Tier_4")])
 villager_name = "Your home"
 villager_role = "Home"

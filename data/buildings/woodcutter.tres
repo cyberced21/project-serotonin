@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/building_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/building_tier.gd" id="2_tier"]
-[ext_resource type="PackedScene" path="res://models/village/woodcutter.gltf" id="3_model"]
 [ext_resource type="Script" path="res://scripts/tier_effect.gd" id="4_effect"]
 [ext_resource type="Script" path="res://scripts/addon_def.gd" id="9_addon"]
 
@@ -22,6 +21,8 @@ text = "+2 logs from every tree"
 script = ExtResource("2_tier")
 name = "Lean-to"
 lines = PackedStringArray("Roof leaks, but the trees don't mind. Neither do I. Mostly.", "Bring me logs and I'll build us something with walls. Real walls!", "Swing from the hips, not the shoulders. The trees can tell.")
+town_name = "Old Lodge"
+town_lines = PackedStringArray("Roof leaks, but the trees don't mind. Neither do I. Mostly.", "Bring me logs and I'll put this place right. Shutters that shut, imagine!", "Swing from the hips, not the shoulders. The trees can tell.")
 
 [sub_resource type="Resource" id="Tier_2"]
 script = ExtResource("2_tier")
@@ -31,6 +32,8 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("Four walls and a door. I keep walking in and out just to use it.", "See the big oaks round the valley edge? Tough wood. A lodge deserves oak.", "A porch, that's what this place needs. Somewhere to sit and watch trees grow.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_2_0")])
+town_name = "Mended Lodge"
+town_lines = PackedStringArray("Four sound walls and a door that closes. I keep walking in and out just to use it.", "See the big oaks round the valley edge? Tough wood. A lodge deserves oak.", "A workbench and a bit of green up the wall, that's what this place needs.")
 
 [sub_resource type="Resource" id="Tier_3"]
 script = ExtResource("2_tier")
@@ -41,6 +44,8 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("A chimney! Warm feet all winter. You've made an old woodcutter very happy.", "Sit on the porch a while. The best sound in the world is someone else chopping.", "That woodpile? That's art, that is.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_3_0")])
+town_name = "Lodge"
+town_lines = PackedStringArray("Flowers at the windows. Me! You've made an old woodcutter very happy.", "Sit by the bridge a while. The best sound in the world is someone else chopping.", "That woodpile? That's art, that is.")
 
 [sub_resource type="Resource" id="AddonEffect_dryingrack"]
 script = ExtResource("4_effect")
@@ -116,7 +121,8 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_birdfeeder")]
 script = ExtResource("1_def")
 id = &"woodcutter"
 display_name = "Woodcutter's Lodge"
-model = ExtResource("3_model")
+model_path = "res://models/village/woodcutter.gltf"
+town_model_path = "res://models/village/town_woodcutter.gltf"
 tiers = Array[ExtResource("2_tier")]([SubResource("Tier_1"), SubResource("Tier_2"), SubResource("Tier_3")])
 villager_name = "Bram"
 villager_role = "Woodcutter"

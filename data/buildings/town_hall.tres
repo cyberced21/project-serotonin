@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/building_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/building_tier.gd" id="2_tier"]
-[ext_resource type="PackedScene" path="res://models/village/town_hall.gltf" id="3_model"]
 [ext_resource type="Script" path="res://scripts/tier_effect.gd" id="4_effect"]
 [ext_resource type="Script" path="res://scripts/addon_def.gd" id="90_addon"]
 
@@ -22,6 +21,8 @@ text = "+20% XP in every skill"
 script = ExtResource("2_tier")
 name = "Meeting Hut"
 lines = PackedStringArray("Welcome, welcome! It isn't much of a village yet. But it has a mayor, and that's the important part.", "Raise the town hall and the whole village may build higher. That's the rule. I made it.", "Logs, ore and fish, traveller. A bit of everything makes a proper town.")
+town_name = "Old Town Hall"
+town_lines = PackedStringArray("Welcome, welcome! It was a fine town once. It still has a mayor, and that's the important part.", "Mend the town hall and the whole town may mend with it. That's the rule. I made it.", "Logs, ore and fish, traveller. A bit of everything puts a town back together.")
 
 [sub_resource type="Resource" id="Tier_2"]
 script = ExtResource("2_tier")
@@ -33,6 +34,8 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("A red roof! The whole valley can see we mean business now.", "The others may build their second tier. And look, a new neighbour: Rosa the baker has moved in!", "One more push and we'll have a hall with a bell tower. Imagine it!", "A golden bell, I think. There's gold in the foothills of the peak, if you've the arm for it.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_2_0")])
+town_name = "Town Hall"
+town_lines = PackedStringArray("Fresh plaster! The whole valley can see we mean business now.", "The others may mend their houses too. And look, a new neighbour: Rosa the baker has taken the old bakery!", "One more push and she'll be as grand as the day she was built. Imagine it!", "A golden bell, I think. There's gold in the foothills of the peak, if you've the arm for it.")
 
 [sub_resource type="Resource" id="Tier_3"]
 script = ExtResource("2_tier")
@@ -47,6 +50,8 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("A bell tower and a clock! Nobody will ever be late again. Probably.", "Every house may now build as grand as it likes. Within reason. Mine is still the grandest.", "Look at this village. A prospector, even! Edda arrived the day the bell went up. You did this, you know.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_3_0")])
+town_name = "Grand Hall"
+town_lines = PackedStringArray("A golden bell and flowers on the balcony! I give speeches from it. To the pigeons, mostly.", "Every house may now be as grand as it likes. Within reason. Mine is still the grandest.", "Look at this town. A prospector, even! Edda took the empty house the day the bell went up. You did this, you know.")
 
 [sub_resource type="Resource" id="AddonEffect_noticeroof"]
 script = ExtResource("4_effect")
@@ -126,7 +131,8 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_lamplighter")
 script = ExtResource("1_def")
 id = &"town_hall"
 display_name = "Town Hall"
-model = ExtResource("3_model")
+model_path = "res://models/village/town_hall.gltf"
+town_model_path = "res://models/village/town_town_hall.gltf"
 tiers = Array[ExtResource("2_tier")]([SubResource("Tier_1"), SubResource("Tier_2"), SubResource("Tier_3")])
 villager_name = "Mayor Hartwell"
 villager_role = "Mayor"

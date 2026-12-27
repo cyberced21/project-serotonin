@@ -58,6 +58,14 @@ static func registry() -> Dictionary:
 	return _registry
 
 
+## Whether the current map's village is the old town (plans/old-town.md): `old_town` in the registry.
+static func old_town() -> bool:
+	for m in registry().get("maps", []):
+		if StringName(m["id"]) == current():
+			return bool(m.get("old_town", false))
+	return false
+
+
 ## Every map's id.
 static func ids() -> Array[StringName]:
 	var out: Array[StringName] = []

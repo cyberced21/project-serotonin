@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/building_def.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/building_tier.gd" id="2_tier"]
-[ext_resource type="PackedScene" path="res://models/village/fisher.gltf" id="3_model"]
 [ext_resource type="Script" path="res://scripts/tier_effect.gd" id="4_effect"]
 [ext_resource type="Script" path="res://scripts/addon_def.gd" id="9_addon"]
 
@@ -34,6 +33,8 @@ text = "Sharper eyes: 25% longer to pull on the rod, a 25% more forgiving spear 
 script = ExtResource("2_tier")
 name = "Tent & Rack"
 lines = PackedStringArray("Fish dry on the rack, I sleep in the tent. Some nights I mix them up.", "Perch, that's the trick. Plenty of perch, and some logs for a proper shack.", "Shh. You're stepping too loud. They can hear you, you know.", "Fish are dozy at dawn and dusk. That's when I do my best work.")
+town_name = "Damp House"
+town_lines = PackedStringArray("Fish dry on the rack, I sleep under the drip. Some nights I mix them up.", "Perch, that's the trick. Plenty of perch, and some logs to keep the river out.", "Shh. You're stepping too loud. They can hear you, you know.", "Fish are dozy at dawn and dusk. That's when I do my best work.")
 
 [sub_resource type="Resource" id="Tier_2"]
 script = ExtResource("2_tier")
@@ -44,6 +45,8 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("Up on stilts, dry as a bone. Well. Drier.", "A rod lets you fish from the bank. Watch the float: little twitches are teasing. When it goes under, pull!", "Trout are clever. Pike are cleverer, and they only live in the pond over the hill.", "A dock, that's my dream. Fish right off the end of it.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_2_0")])
+town_name = "Quay House"
+town_lines = PackedStringArray("Dry as a bone in here. Well. Drier.", "A rod lets you fish from the bank. Watch the float: little twitches are teasing. When it goes under, pull!", "Trout are clever. Pike are cleverer, and they like it deep.", "Blue walls and red shutters, that's my dream. Find it from anywhere on the river.")
 
 [sub_resource type="Resource" id="Tier_3"]
 script = ExtResource("2_tier")
@@ -56,6 +59,8 @@ cost = Dictionary[StringName, int]({
 })
 lines = PackedStringArray("Pike from the other pond, in my hut! You're a legend.", "Come sit on the dock. Fish don't bite any better, but the view's nice.", "Got a boat now, too. Haven't worked out where to row it.", "Char live in the deep middle of the lake. A rod reaches them, or wade in at dawn or dusk when they come up to feed.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_3_0"), SubResource("Effect_3_1"), SubResource("Effect_3_2")])
+town_name = "Fisher's House"
+town_lines = PackedStringArray("Pike, in my house! You're a legend.", "Come sit on the quay. Fish don't bite any better, but the view's nice.", "Found my own door in the fog this morning. That's the paint, that is.", "Char live in the deep middle of the lake. A rod reaches them, or wade in at dawn or dusk when they come up to feed.")
 
 [sub_resource type="Resource" id="AddonEffect_smokehouse"]
 script = ExtResource("4_effect")
@@ -132,7 +137,8 @@ effects = Array[ExtResource("4_effect")]([SubResource("AddonEffect_jettylantern"
 script = ExtResource("1_def")
 id = &"fisher"
 display_name = "Fisher's Hut"
-model = ExtResource("3_model")
+model_path = "res://models/village/fisher.gltf"
+town_model_path = "res://models/village/town_fisher.gltf"
 tiers = Array[ExtResource("2_tier")]([SubResource("Tier_1"), SubResource("Tier_2"), SubResource("Tier_3")])
 villager_name = "Ollie"
 villager_role = "Fisher"

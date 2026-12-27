@@ -44,6 +44,41 @@ def run(kit, out, W, H, spp, cam):
         look = ((-3.4, -6.2, 1.7), (.4, 0, 3.0), 24)
     for o in bpy.data.objects:  # (the fronts on y = 0)
         o.location.y = 4
+    shoot(ART, out, W, H, spp, look)
+
+
+VIEWS = {  # camera: (from, to, lens), the building's front facing -y
+    "front": ((-7.5, -15, 2.2), (0, 0, 3.6), 30), "side": ((14, -11, 3.0), (0, 0, 3.2), 30), "high": ((-13, -15, 11), (0, 0, 3), 32),
+    "in": ((2.4, -2.2, 1.65), (-.8, 3.5, 1.1), 17), "out": ((-2.2, 3.4, 1.65), (.8, -3, 1.2), 17), "bar": ((3.4, -4.9, 1.65), (-1.6, 1.5, 1.0), 17), "tower": ((-9, -14, 6), (0, 0, 9.5), 34), "work": ((-1.5, -6.6, 1.7), (.3, 1, 1.1), 24), "end": ((-1.2, 5.4, 1.65), (2.4, -4.0, 1.0), 17), "up": ((2.6, -2.6, 4.65), (-.8, 3.5, 4.0), 17),
+}
+
+
+def building(maker, kit, out, W, H, spp, name, tier, cam):
+    """One of the eight (oldtown_buildings.py --preview), inside or out; its add-ons with camera "+..."."""
+    maker.make(name, [tier])
+    for o in list(bpy.data.objects):
+        if o.name.startswith("AO-") and not cam.startswith("+"):
+            bpy.data.objects.remove(o, do_unlink=True)
+    pal = bpy.data.materials.new("palette")
+    n, l, b = tree(pal)
+    l.new(tex(n, l, kit.ROOT + "/art/palette.png", n.new("ShaderNodeUVMap").outputs[0]).outputs[0], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = .9
+    for o in bpy.data.objects:
+        if o.type == "MESH" and not o.data.materials:
+            o.data.materials.append(pal)
+    at, to, lens = VIEWS[cam.lstrip("+")]
+    if cam in ("in", "out", "up", "bar", "end"):  # indoors: light the room a little
+        cy = maker.ALL[name][0]
+        at, to = (at[0], at[1] + cy, at[2]), (to[0], to[1] + cy, to[2])
+        for z in (2.6, 5.6):
+            p = bpy.data.objects.new("lamp", bpy.data.lights.new("lamp", "POINT"))
+            p.data.energy, p.data.color, p.data.shadow_soft_size = 160, (1, .85, .65), .4
+            p.location = (.3, cy - .5, z)
+            bpy.context.scene.collection.objects.link(p)
+    shoot(kit.ROOT + "/art", out, W, H, spp, (at, to, lens))
+
+
+def shoot(ART, out, W, H, spp, look):
     dress(ART)
     s = bpy.context.scene
     g = bpy.data.meshes.new("g")
@@ -169,6 +204,8 @@ def photo(name, base, k, mult=(1, 1, 1), vcol=True, bump=1., rough=.9):
 
 
 def dress(ART):
+    for name in ("ot_paint", "ot_plants", "ot_plaster", "WindowGlass"):
+        bpy.data.materials.get(name) or bpy.data.materials.new(name)
     photo("ot_stone", ART + "/oldtown/limestone", 1 / 1.6, (.80, .80, .80))
     photo("ot_roof", ART + "/oldtown/roof", 1 / 3.0, (.86, .78, .74))
     photo("ot_wood", ART + "/materials/wood", .9, (1.25, 1.25, 1.25))

@@ -26,6 +26,7 @@ func _run() -> void:
 	root.add_child(player)
 	for i in HOUSES.size():
 		var def: Resource = load(DEF).duplicate()
+		def.set("town_model_path", "")  # (this house, on any map)
 		def.set("model", load(DIR + HOUSES[i] + ".glb"))
 		var b := Node3D.new()
 		b.set_script(load("res://scripts/building.gd"))

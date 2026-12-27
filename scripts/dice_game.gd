@@ -20,6 +20,7 @@ const SETTLE_GIVE_UP := 7.0
 const THINK := 1.1
 ## How long you wait for someone to come and play before giving up on it.
 const COME_OVER := 30.0
+const LOOK_ROUND := 12.0  # how long you wait for someone to be free (s)
 ## Dice landing in the tray (audio/tavern/SOURCES.md).
 const DICE_SOUND := preload("res://audio/tavern/dice.wav")
 const DICE_DB := -8.0
@@ -167,14 +168,22 @@ func _sit_down(player: Node) -> void:
 		_say.text = "Nobody about to play with. Come back of an evening."
 		_waiting = false
 		return
+	var game := _game
 	var v := _free_villager()
+	var looked := 0.0
+	while v == null and looked < LOOK_ROUND:  # (everyone's up dancing, or on their way somewhere)
+		_say.text = "You look round for someone to play..."
+		await get_tree().process_frame
+		looked += get_process_delta_time()
+		if game != _game or not is_instance_valid(player) or player.get("seat") != _seat1:
+			return
+		v = _free_villager()
 	if v == null:
 		_say.text = "Nobody's free to play just now."
 		_waiting = false
 		return
 	_say.text = "%s's coming over..." % v.display_name()
 	v.join_dice(_seat2)
-	var game := _game
 	var t := 0.0
 	while t < COME_OVER and not v.at_seat():
 		await get_tree().process_frame
@@ -416,7 +425,7 @@ func _free_villager() -> Villager:
 		var v := b.get_node_or_null("Villager") as Villager
 		if v == null or b is Tavern or not v.free_for_dice():
 			continue
-		var d := v.global_position.distance_to(global_position)
+		var d := v.global_position.distance_to(global_position) + (100.0 if v.is_dancing() else 0.0)  # (a dancer if nobody's sat)
 		if d < best_d:
 			best_d = d
 			best = v

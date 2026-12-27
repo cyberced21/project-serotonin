@@ -77,6 +77,7 @@ var _upgrading := false
 
 func _ready() -> void:
 	assert(def, "Building needs a BuildingDef")
+	def = def.for_map()
 	add_to_group("building")
 	_settle()
 	Village.register_building(def)
@@ -113,7 +114,7 @@ func _process(delta: float) -> void:
 ## asleep, a lamp left in the window while they're out, so the village glows in the evening.
 func _windows_on() -> bool:
 	var v := get_node_or_null("Villager")
-	return v != null and not v.call("door_shut")
+	return v != null and tier_shown > 0 and not v.call("door_shut")
 
 
 
@@ -178,6 +179,8 @@ func inside(p: Vector3) -> bool:
 
 ## The doors stand open unless its villager is asleep inside (Villager.door_shut).
 func _doors_shut() -> bool:
+	if tier_shown == 0:  # (an empty house in the old town)
+		return true
 	var v := get_node_or_null("Villager")
 	return v != null and v.has_method("door_shut") and v.call("door_shut")
 
@@ -189,7 +192,7 @@ func _swing_doors(delta: float) -> void:
 		for d: MeshInstance3D in _doors[t]:
 			if not _upgrading:
 				d.transform = _homes[d] * Transform3D(Basis(Vector3.UP, DOOR_OPEN_ANGLE * eased), Vector3.ZERO)
-			_door_shapes[d].set_deferred("disabled", t != tier_shown or _door_open > 0.05)
+			_door_shapes[d].set_deferred("disabled", t != _standing_tier(tier_shown) or _door_open > 0.05)
 
 
 ## Whether its windows are lit now (0..1, before the night's own fade-in).
@@ -203,6 +206,10 @@ func is_unlocked() -> bool:
 
 ## The marker the villager uses for `spot` (Door, Bench, Work1..3), or null.
 func spot(spot_name: String) -> Marker3D:
+	if def and def.in_town:  # (the old town's houses bring their own where the yard's differs)
+		var ours := mark(spot_name)
+		if ours:
+			return ours
 	var own := get_node_or_null("Spots/" + spot_name) as Marker3D
 	if own:
 		return own
@@ -224,7 +231,8 @@ func stations() -> Array[Marker3D]:
 
 ## The work spot for the current tier (Work3 at tier 3 if there is one, else the highest below).
 func work_spot() -> Marker3D:
-	for t in range(tier_shown, 0, -1):
+	# (in the old town the house is its full size from the start: the top tier's spot is clear in all)
+	for t in range(maxi(tier_shown, 3) if def.in_town else tier_shown, 0, -1):
 		var m := spot("Work%d" % t)
 		if m:
 			return m
@@ -363,12 +371,15 @@ func _add_addon_piece(n: Node, inst: Node) -> void:
 		# ours are palette-painted like a tier's (the importer gives them a blank default material,
 		# so they came out white); the kits' pieces keep their own named materials
 		var own := m.mesh.surface_get_material(0) if m.mesh.get_surface_count() > 0 else null
+		var old_town := OldTownLook.is_piece(m)
+		if old_town:
+			OldTownLook.apply(m)
 		if own == null or own.resource_name == "":
 			PaletteMaterial.apply(m)
 		_homes[m] = xform
 		_mark_night_glow(m)
 		var aabb := m.get_aabb()
-		if aabb.size.x * aabb.size.y * aabb.size.z >= MIN_COLLIDER_VOLUME:
+		if aabb.size.x * aabb.size.y * aabb.size.z >= MIN_COLLIDER_VOLUME and (not old_town or OldTownLook.is_solid(m)):
 			var shape := CollisionShape3D.new()
 			shape.shape = MeshReads.hull(m.mesh)
 			shape.transform = xform
@@ -496,6 +507,12 @@ static func _model_transform(n: Node, root: Node) -> Transform3D:
 	return xform
 
 
+## The tier whose pieces are on show at tier `t`: in the old town a house nobody's moved into yet
+## (0) stands there faded and shut; elsewhere there's nothing.
+func _standing_tier(t: int) -> int:
+	return 1 if t == 0 and def.in_town else t
+
+
 func _show_tier(t: int) -> void:
 	tier_shown = t
 	_heading = t
@@ -503,9 +520,9 @@ func _show_tier(t: int) -> void:
 	if not _addon_nodes.is_empty():
 		_show_addons.call_deferred(false)
 	for k in _tiers:
-		_tiers[k].visible = k == t
+		_tiers[k].visible = k == _standing_tier(t)
 		_tiers[k].scale = Vector3.ONE
-		_set_collision(k, k == t)
+		_set_collision(k, k == _standing_tier(t))
 		for s in _smoke[k]:
 			(s as CPUParticles3D).emitting = k == t
 	for piece in _homes:
@@ -531,8 +548,23 @@ func _on_tier_changed(id: StringName, t: int) -> void:
 		_play_upgrade(tier_shown, t)
 
 
+## Somebody moves into a house that stood empty (the old town).
+func _move_in(to: int) -> void:
+	_show_tier(to)
+	_confetti.restart()
+	Music.play_cue(&"upgrade")
+	PopupText.spawn(get_parent(), Vector3(global_position.x, _top_of(_pieces(to)) + 0.8, global_position.z),
+			"%s's moved in!" % def.villager_name, POPUP_COLOR, 18)
+	upgraded.emit(to)
+
+
 func _play_upgrade(from: int, to: int) -> void:
 	_run += 1
+	if def.in_town and from == 0:
+		if to == 1:
+			_move_in(to)
+			return
+		from = 1
 	var run := _run
 	_show_tier(from)  # snap any half-played animation to a clean start
 	_heading = to
@@ -541,7 +573,7 @@ func _play_upgrade(from: int, to: int) -> void:
 	# 1. out with the old: top pieces first, squashing down into the dust
 	var old: Array[Node3D] = []
 	if from > 0:  # (from 0: a new building going up where there was nothing)
-		old = _pieces(from)
+		old = _loose(_pieces(from))
 	old.sort_custom(func(a: Node3D, b: Node3D) -> bool: return _bottom(a) > _bottom(b))
 	_dust.restart()
 	_play(_thud, THUD_SFX, 0.7)
@@ -569,7 +601,7 @@ func _play_upgrade(from: int, to: int) -> void:
 	_show_addons(false)  # (a slot may open with this tier)
 	_tiers[to].visible = true
 	_set_collision(to, true)
-	var fresh := _pieces(to)
+	var fresh := _loose(_pieces(to))
 	fresh.sort_custom(func(a: Node3D, b: Node3D) -> bool: return _bottom(a) < _bottom(b))
 	for p in fresh:
 		p.scale = Vector3.ONE * 0.001
@@ -594,13 +626,14 @@ func _play_upgrade(from: int, to: int) -> void:
 		(s as CPUParticles3D).emitting = true
 
 	# 3. it's done: settle bounce (the visuals only — physics bodies can't squash), burst, name, fanfare
-	var group := _tiers[to]
-	group.scale = Vector3(1.04, 0.92, 1.04)
-	create_tween().tween_property(group, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	if not def.in_town:  # (walls that stood through it don't bounce)
+		var group := _tiers[to]
+		group.scale = Vector3(1.04, 0.92, 1.04)
+		create_tween().tween_property(group, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	_confetti.restart()
 	Juice.shake(shake_done * _falloff())
 	Music.play_cue(&"upgrade")
-	var top := _top_of(fresh)
+	var top := _top_of(_pieces(to))
 	var tier_res := def.get_tier(to)
 	if tier_res:
 		PopupText.spawn(get_parent(), Vector3(global_position.x, top + 0.8, global_position.z),
@@ -614,6 +647,12 @@ func _pieces(t: int) -> Array[Node3D]:
 		if c is MeshInstance3D:
 			out.append(c)
 	return out
+
+
+## The pieces an upgrade takes down and pops up: all of them, or in the old town the ones that aren't
+## the house itself (its walls, roof and floors just change, in the dust).
+func _loose(pieces: Array[Node3D]) -> Array[Node3D]:
+	return pieces.filter(func(p: Node3D) -> bool: return not OldTownLook.is_standing(p)) if def.in_town else pieces
 
 
 ## Local height of a piece's lowest point.
