@@ -166,6 +166,15 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
    lamps, watermill, cider press and shepherd's hut keep the old look; the timber yard stands on a slope,
    one corner dug into the bank.
 8. **Life.** Townsfolk, cafe tables, market day, washing lines, pigeons, street sounds.
+   *Built 2026-12-27, not yet seen or heard in the game.* `scripts/town_life.gd` keeps it all, on old-town
+   maps only. `town_crowd.gd` and `townsperson.gd`: eight light people (`models/people/town_*.glb`, clothes
+   coloured by `shaders/townsfolk.gdshader`) shop, chat, stroll, sit and look about; 6 are out in the faded
+   town, 18 in the restored one, 25 on market day, none at night. Each open stall has its keeper. They say
+   a line when you greet them, some about what you restored. Cafes by the tavern (tier 2) and the bakery
+   (tier 3); six washing lines, two at first; two flocks of pigeons that fly up from you.
+   The trader comes to the valley over the pass, the day after the market stall is built; her days are
+   market days, with flags out. She, the stallkeeper and the carter are people of the kit (on Hearthvale too).
+   Sounds are the game's own (chatter, the tavern's murmur). Checked by `tools/test_town_crowd.gd`.
 9. **Checks.** The full test suite, `audit_world.gd`, frame and load times, in-game pictures.
 
 ## Risks
@@ -180,4 +189,4 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
 ## Open
 
 - Final layout: picked in phase 2.
-- Whether the crowd shows any sign of what you restored (lines about the new bakery, for example).
+- Whether the crowd shows any sign of what you restored: yes, in what they say (phase 8).

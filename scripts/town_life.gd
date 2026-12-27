@@ -11,7 +11,7 @@ const CAFES := [[&"tavern", 2, Vector2(12.6, -12.4), 0.35], [&"baker_cottage", 3
 ## Washing lines: both ends (world XZ) and how high over the lane; so many at first, one more for
 ## every LINES_EACH betterments.
 const LINES := [
-	[Vector3(58.87, 7.6, -0.20), Vector3(57.47, 7.6, 4.47)], [Vector3(84.88, 7.8, 35.47), Vector3(88.96, 7.8, 37.45)],
+	[Vector3(58.87, 7.6, -0.20), Vector3(57.47, 7.6, 4.47)], [Vector3(83.40, 7.8, 38.35), Vector3(87.30, 7.8, 40.60)],
 	[Vector3(47.25, 7.8, -1.44), Vector3(48.05, 7.8, 3.57)], [Vector3(86.58, 7.6, 24.97), Vector3(93.16, 7.6, 25.41)],
 	[Vector3(64.50, 7.8, 0.12), Vector3(64.42, 7.8, 6.29)], [Vector3(52.69, 7.4, -1.67), Vector3(52.22, 7.4, 3.33)]]
 const LINES_FIRST := 2

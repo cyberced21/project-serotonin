@@ -24,7 +24,7 @@ const NOT_WORLD := ["Viewmodel", "Player", "HUD", "Canvas"]
 ## Names (a node's or its parent's) that are meant to hang, fly, flutter or float on the water:
 ## they still hold things up, but aren't reported.
 const SKIP := ["Smoke", "Firefl", "Grass", "Water", "Surface", "Ripple", "Fish", "Ghost", "Villager",
-	"Dog", "Bunting", "Pennant", "Flag", "Bird", "Cloud", "Moon", "Spark", "Dust", "Leaf", "Leaves",
+	"Dog", "Bunting", "Washing", "Pennant", "Flag", "Bird", "Cloud", "Moon", "Spark", "Dust", "Leaf", "Leaves",
 	"Popup", "Outline", "Highlight", "Lure", "Bobber", "Halo", "lily", "Pad", "Petal", "Heart"]
 ## Soft things you're meant to walk through.
 const SOFT := ["Bush", "Flower", "Fern", "Reed", "Grass", "Crop", "Wheat", "Barley", "Shrub", "Plant",
@@ -198,6 +198,7 @@ func _walk_building(b: Node3D, label: String) -> void:
 func _walk(from: Vector3, to: Vector3, limit: float) -> String:
 	_player.call("teleport", from, to)
 	_player.velocity = Vector3.ZERO
+	_player.collision_mask &= ~(1 << 6)  # (Villager.NPC_LAYER: they move along)
 	await physics_frame
 	Input.action_press("move_up")
 	var best := INF

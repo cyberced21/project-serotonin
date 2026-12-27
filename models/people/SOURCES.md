@@ -16,5 +16,5 @@ Everything here may ship with the game: it is CC0 (public domain) or our own.
 Not used on purpose: community hair and hats under AGPL or CC BY, and anything from Mixamo.
 
 Remake them (Blender 5.2, MPFB 2): `people_kit.py -- greta` (or rosa, bram, hartwell, ollie, edda,
-maud, rowan), then
+maud, rowan, trader, keeper, carter, or town_lucia and the other seven townsfolk), then
 `people_clips.py`. `people_sheet.py` pictures a person in any clip. Check with `tools/test_people.gd`.

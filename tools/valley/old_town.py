@@ -185,7 +185,9 @@ def walkways():
     spur to each door."""
     ring = [green(*p) for p in RING]
     W, N, So, E, Q = (LANES[k][2] for k in ("lane_west", "lane_north", "lane_south", "lane_east", "mill_path"))
-    out = [("walk_green", ring, True),
+    out = [("walk_hall", [green(1.7, 9.6), green(1.7, 5.2), green(1.7, 0), green(-4.8, 0)], False),  # in to the stalls
+           ("walk_hall_east", [green(1.7, 0), green(4.8, 0)], False),
+           ("walk_green", ring, True),
            ("walk_lane_west", [green(-12.6, 0), (160, 213.6)] + W[:-1], False),
            ("walk_lane_north", [green(0, -9.6)] + N, False),
            ("walk_lane_south", [green(0, 9.6)] + So, False),
@@ -308,6 +310,8 @@ def check(river=()):
                 bad.append("%s is in %s" % (t, a))
     for id, pts, _ in walkways():
         for a, q in S.items():
+            if a == "the hall" and id.startswith("walk_hall"):  # (it's open: they walk between its posts)
+                continue
             for u, v in zip(pts, pts[1:]):
                 n = max(1, int(math.dist(u, v) / .3))
                 if any(inside((u[0] + (v[0] - u[0]) * i / n, u[1] + (v[1] - u[1]) * i / n), q) for i in range(n + 1)):
