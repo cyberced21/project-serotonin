@@ -116,6 +116,10 @@ func _ready() -> void:
 	Projects.changed.connect(_sync)
 	_sync()
 	_well_in = randf_range(WELL_GAP.x * 0.3, WELL_GAP.y * 0.5)
+	if Maps.old_town():
+		var rows := MarketRows.new()
+		rows.name = "MarketRows"
+		add_child(rows)
 
 
 func _process(delta: float) -> void:

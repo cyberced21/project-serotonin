@@ -8,7 +8,6 @@ extends Fixture
 ## model) and made only when it's first shown; a house you can't go into is a plain solid block.
 ## LayoutAnchors makes them from the layout's anchors (a catalog building type with a `house` box).
 
-const LAST := 3
 ## Smoke from one chimney in this many.
 const SMOKES := 8
 ## The roof's ridge over its eaves, a share of the house's depth (the kit's PITCH, halved).
@@ -18,9 +17,6 @@ const RIDGE := 0.18
 ## pieces are what you bump into).
 @export var box := Rect2(-3.5, -4.0, 7.0, 8.0)
 @export var eaves := 0.0
-
-## The building it goes by (its id).
-var follows: StringName = &""
 
 
 func _ready() -> void:
@@ -46,20 +42,6 @@ func footprint_radius() -> float:
 func covers(p: Vector2, margin := 0.0) -> bool:
 	var l := global_transform.affine_inverse() * Vector3(p.x, global_position.y, p.y)
 	return box.grow(margin).has_point(Vector2(l.x, l.z))
-
-
-func _nearest_building() -> StringName:
-	var best: StringName = &""
-	var best_d := INF
-	for b: Node3D in get_tree().get_nodes_in_group("building"):
-		var def: BuildingDef = b.get("def")
-		if def == null:
-			continue
-		var d := b.global_position.distance_squared_to(global_position)
-		if d < best_d:
-			best_d = d
-			best = def.id
-	return best
 
 
 func _wanted() -> int:

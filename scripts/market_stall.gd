@@ -36,3 +36,4 @@ func interact() -> void:
 func set_highlighted(on: bool) -> void:
 	for g in find_children("*", "GeometryInstance3D", true, false):
 		(g as GeometryInstance3D).set_instance_shader_parameter("highlight", 1.0 if on else 0.0)
+		OldTownLook.highlight(g, on)

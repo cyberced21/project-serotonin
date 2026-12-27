@@ -73,6 +73,9 @@ static func models_of_map() -> Array[String]:
 	var out: Array[String] = []
 	for id in ["town_hall", "tavern", "baker_cottage", "home", "smithy", "woodcutter", "fisher", "prospector_cottage"]:
 		out.append("res://models/village/%s%s.gltf" % ["town_" if Maps.old_town() else "", id])
+	if Maps.old_town():  # (OldTownLook.town_model's)
+		for f in ["barn", "stable", "storehouse", "granary", "cart_shed", "chapel", "clock_tower", "washhouse", "ore_store", "woodshed", "timber_yard", "empty_cottage", "pump"]:
+			out.append("res://models/village/town_fx_%s.gltf" % f)
 	return out
 
 

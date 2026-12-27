@@ -150,6 +150,17 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
    need the space beside them). *Left for later:* arches over the lanes, outside stairs, the quay wall;
    the bank behind the woodcutter's log rack (add-on) runs half a metre into it.
 7. **The rest:** barns, stores, chapel, clock tower, market stalls and the projects' props.
+   *Built 2026-12-27, seen only in Blender (`docs/images/oldtown/fixtures_and_market.jpg`), not in the game yet.*
+   `tools/blender/oldtown_fixtures.py` makes `town_fx_*`, `town_prop_*` and `town_stall_*`;
+   `OldTownLook.town_model` swaps them in on the valley, Hearthvale keeps its own. A fixture with no project
+   goes by the nearest upgradable building (faded, mended, loved), the clock tower by the town hall; the
+   barn, granary and empty cottage by their project. The market hall is empty in a new world (agreed) and
+   eight stalls open as the town is bettered, one for every two betterments (`scripts/market_rows.gd`);
+   you still trade at the market stall. The paving is the noticeboard's "The market place" and "The
+   village lanes", which cover the square and lanes. Checked by `tools/test_town_fixtures.gd`.
+   *Left for later:* the stallkeepers, trader and carter (phase 8); doghouses, carts, weathervane, far-road
+   lamps, watermill, cider press and shepherd's hut keep the old look; the timber yard stands on a slope,
+   one corner dug into the bank.
 8. **Life.** Townsfolk, cafe tables, market day, washing lines, pigeons, street sounds.
 9. **Checks.** The full test suite, `audit_world.gd`, frame and load times, in-game pictures.
 

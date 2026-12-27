@@ -211,6 +211,9 @@ func _better(tier: int) -> void:
 		root.get_node("Village").call("set_tier", b.get("def").get("id"), tier)
 	for p in root.get_node("Projects").call("all"):
 		root.get_node("Projects").call("set_done", p["id"], true)
+	if tier >= 3:  # (paved: the market place and the lanes)
+		for id in [&"market", &"lanes"]:
+			root.get_node("Roads").call("set_level", id, 2)
 	await _wait(4.0)
 
 

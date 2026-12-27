@@ -31,6 +31,7 @@ func _ready() -> void:
 		var h: float = terrain.data.get_height(global_position) if terrain and terrain.data else NAN
 		if not is_nan(h):
 			global_position.y = h - sink
+	model = OldTownLook.town_model(model)
 	var inst := model.instantiate() as Node3D
 	inst.scale *= model_scale  # (on top of any scale the model's own root has)
 	add_child(inst)
@@ -38,7 +39,9 @@ func _ready() -> void:
 	var first := true
 	for m in inst.find_children("*", "MeshInstance3D", true, false):
 		var mesh := m as MeshInstance3D
-		if not own_materials:
+		if OldTownLook.is_piece(mesh):
+			OldTownLook.apply(mesh)
+		elif not own_materials and not Building._is_kit_piece(mesh):
 			PaletteMaterial.apply(mesh)
 		if String(mesh.name).begins_with("Lamp"):  # lamp posts light up after dark
 			DayNightSky.make_glow(mesh, true)
@@ -50,6 +53,8 @@ func _ready() -> void:
 	if collide and collision_from_mesh:
 		for m in inst.find_children("*", "MeshInstance3D", true, false):
 			var mesh := m as MeshInstance3D
+			if OldTownLook.is_piece(mesh) and not OldTownLook.is_solid(mesh):
+				continue
 			var shape := CollisionShape3D.new()
 			shape.shape = MeshReads.trimesh(mesh.mesh)
 			add_child(shape)

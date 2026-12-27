@@ -13,7 +13,8 @@ which the game swaps for its own (scripts/old_town_look.gd):
 
 A house is a dict: w, d (metres), floors (heights), col (paint), front / back (openings, see `win` and
 `door`), and any of balcony (x0, x1, z), vine (x, top), awning (x0, x1), sign (x), lamp (x),
-pots [(x, plant)], taper (left, right): how far each back corner comes in, for rows along a bend.
+pots [(x, plant)], taper (left, right): how far each back corner comes in, for rows along a bend,
+gable (the roof turned: its gable over the front).
 """
 import math, os, random, sys
 import bpy
@@ -151,13 +152,16 @@ class House:
     def surround(s, o):
         X, Z, w, h = o["x"], o["z"], o["w"], o["h"]
         l, r, t = X - w / 2, X + w / 2, Z + h
-        if not o.get("door"):
+        if not o.get("door") and not o.get("arch"):
             s.stone(l - .11, -.12, Z - .1, r + .11, .06, Z, s.tone(), skip="b")
             s.stone(l - .11, -.04, t, r + .11, .06, t + .16, s.tone(), skip="b")
             for q in (l - .1, r):
                 s.stone(q, -.03, Z, q + .1, .06, t, s.tone(), skip="bdu")
             return
-        s.stone(l - .3, -.4, 0, r + .3, REVEAL, Z, s.tone(), jit=.01, skip="d")
+        if o.get("door"):
+            s.stone(l - .3, -.4, 0, r + .3, REVEAL, Z, s.tone(), jit=.01, skip="d")
+        else:  # (an arched window's sill)
+            s.stone(l - .2, -.13, Z - .12, r + .2, .06, Z, s.tone(), skip="b")
         if not o.get("arch"):
             for q in (l - .18, r):
                 s.stone(q, -.05, Z, q + .18, .06, t, s.tone(), skip="bd")
@@ -346,6 +350,17 @@ class House:
             for j in range(a):
                 R.poly([P[0][j + 1], P[1][j + 1], P[1][j], P[0][j]], c, uv=[(.2, .1), (.2, .35), (.1, .35), (.1, .1)])
 
+    def roof_along(s):
+        """The roof with its ridge running front to back."""
+        o, keep, w = s.o, s.parts, s.o["w"]
+        s.o, s.parts = {**o, "w": o["d"], "d": w}, {}
+        s.roof()
+        mine, s.o, s.parts = s.parts, o, keep
+        for key, m in mine.items():
+            t = s.m(*key)
+            for f, c, uv, u2, n in zip(m.f, m.c, m.uv, m.uv2, m.n):
+                t.poly([(w - m.v[i][1], m.v[i][0], m.v[i][2]) for i in f], c, uv, u2, n)
+
     def barrel(s, R, at, L, f, c, uo, n):
         r0, r1 = .098, .080
         P = [[at(r * math.cos(math.pi * j / n), y, r * .85 * math.sin(math.pi * j / n)) for j in range(n + 1)] for y, r in ((0, r0), (L, r1))]
@@ -367,8 +382,13 @@ class House:
         ends = [(s.side(0), lambda x, y, z: (y, d - x, z)), (s.side(1), lambda x, y, z: (w - y, x, z))]
         for i, (holes, at) in enumerate(ends):
             s.wall(d, holes, at, 20 + i * w)
+            if o.get("gable"):
+                continue
             p = [(0, 0, H), (d, 0, H), (d / 2, 0, H + d / 2 * PITCH)]
             P.poly([at(*v) for v in p], uv=[(v[0] + 20 + i * w, v[2]) for v in p], **k)
+        for at in (lambda x, y, z: (x, y, z), lambda x, y, z: (w - x, d - y, z)) if o.get("gable") else ():
+            p = [(0, 0, H), (w, 0, H), (w / 2, 0, H + w / 2 * PITCH)]
+            P.poly([at(*v) for v in p], uv=[(v[0], v[2]) for v in p], **k)
         for op in o["front"]:
             s.surround(op), s.opening(op)
         s.turned(o.get("back", []), lambda x, y, z: (w - x, d - y, z))
@@ -386,7 +406,7 @@ class House:
                 s.stone(x + .006, -.05, 0, x + b - .006, .03, s.rnd.uniform(.36, .44), s.tone(), jit=.008, skip="bd")
             x += b
         s.stone(0, -.05, o["floors"][0] - .06, w, .02, o["floors"][0] + .05, (1.05, 1.05, 1.05), skip="blr")
-        s.roof()
+        s.roof_along() if o.get("gable") else s.roof()
         if o.get("chimney", 1):
             s.chimney(*o.get("chimney", (w * .74, d * .34)))
         iron, ic = s.m("Iron", "ot_paint"), RUST if s.t == 1 else IRON

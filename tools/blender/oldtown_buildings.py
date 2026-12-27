@@ -31,7 +31,8 @@ def leaf(x, w=1.2, h=2.35, **k):
 class Shell(ok.House):
     """A kit house with a room in it. Its spec has besides: hw, hd (the room), left / right [(y, z, h)]
     windows down the sides, storeys (1 or 2 walk-in ones, 3 m each), hole (x0, y0, x1, y1) for the
-    stair, stone (a flagged floor), extra(shell): anything more."""
+    stair, stone (a flagged floor), room (a one-storey room's height, 3 m else), arched and sw (the side
+    windows' shape and width), extra(shell): anything more."""
     beam = ok.Hall.beam
 
     def __init__(s, name, spec, tier, tag=None):
@@ -40,7 +41,8 @@ class Shell(ok.House):
 
     def side(s, i):
         d = s.o["d"]
-        return [win(d / 2 - y if i == 0 else y + d / 2, z, h=h) for y, z, h in s.o["left" if i == 0 else "right"]]
+        k = dict(arch=True, shut=False) if s.o.get("arched") else {}  # (a chapel's)
+        return [{**win(d / 2 - y if i == 0 else y + d / 2, z, s.o.get("sw", .95), h), **k} for y, z, h in s.o["left" if i == 0 else "right"]]
 
     def build(s):
         super().build()
@@ -62,7 +64,7 @@ class Shell(ok.House):
             h = hole if i < n else None
             if i < n:
                 s.floor(3.0 * i + .012, h)
-            s.ceiling(3.0 * i - .13 if i < n else 3.0 * i, h)
+            s.ceiling(3.0 * i - .13 if i < n else o.get("room", 3.0 * i), h)
         if hole and n > 1:  # a rail round the stairwell, open at the stair's head
             x0, y0, x1, y1 = [v + q for v, q in zip(hole, (w / 2, d / 2) * 2)]
             for a, b in (((x1, y0), (x1, y1)), ((x0, y0), (x1, y0))):
@@ -81,7 +83,7 @@ class Shell(ok.House):
 
     def inner(s, w, holes, at, uo):
         """The wall's inside: the same openings, limewashed."""
-        P, top = s.m("Inner", "ot_plaster"), 3.0 * s.o.get("storeys", 1) + .02
+        P, top = s.m("Inner", "ot_plaster"), s.o.get("room", 3.0 * s.o.get("storeys", 1)) + .02
         k = dict(col=(*LIME, {1: .55, 2: .15, 3: .0}[s.t]), uv2=(top + 3, s.seed + .3))
         put = lambda q: P.poly([at(v[0], T, v[1]) for v in q][::-1], uv=[(v[0] + uo, v[1]) for v in q][::-1], **k)
         holes = [h for h in holes if h["z"] < top]

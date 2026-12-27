@@ -33,3 +33,4 @@ func interact() -> void:
 func set_highlighted(on: bool) -> void:
 	for s in _surfaces:
 		s.set_instance_shader_parameter("highlight", 1.0 if on else 0.0)
+		OldTownLook.highlight(s, on)
