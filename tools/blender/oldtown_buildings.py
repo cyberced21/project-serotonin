@@ -144,7 +144,7 @@ class Shell(ok.House):
             if o.get("door"):
                 return
             l, r, b, t = o["x"] - o["w"] / 2, o["x"] + o["w"] / 2, o["z"], o["z"] + o["h"]
-            s.m("Glass", "WindowGlass").poly([(r, .153, b), (l, .153, b), (l, .153, t), (r, .153, t)])
+            s.m("Daylight", "WindowGlass").poly([(r, .153, b), (l, .153, b), (l, .153, t), (r, .153, t)])
             W, f, c = s.m("Wood", "ot_wood"), .055, (.42, .24, .14)
             for q in ((l, b, l + f, t), (r - f, b, r, t), (l, b, r, b + f), (l, t - f, r, t), (o["x"] - .025, b, o["x"] + .025, t)):
                 W.box(q[0], .154, q[1], q[2], .185, q[3], c, skip="f")
@@ -285,6 +285,10 @@ def chimneypiece(k, x, y, facing, width=1.7, depth=.62, z=0., top=2.99, base="He
             a, b = sorted((e * o, e * w))
             courses(m, a, -d, 0, b, d, 1.12)
         courses(m, -w, -d - .03, 1.12, w, d, 1.36)
+        for e in (-1, 1):  # the mortar behind the stones' joints
+            a, b = sorted((e * (o + .02), e * (w - .02)))
+            m.box(a, -d + .03, 0, b, d, 1.12, (.62, .57, .50))
+        m.box(-w + .02, -d + .02, 1.13, w - .02, d, 1.35, (.62, .57, .50))
         m.box(-o, d - .12, 0, o, d - .02, 1.12, (.16, .13, .11))
         m.box(-w - .1, -d - .42, 0, w + .1, -d + .02, .07, (.80, .77, .72), jit=.006)
         zz = 1.36
@@ -292,6 +296,7 @@ def chimneypiece(k, x, y, facing, width=1.7, depth=.62, z=0., top=2.99, base="He
             h = min(.3, top - zz)
             q = min(1, (zz - 1.36) / 1.1)
             ww, dd = w * (1 - .38 * q), d * (1 - .1 * q)
+            m.box(-ww + .02, d - 2 * dd + .03, zz, ww - .02, d, zz + h, (.62, .57, .50))
             courses(m, -ww, d - 2 * dd, zz, ww, d, zz + h)
             zz += h
         m.v = [tuple(M @ Vector(v)) for v in m.v]
@@ -326,6 +331,7 @@ def forge(k, y, top, wide=1.0):
     w = .85 * wide
 
     def draw(m):
+        m.box(-w + .02, y - .48, 0, w - .02, y + .5, .77, (.62, .57, .50))
         courses(m, -w, y - .5, 0, w, y + .5, .78)
         m.box(-w - .05, y - .55, .78, w + .05, y + .5, .9, (.86, .83, .77), jit=.004)
         courses(m, -w, y + .3, .9, w, y + .5, 1.75)
@@ -451,6 +457,9 @@ def baker(t):
     return k
 
 
+BREAD = ("ore.copper_dark", "ore.copper_dark", "ore.copper_dark")  # a crust (the wood swatches turn to planks in the game)
+
+
 def round_loaves(k, x, y, z, n, spread=.3):
     """Loaves in a row, round and slashed (in place of make_village's faceted ones)."""
     import bmesh
@@ -460,7 +469,7 @@ def round_loaves(k, x, y, z, n, spread=.3):
         for v in bm.verts:
             cut = max(0, 1 - abs((v.co.x * 2.2 + 3.5) % .9 - .45) / .12) if v.co.z > .55 else 0
             v.co = (v.co.x * .17, v.co.y * .10, max(-.35, v.co.z) * .085 - cut * .010)
-        k.add("Bread", bm, ("wood.7", "wood.6", "wood.5"), (x + (i - (n - 1) / 2) * spread, y, z + .035), (0, 0, k.rng.uniform(-.5, .5)))
+        k.add("Bread", bm, BREAD, (x + (i - (n - 1) / 2) * spread, y, z + .035), (0, 0, k.rng.uniform(-.5, .5)))
 
 
 def oven(s, big):

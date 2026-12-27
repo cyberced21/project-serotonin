@@ -136,12 +136,16 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
    *Left for later: arches over the lanes and outside stairs (phase 6, as their neighbours change), a
    stone quay wall, frame rate (a game was running on the graphics card when it was tried).*
 6. **The eight upgradable buildings** in the new kit, with rooms, add-ons, work yards and new lines.
-   *Built 2026-12-27, not seen in the game yet.* `tools/blender/oldtown_buildings.py` makes
+   *Built 2026-12-27 and seen in the game the same day, day and evening, not played.* `tools/blender/oldtown_buildings.py` makes
    `models/village/town_<id>.gltf`; only a map with `old_town` in `data/maps.json` (the valley) uses them
    (`BuildingDef.for_map`), Hearthvale keeps its own. Same ids, costs, perks and saves; new names and
    lines (`town_name`, `town_lines`). The bakery and the prospector's house stand there shut and dark
    until someone moves in. In an upgrade the walls stand and change in the dust; shutters, flowers and
    furniture pop. Checked by `tools/test_town_buildings.gd` and `audit_world.gd` on the valley.
+   The rooms came out black there (the indirect light doesn't reach closed boxes): each storey has a soft
+   light of its own that lights only what's indoors, and the windows show daylight from inside. The
+   chimney smoke is soft cards now. Frame rate, whole town restored, 1080p: 73 fps on the square, 64 from
+   the air, 70 from the pass (the pinewood's edge: 59); no figure for the old village to compare.
    *Not as planned:* the eight stand on their own plots, not wall to wall with a neighbour (their add-ons
    need the space beside them). *Left for later:* arches over the lanes, outside stairs, the quay wall;
    the bank behind the woodcutter's log rack (add-on) runs half a metre into it.

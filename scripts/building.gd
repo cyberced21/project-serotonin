@@ -61,6 +61,20 @@ var _lit_shown := -1.0
 ## How much brighter lit window glass shows than other glowing things: enough to read across the
 ## green at night (picked on the smoke and windows page, 2026-12-19: look B).
 const WINDOW_BRIGHT := 3.0
+const SMOKE_PUFF := preload("res://shaders/smoke_puff.gdshader")
+## The old town's rooms are closed boxes the sky doesn't light: each storey has a soft light of its
+## own (no shadows), which lights only what's in the house and its people (render layer ROOM_LAYER),
+## so nothing shows through the walls. Daylight by day, lamplight after dark, low when they're asleep.
+const ROOM_LAYER := 1 << 9
+const ROOM_DAY := Color(1.0, 0.95, 0.86)
+const ROOM_NIGHT := Color(1.0, 0.74, 0.46)
+const SKY_DAY := Color(0.78, 0.88, 0.98)  # what the windows show from inside
+const SKY_NIGHT := Color(0.02, 0.03, 0.07)
+const ROOM_SHOWN := 30.0  # lit from this near (m)
+const ROOM_LIGHT_DAY := 0.8
+const ROOM_LIGHT_NIGHT := 0.5
+var _daylight: StandardMaterial3D
+var _room_lights: Dictionary[int, Array] = {}
 ## Walk-in interiors (plans/home.md): each tier's room (its kit floor, in the building's frame),
 ## its door leaves (swung open by day, shut while its villager sleeps) and its look-at objects.
 var _rooms: Dictionary[int, AABB] = {}
@@ -87,6 +101,12 @@ func _ready() -> void:
 		bench.set_meta(&"kind", &"bench")
 		bench.set_meta(&"home", self)
 	_build_tiers()
+	if def.in_town:
+		for c in get_children():  # (the cottage flower beds by the door: these houses bring their own pots)
+			if String(c.name).contains("Garden") and c is StaticBody3D:
+				c.queue_free()
+		_clear_ground()
+		_light_rooms()
 	_build_effects()
 	WorkYards.build(self, def.id)
 	if not _rooms.is_empty():
@@ -97,7 +117,67 @@ func _ready() -> void:
 	_show_addons(false)
 
 
+## Lifts the house till its floor's clear of the ground under it, which isn't quite level (the grass
+## came up through the bakery's boards).
+func _clear_ground() -> void:
+	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
+	if terrain == null or terrain.data == null or _rooms.is_empty():
+		return
+	var room: AABB = _rooms.values()[-1]
+	var up := 0.0
+	for i in 9:
+		for j in 9:
+			var at := global_transform * Vector3(room.position.x + room.size.x * i / 8.0, 0.0, room.position.z + room.size.z * j / 8.0)
+			var h: float = terrain.data.get_height(at)
+			if not is_nan(h):
+				up = maxf(up, h - global_position.y)
+	global_position.y += minf(up, 0.12)
+
+
+func _light_rooms() -> void:
+	_daylight = StandardMaterial3D.new()
+	_daylight.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for t in _rooms:
+		var room := _rooms[t]
+		_room_lights[t] = []
+		for k in (2 if room.size.y > ROOM_HEIGHT + 1.0 else 1):
+			for e: float in [-0.25, 0.25]:
+				var l := OmniLight3D.new()
+				l.name = "RoomLight"
+				l.omni_range = 8.0
+				l.omni_attenuation = 0.7
+				l.light_specular = 0.15
+				l.light_cull_mask = ROOM_LAYER
+				l.visible = false
+				_tiers[t].add_child(l)
+				l.position = Vector3(room.get_center().x, 1.7 + k * 3.0, room.get_center().z + room.size.z * e)
+				_room_lights[t].append(l)
+		for c in _tiers[t].get_children():
+			if c is MeshInstance3D and String(c.name).contains("KitDaylight"):
+				c.material_override = _daylight
+				c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif c is MeshInstance3D and not OldTownLook.is_outside(c) and room.grow(0.3).has_point((c.transform * c.get_aabb()).get_center()):
+				c.layers |= ROOM_LAYER
+	var v := get_node_or_null("Villager")
+	for m in (v.find_children("*", "MeshInstance3D", true, false) if v else []):
+		m.layers |= ROOM_LAYER
+
+
+func _show_room_lights() -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var near := player != null and player.global_position.distance_to(global_position) < ROOM_SHOWN
+	var dark := DayNightSky.glow_level
+	_daylight.albedo_color = SKY_DAY.lerp(SKY_NIGHT, dark)
+	for t in _room_lights:
+		for l: OmniLight3D in _room_lights[t]:
+			l.visible = near and t == tier_shown
+			l.light_color = ROOM_DAY.lerp(ROOM_NIGHT, dark)
+			l.light_energy = clampf(_rooms[t].size.z / 7.0, 1.0, 1.5) * lerpf(ROOM_LIGHT_DAY, lerpf(0.06, ROOM_LIGHT_NIGHT, _lit), dark)
+
+
 func _process(delta: float) -> void:
+	if not _room_lights.is_empty():
+		_show_room_lights()
 	if not _door_shapes.is_empty():
 		_swing_doors(delta)
 	if _windows.is_empty():
@@ -786,33 +866,24 @@ static func _make_smoke() -> CPUParticles3D:
 ## Chimney smoke: a thin tall wisp (~22 m), many small faint puffs in a narrow column that bends
 ## over in the breeze, reading from the pass (picked on the smoke and windows page, 2026-12-19: look D).
 static func _smoke_wisp() -> CPUParticles3D:
-	var p := _puff_emitter(110, 15.0, 1.4, 1.7, 3.0, 0.35, 6)  # (close enough to run together)
+	var p := _puff_emitter(110, 15.0, 1.4, 1.7, 3.0, 0.35)  # (close enough to run together)
 	p.gravity = Vector3(0.6, 0.0, 0.25)
 	_puff_scale(p, 1.0, 5.0)
-	_puff_fade(p, Color(0.88, 0.88, 0.9), 0.4)
+	_puff_fade(p, Color(0.88, 0.88, 0.9), 0.3)
 	return p
 
 
-static func _puff_emitter(amount: int, life: float, v0: float, v1: float, spread: float, r: float, segments: int) -> CPUParticles3D:
+static func _puff_emitter(amount: int, life: float, v0: float, v1: float, spread: float, r: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "Smoke"
 	p.amount = amount
 	p.lifetime = life
 	p.preprocess = life  # (already rising when it comes into view)
 	p.local_coords = false
-	var mesh := SphereMesh.new()
-	mesh.radius = r
-	mesh.height = r * 2.0
-	mesh.radial_segments = segments
-	mesh.rings = maxi(segments / 2, 2)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	# lit softly by the sun and sky, so it's pale by day and dims at night (unshaded, it glowed white
-	# against the dark), and no shadows of its own
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	mat.roughness = 1.0
-	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2.ONE * r * 2.6  # (its rim's faded out)
+	var mat := ShaderMaterial.new()
+	mat.shader = SMOKE_PUFF
 	mesh.material = mat
 	p.mesh = mesh
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

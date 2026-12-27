@@ -24,7 +24,7 @@ const NO_SHADOW: Array[String] = ["KitCurtain", "KitIron"]
 
 ## Whether the piece is one of the kit's (dressed, or its window glass).
 static func is_piece(m: MeshInstance3D) -> bool:
-	if is_glass(m):
+	if is_glass(m) or String(m.name).contains("KitDaylight"):  # (the windows from inside)
 		return true
 	var own := m.mesh.surface_get_material(0) if m.mesh != null and m.mesh.get_surface_count() > 0 else null
 	return own != null and MATERIALS.has(StringName(own.resource_name))
@@ -49,6 +49,12 @@ static func apply(m: MeshInstance3D) -> void:
 static func is_solid(m: MeshInstance3D) -> bool:
 	var piece := kit_name(m)
 	return SOLID.any(func(p: String) -> bool: return piece.begins_with(p))
+
+
+## The outside of the house (an old town room's own light leaves it be: Building._light_rooms).
+static func is_outside(m: Node3D) -> bool:
+	return ["KitWall", "KitStone", "KitRoof", "KitWood", "KitShutter", "KitPlants", "KitIron", "KitPot", "KitWindowGlassOld"].any(
+			func(p: String) -> bool: return kit_name(m).begins_with(p))
 
 
 static func is_standing(m: Node3D) -> bool:
