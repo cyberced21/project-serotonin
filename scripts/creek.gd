@@ -11,6 +11,7 @@ extends Node3D
 
 const WATER_SHADER := preload("res://shaders/water.gdshader")
 const GRAYLING := preload("res://data/fish/grayling.tres")
+const PERCH := preload("res://data/fish/perch.tres")
 const SALMON := preload("res://data/fish/salmon.tres")
 ## Keep in sync with tools/generate_test_terrain.gd's WATER_LEVEL.
 const WATER_LEVEL := -0.15
@@ -40,6 +41,8 @@ const HANG := 0.6
 ## Half the channel's width (m) and whether its stretches hold fish.
 var half_width := WorldMap.CREEK_HALF_WIDTH
 var fish := true
+## Perch too, for a first spear, in the stretches this near a place: (x, z, how near), m. 0: none.
+@export var perch_near := Vector3.ZERO
 ## Whether a footpath crossing it gets a footbridge too (the creek has fords instead).
 var bridge_paths := false
 ## The height of its water (a river may sit at its own: LayoutWater `level`, plans/frostveil.md).
@@ -374,6 +377,8 @@ func _build_stretches(pts: PackedVector2Array) -> void:
 				schools.append(SALMON)
 		if fish and n % GRAYLING_EVERY == 2:
 			schools.append(GRAYLING)
+			if mid.distance_to(Vector2(perch_near.x, perch_near.y)) < perch_near.z:
+				schools.append(PERCH)
 		if not schools.is_empty():
 			var fish := FishPond.new()
 			fish.name = "Fish"

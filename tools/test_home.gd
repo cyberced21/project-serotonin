@@ -1,6 +1,6 @@
 extends SceneTree
 ## Checks your home (plans/home.md, phase 4) in a fresh Hearthvale: a new game starts by the tent;
-## the tent's bedroll sleeps only after midnight, the cabin's bed from dusk, never by day; sleeping
+## the first bedroll sleeps from nine, the cabin's bed from dusk, never by day; sleeping
 ## skips to first light, moves regrowth on by the same time, puts you by the bed and saves; the
 ## plans open the upgrade panel for the home.
 ##   godot --headless --path . -s res://tools/test_home.gd -- --save-root=user://tool_worlds
@@ -34,11 +34,13 @@ func _run() -> void:
 	_check(home.call("mark", "Bed") != null and home.call("mark", "DogBed") != null and home.call("mark", "Plans") != null,
 			"the tent has a bedroll, the dog's patch and the plans")
 
-	# the tent: the small hours only
+	# the first bedroll: from nine
 	day.set("time", _at(15.0))
 	_check(not home.call("can_sleep"), "15:00: not tired yet (%s)" % home.call("not_yet"))
-	day.set("time", _at(22.0))
-	_check(not home.call("can_sleep"), "22:00 in the tent: not before midnight (%s)" % home.call("not_yet"))
+	day.set("time", _at(20.4))
+	_check(not home.call("can_sleep"), "20:24 on the bedroll: not till it's dark (%s)" % home.call("not_yet"))
+	day.set("time", _at(21.1))
+	_check(home.call("can_sleep"), "21:06: the bedroll will do")
 	day.set("time", _at(1.0))
 	_check(home.call("can_sleep"), "01:00 in the tent: the bedroll will do")
 

@@ -6,7 +6,7 @@
 script = ExtResource("1_script")
 id = &"chain_cut"
 skill = &"woodcutting"
-milestone = 10
+milestone = 5
 style = &"feller"
 style_name = "Feller"
 display_name = "Chain cut"

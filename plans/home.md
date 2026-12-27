@@ -54,7 +54,7 @@ instead of the lodge: the kit is plaster, timber, stone and tile, and has no log
 start beside it (main.tscn's Player). Tent: bedroll, fur patch, campfire, a log seat, the plans on
 a post. Cabin (kit, 6 × 6): bed, stove, the dog's basket, table with the plans. `HomePlans` opens
 the usual `UpgradePanel` (which now takes any node with a `building`). `SleepSpot` on the bed:
-bedroll from midnight, bed from dusk, never by day; `Home.sleep()` fades, jumps the clock to 06:00
+bedroll from nine, bed from dusk, never by day; `Home.sleep()` fades, jumps the clock to 06:00
 (`skip_to_morning`: `ResourceNode.fast_forward` by the same seconds; a night hour is ~36 s, so a
 whole night is ~3-4 min of regrowth), wakes you at Wake with the dog beside you, emits
 `slept(full_night)` and saves. The dog sleeps at the home's DogBed at night when you're within
@@ -159,7 +159,7 @@ Palette files: `E:\Godot\downloads\art-pick\newpal`, `strongpal`.
   (may need a little terrain work). **New games start there**; old saves get the tent placed and
   keep their position. Its site is data, not baked in: a world pass after cozy will move the village.
 - **Sleeping:**
-  - The tent's bedroll: from midnight. The Cabin's bed: from dusk. Never by day ("Not tired yet").
+  - The first bedroll: from nine (midnight until 2026-12-27). The Cabin's bed: from dusk. Never by day ("Not tired yet").
   - A slow fade, the fire crackling, wake at first light (06:00), the view rising from the bed.
   - The world **fast-forwards honestly**: villagers to bed and on to breakfast, nodes regrow on
     their timers, lamps go out, as if the hours passed. No special sleep rules.

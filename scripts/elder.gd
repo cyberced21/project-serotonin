@@ -196,7 +196,8 @@ func spot_for(s: StringName) -> Vector3:
 		&"move":
 			return from
 		&"chop":
-			return _beside(_nearest_gatherable(&"birch"), 1.8)
+			var plain := _nearest_gatherable(&"wood")  # (every first upgrade wants plain logs)
+			return _beside(plain if plain else _nearest_gatherable(&"birch"), 1.8)
 		&"mine":
 			return _beside(_nearest_gatherable(&"ore"), 2.2)
 		&"fish":
@@ -271,11 +272,20 @@ func _beside(n: Node3D, gap: float) -> Vector3:
 	return at + side * gap
 
 
-## The shore of the nearest fishing water: walk in from the water toward here until it's dry land.
+## Whether anything swimming there can be taken with the spear or the rod you have now.
+func _can_fish(pond: Node) -> bool:
+	return pond.get("schools").any(func(s: FishSpecies) -> bool:
+		return Tools.can_work(&"spear", s.tool_tier) or Tools.can_work(&"rod", s.tool_tier))
+
+
+## The shore of the nearest fishing water with something in it you can catch:
+## walk in from the water toward here until it's dry land.
 func _shore() -> Vector3:
 	var best: Node3D = null
 	var best_d := INF
 	for p in get_tree().get_nodes_in_group("fish_pond"):
+		if not (p as Node3D).is_visible_in_tree() or not _can_fish(p):
+			continue
 		var d := global_position.distance_squared_to((p as Node3D).global_position)
 		if d < best_d:
 			best_d = d

@@ -76,7 +76,7 @@ func _in_game_shots(pause: Node) -> void:
 	for s in ["woodcutting", "mining", "fishing", "farming"]:
 		skills.call("set_level", StringName(s), 23)
 	var talents = skills.get("talents")
-	talents.call("pick", &"woodcutting", 10, &"chain_cut")
+	talents.call("pick", &"woodcutting", 5, &"chain_cut")
 	talents.call("pick", &"woodcutting", 20, &"heartwood")
 	pause.call("_show_skills")
 	await _wait(0.5)

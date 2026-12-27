@@ -144,6 +144,8 @@ GROVES = [  # id, centre, radius, count, items
     ("grove_east_mid", (216, 176), 8, 5, {"oak": 3, "birch": 2}),
     ("grove_field_west", (100, 318), 8, 5, {"oak": 3, "birch": 2}),
     ("grove_river_south", (214, 330), 9, 6, {"birch": 3, "oak": 3}),
+    # plain logs near the start: every first upgrade wants them (plans/first-hour.md)
+    ("grove_town", (134, 249), 11, 9, {"tree": 1}),
 ]
 OUTCROPS = [  # id, centre, radius, items
     ("outcrop_ridge", (96, 150), 7, {"rock": 4, "coal": 1}),
@@ -302,7 +304,10 @@ def moved_falls(hearth, lake_level):
     out.append(stream)
     cave = json.loads(json.dumps(hearth["caves"][0]))
     m = cave["mouth"]
-    m["hole"] = [mv(p) for p in m["hole"]]
+    # (each of Hearthvale's holes is a point of its land, a metre apart; this land's are half that,
+    # so it takes three by three of them to open as much)
+    holes = {tuple(mv((p[0] + dx, p[1] + dz))) for p in m["hole"] for dx in (-0.5, 0, 0.5) for dz in (-0.5, 0, 0.5)}
+    m["hole"] = [list(p) for p in sorted(holes)]
     m["ledge"]["min"] = mv(m["ledge"]["min"]); m["ledge"]["max"] = mv(m["ledge"]["max"]); m["ledge"]["top"] = up(m["ledge"]["top"])
     m["top"] = up(m["top"]); m["x"] = round(m["x"] + dx, 2); m["z"] = round(m["z"] + dz, 2)
     for r in cave["rooms"]:
@@ -384,6 +389,7 @@ def main():
          "shelf": 17.0, "depth": LAKE[3], "level": lake_level, "fish": ["trout", "trout", "perch", "char", "char"],
          "lilies": 16, "reeds": 12, "stones": 16, "seed": 31, "weeds": ["eelgrass", "pondweed", "milfoil"]},
         {"id": "river", "name": "The river", "type": "river", "width": 4, "depth": 1.2, "fish": True, "vale": 6,
+         "perch": [*w((210, 240)), 45],  # (by the town, for a first spear: plans/first-hour.md)
          "points": [w(p) for p in RIVER], "steps": RIVER_STEPS,
          "levels": [lake_level] + [RIVER_LEVELS.get(i, round(min(floor_at(RIVER[i][1]), lake_level) - 0.6, 2)) for i in RIVER_STEPS]},
         {"id": "mere", "name": "The mere", "type": "pond", "shape": "polygon", "points": shore(MERE_SHORE), "shelf": 7.0,

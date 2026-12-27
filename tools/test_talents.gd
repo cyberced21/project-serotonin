@@ -55,15 +55,15 @@ func _test_data(t: Talents) -> void:
 
 func _test_picks(t: Talents) -> void:
 	var w := &"woodcutting"
-	_level = 9
-	_check(t.waiting(w).is_empty(), "nothing waits before 10")
+	_level = 4
+	_check(t.waiting(w).is_empty(), "nothing waits before 5")
 	_level = 25
-	_check(Array(t.waiting(w)) == [10, 20], "10 and 20 wait at 25")
+	_check(Array(t.waiting(w)) == [5, 20], "5 and 20 wait at 25")
 	_check(not t.pick(w, 30, &"power_swing"), "can't pick a milestone not reached")
-	_check(not t.pick(w, 10, &"dominoes"), "can't pick a talent from another milestone")
-	_check(not t.pick(w, 10, &"shatter"), "can't pick another skill's talent")
-	_check(t.pick(w, 10, &"chain_cut") and t.has(&"chain_cut") and not t.has(&"back_cut"), "picks chain cut")
-	_check(not t.pick(w, 10, &"back_cut"), "a milestone is picked once")
+	_check(not t.pick(w, 5, &"dominoes"), "can't pick a talent from another milestone")
+	_check(not t.pick(w, 5, &"shatter"), "can't pick another skill's talent")
+	_check(t.pick(w, 5, &"chain_cut") and t.has(&"chain_cut") and not t.has(&"back_cut"), "picks chain cut")
+	_check(not t.pick(w, 5, &"back_cut"), "a milestone is picked once")
 	_check(t.pick(w, 20, &"heartwood"), "mixing styles is allowed")
 	_level = 50
 	_check(not t.mastery_waiting(w), "no mastery while milestones wait")
@@ -97,12 +97,14 @@ func _test_respec(t: Talents) -> void:
 
 func _test_save(t: Talents) -> void:
 	_level = 30
-	t.pick(&"mining", 10, &"feel_the_grain")
+	t.pick(&"mining", 5, &"feel_the_grain")
 	t.pick(&"mining", 20, &"split_shot")
 	var copy := Talents.new(func(_skill: StringName) -> int: return _level)
 	copy.from_dict(JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.has(&"feel_the_grain") and copy.has(&"split_shot") and not copy.has(&"shatter"), "picks survive a save")
 	_check(Array(copy.waiting(&"mining")) == [30], "and what's waiting does too")
 	_check(not copy.free_respec, "the free respec stays spent")
+	copy.from_dict({"picks": {"woodcutting": {"10": "chain_cut"}}})  # (saved when the first came at 10)
+	_check(copy.has(&"chain_cut") and copy.picked(&"woodcutting", 5) != null, "an old save's pick at 10 is the pick at 5 now")
 	copy.from_dict({})
 	_check(copy.picks.is_empty() and copy.free_respec, "a new world starts clean")

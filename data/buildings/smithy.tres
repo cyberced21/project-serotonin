@@ -39,6 +39,7 @@ town_lines = PackedStringArray("An anvil, a cracked hearth and more daylight tha
 [sub_resource type="Resource" id="Tier_2"]
 script = ExtResource("2_tier")
 name = "Stone Forge"
+hall_tier = 1
 cost = Dictionary[StringName, int]({
 &"wood": 10,
 &"ore": 20

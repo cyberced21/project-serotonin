@@ -6,7 +6,7 @@
 script = ExtResource("1_script")
 id = &"wide_sweep"
 skill = &"farming"
-milestone = 10
+milestone = 5
 style = &"harvester"
 style_name = "Harvester"
 display_name = "Wide sweep"

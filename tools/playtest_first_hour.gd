@@ -144,6 +144,17 @@ func _tick() -> void:
 		_hop(_start, Vector3.ZERO)
 	elif player.global_position.y > FALLEN + 5.0:
 		_falling = false
+	var cards := get_first_node_in_group("talent_cards")
+	if cards != null and cards.call("is_open"):  # (the game waits on them: read both, take one)
+		var defs: Array = cards.get("_cards").get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion()).map(
+				func(c: Node): return c.get_meta("def"))
+		var def = defs[rng.randi() % defs.size()]
+		cards.call("_select", def)
+		cards.call("_on_take")
+		bot.charge(2.0 * READ)
+		per_minute[m]["read"] = float(per_minute[m].get("read", 0.0)) + 2.0 * READ
+		_last_clock += 2.0 * READ
+		_event("talent", "%s: %s" % [def.skill, def.id])
 	var sw: bool = player.get("_swinging")
 	if sw and not _was_swinging:
 		swings += 1

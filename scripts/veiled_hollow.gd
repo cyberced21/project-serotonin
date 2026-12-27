@@ -21,6 +21,8 @@ extends Node3D
 ##   tunnels: [{from, to, width, height, floor: [at from, at to], plug?: {stone_tier, richness},
 ##             pocket?: trophy kind}]
 
+## How far down the ledge at the mouth goes under its top (m).
+const LEDGE_DEEP := 1.24
 ## The baked shell, per cave: <id>_shell.res (its mesh) and <id>_shell_shape.res (its collision).
 const SHELL := "res://models/frostveil/%s_shell%s.res"
 
@@ -253,7 +255,10 @@ func _build_mouth() -> void:
 	var x := float(m["x"]) - 0.2
 	var z0 := float(m["z"]) - 2.6
 	var z1 := float(m["z"]) + 2.6
-	var y0 := 10.6
+	var ledge: Dictionary = m.get("ledge", {})
+	# (both go down from the ledge: the cave stands at another height on another map)
+	var under := float(ledge.get("top", 11.64)) - LEDGE_DEEP
+	var y0 := under + 0.2
 	var y1 := float(m.get("top", 22.4))
 	var tunnel: Dictionary = {}
 	for t in _tunnels:
@@ -285,18 +290,17 @@ func _build_mouth() -> void:
 	frame.mesh = st.commit()
 	frame.material_override = rock_material()
 	add_child(frame)
-	var ledge: Dictionary = m.get("ledge", {})
 	if not ledge.is_empty():
 		var lo := _v2(ledge["min"])
 		var hi := _v2(ledge["max"])
 		var top := float(ledge["top"])
 		var box := BoxMesh.new()
-		box.size = Vector3(hi.x - lo.x, top - 10.4, hi.y - lo.y)
+		box.size = Vector3(hi.x - lo.x, top - under, hi.y - lo.y)
 		var slab := MeshInstance3D.new()
 		slab.name = "Ledge"
 		slab.mesh = box
 		slab.material_override = rock_material()
-		slab.position = Vector3((lo.x + hi.x) / 2.0, (top + 10.4) / 2.0, (lo.y + hi.y) / 2.0)
+		slab.position = Vector3((lo.x + hi.x) / 2.0, (top + under) / 2.0, (lo.y + hi.y) / 2.0)
 		add_child(slab)
 		var body := StaticBody3D.new()
 		body.name = "LedgeBody"

@@ -801,6 +801,8 @@ func _river(s: Dictionary) -> Node3D:
 	river.set("water_level", float(s.get("level", -0.15)))
 	river.set("levels", PackedFloat32Array(s.get("levels", [])))  # (a stream that steps down: LayoutWater)
 	river.set("steps", PackedInt32Array(s.get("steps", [])))
+	if s.has("perch"):  # ([x, z, how near]: perch too in its stretches round there)
+		river.set("perch_near", Vector3(s["perch"][0], s["perch"][1], s["perch"][2]))
 	return river
 
 

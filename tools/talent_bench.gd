@@ -24,7 +24,7 @@ const STYLE_TOOL := {&"angler": "rod", &"spearman": "spear"}
 const FISH_SAVE := "user://talent_bench_fishing_save.json"
 
 var skill: StringName = &"woodcutting"
-var milestones: PackedInt32Array = [10, 20, 30, 40]
+var milestones: PackedInt32Array = [5, 20, 30, 40]
 var minutes := 3.0
 var world_seed := 42
 ## Runs per option, averaged: the bot isn't frame-exact, so one run of 3 minutes can land 20% off

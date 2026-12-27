@@ -25,13 +25,13 @@ const STEPS: Array[StringName] = [&"move", &"chop", &"mine", &"fish", &"tools", 
 ## What the elder says at each step's spot: short and warm, with the key.
 const LINES := {
 	&"move": "Welcome to the valley! I'm Old Rowan. WASD to walk, mouse to look, Space to hop.",
-	&"chop": "Hold left mouse on a trunk to chop. Your axe will do for birch.",
+	&"chop": "Hold left mouse on a trunk to chop. These old trees give plain logs: you'll want plenty.",
 	&"mine": "That green-streaked rock is copper. Same again with the pickaxe.",
 	&"fish": "See it glint? Click to stab. Hold and let go to throw, then hold to haul it in. Q swaps to the rod.",
-	&"tools": "Better tools reach better wood and stone. Greta forges them from what you bring.",
+	&"tools": "Greta's forge has gone cold. Bring logs and copper to mend it, and she'll make you better tools.",
 	&"board": "Folk pin what the village wants here. Pay for one and watch it appear.",
 	&"market": "No coins here. Trade what you have plenty of.",
-	&"sleep": "When the lamps come on, your bed's at home. Sleeping saves the day.",
+	&"sleep": "Once it's properly dark, your bed's at home. Sleeping saves the day.",
 }
 ## The market step before the stall is built: the elder tells you what will be there instead.
 const MARKET_UNBUILT_LINE := "Once the village builds a market, it stands here. No coins: you trade what you have plenty of."
@@ -46,12 +46,12 @@ const FAMILIES := {
 const WALK_TO_TICK := 5.0
 ## The one-time hints: id -> the card's words.
 const HINTS := {
-	&"evening": "The sun's going down. Folk head home at dusk, and your bed's ready from then.",
+	&"evening": "The sun's going down. Folk head home at dusk, and your bed's ready once it's dark.",
 	&"night": "Night's here. L lights your lantern.",
 	&"weak_tool": "Too tough for this tool. Greta at the smithy forges better ones.",
 	&"project": "Paid in full! Folk get building, and the noticeboard has more.",
 	&"canyon": "The canyon: dig into its walls anywhere with the pickaxe. R digs carefully.",
-	&"level": "A level up! K shows your skills, and the talents to pick.",
+	&"level": "A level up! K shows your skills. At level 5 you pick your first talent.",
 	&"map": "Lost? M opens the map of the valley.",
 	&"satchel": "Your satchel's on I: all you've gathered, where to find more, and what to pin.",
 }

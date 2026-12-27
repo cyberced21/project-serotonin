@@ -1,4 +1,4 @@
-# Levels: small perks every level, talent choices at 10 / 20 / 30 / 40
+# Levels: small perks every level, talent choices at 5 / 20 / 30 / 40
 
 Builds on [tool-progression.md](tool-progression.md): tools decide *whether* you can gather,
 levels decide *how well*. Chosen 2026-10-20 from two explorations
@@ -15,7 +15,7 @@ hand. **The talents don't do anything yet**: their effects are phases 4 and 5.
 | # | Topic | Decision |
 |---|-------|----------|
 | L1 | Every level | A **small perk**, named in the level-up popup. Perks improve feel and technique (windows, recovery, reach), not raw output: the village owns the percentages (`TierEffect`). |
-| L2 | 10, 20, 30, 40 | A **talent choice**: two gameplay-changing mechanics, pick one. These define how you play. |
+| L2 | 5 (10 until 2026-12-27: plans/first-hour.md), 20, 30, 40 | A **talent choice**: two gameplay-changing mechanics, pick one. These define how you play. |
 | L3 | Styles | Each skill has two styles. At every milestone, one option is from each style. **Mixing is allowed**: you pick per milestone, not per skill. |
 | L4 | Balance | Options in a pair are matched by **style, not power**: neither is "more damage". Each pair should come out about even in yield per minute (see "Keeping it balanced"). |
 | L5 | Under-levelled | A real penalty, as in tool-progression T5. |

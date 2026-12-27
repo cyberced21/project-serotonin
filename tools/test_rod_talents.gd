@@ -54,7 +54,7 @@ func _run() -> void:
 func _feel_the_take() -> void:
 	for id: StringName in [&"perch", &"pike"]:
 		for with_it: bool in [false, true]:
-			_pick(10, &"feel_the_take" if with_it else &"")
+			_pick(5, &"feel_the_take" if with_it else &"")
 			await _cast(6.0)
 			_bite(id)
 			await _until_bite(B.TAKE)
@@ -66,7 +66,7 @@ func _feel_the_take() -> void:
 				_check(felt.is_empty(), "...and not without the talent (%s)" % id)
 			await _reel_in()
 	# reacting to the tremble itself, a touch early: it's yours, even a pike, which gives no other sign
-	_pick(10, &"feel_the_take")
+	_pick(5, &"feel_the_take")
 	await _cast(6.0)
 	var f := _bite(&"pike")
 	await _until_told(&"tremble")

@@ -140,13 +140,13 @@ func _check_talents(v_swings: int) -> void:
 	var talents: Object = root.get_node("Skills").get("talents")
 	var picks: Dictionary = talents.get("picks")
 	var before: Dictionary = picks.get(&"woodcutting", {}).duplicate()
-	picks[&"woodcutting"] = {10: &"chain_cut"}
+	picks[&"woodcutting"] = {5: &"chain_cut"}
 	var chain := await _fell(BIRCH, [LIP, -LIP], 0)
 	_check(chain["chain"] >= 2 and chain["swings"] < v_swings,
 			"Chain cut: clean wedges run (to %d) and fell sooner (%d swings, without %d)" % [chain["chain"], chain["swings"], v_swings])
 	var lop := await _fell(BIRCH, [LIP], 0)
 	_check(lop["chain"] <= 1, "Chain cut: a one-sided V never builds a run (%d)" % lop["chain"])
-	picks[&"woodcutting"] = {10: &"back_cut"}
+	picks[&"woodcutting"] = {5: &"back_cut"}
 	_check(await _back_cut_after([LIP, -LIP]), "Back cut: from behind a clean V it cracks the hinge")
 	_check(not await _back_cut_after([LIP]), "Back cut: behind a one-sided V it doesn't")
 	picks[&"woodcutting"] = before

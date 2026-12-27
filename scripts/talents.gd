@@ -21,7 +21,7 @@ var defs: Dictionary[StringName, TalentDef] = {}
 var picks: Dictionary[StringName, Dictionary] = {}
 ## Skill -> the talent id taken at mastery.
 var mastery: Dictionary[StringName, StringName] = {}
-## The first respec ever is free (forgives a newcomer's pick at 10).
+## The first respec ever is free (forgives a newcomer's first pick).
 var free_respec := true
 
 var _level: Callable  # skill -> level (Skills.level)
@@ -164,7 +164,7 @@ func from_dict(d: Dictionary) -> void:
 		for m in p[skill]:
 			var id := _current(p[skill][m])
 			if defs.has(id):  # (a talent since removed is just forgotten)
-				by_level[int(m)] = id  # JSON keys are strings
+				by_level[defs[id].milestone] = id  # (not the saved key: the first pick came at 10 once)
 		picks[StringName(skill)] = by_level
 	var ms: Dictionary = d.get("mastery", {})
 	for skill in ms:

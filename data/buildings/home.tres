@@ -9,7 +9,7 @@
 script = ExtResource("4_effect")
 stat = &"home_sleep"
 value = 1.0
-text = "Sleep on the bedroll after midnight"
+text = "Sleep on the bedroll once it's dark"
 
 [sub_resource type="Resource" id="Effect_2_0"]
 script = ExtResource("4_effect")

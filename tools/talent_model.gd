@@ -37,9 +37,9 @@ const PAIR_TOLERANCE := 0.15
 ## the hit-stop stretching the bite, the tool settling): this many times as long. Calibrated
 ## against tools/talent_bench.gd (--swing-scale tries others).
 const SWING_SCALE := 1.5
-const MILESTONES := [10, 20, 30, 40]
+const MILESTONES := [5, 20, 30, 40]
 
-var levels: Array[int] = [10, 20, 30, 40]
+var levels: Array[int] = [5, 20, 30, 40]
 var minutes := 60.0
 var axe_override := -1
 var human := 1.0

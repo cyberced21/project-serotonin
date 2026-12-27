@@ -459,7 +459,7 @@ func _talents() -> void:
 	# Quiet wading
 	var perch := _take_perch()
 	for quiet: bool in [false, true]:
-		_pick(10, &"quiet_wading" if quiet else &"")
+		_pick(5, &"quiet_wading" if quiet else &"")
 		await _stand(Vector3(CENTER.x - 5.0, 0, CENTER.y))
 		perch.global_position = player.global_position + Vector3(0.4, 0.3, 0)
 		perch.set("state", 0)

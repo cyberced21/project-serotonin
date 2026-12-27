@@ -6,7 +6,7 @@
 script = ExtResource("1_script")
 id = &"shatter"
 skill = &"mining"
-milestone = 10
+milestone = 5
 style = &"breaker"
 style_name = "Breaker"
 display_name = "Shatter"

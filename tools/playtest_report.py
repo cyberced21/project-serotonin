@@ -3,7 +3,7 @@ Where the time went, when each milestone came, how long between rewards, what ea
 import collections, json, statistics as st, sys
 
 runs = [(p.replace("\\", "/").split("/")[-1][:-5], json.load(open(p, encoding="utf8"))) for p in sys.argv[1:]]
-BIG = ("tool", "build", "project", "level", "new", "tour")
+BIG = ("talent", "tool", "build", "project", "level", "new", "tour")
 
 def row(name, cells, w=9):
     print(f"{name:26}" + "".join(f"{str(c):>{w}}" for c in cells))
@@ -31,13 +31,13 @@ for name, f in {
     "tool forged": lambda e: e[1] == "tool",
     "sleep": lambda e: e[1] == "sleep",
     "level 5 in anything": lambda e: e[1] == "level" and e[3] >= 5,
-    "level 10 (a talent)": lambda e: e[1] == "level" and e[3] >= 10,
+    "talent picked": lambda e: e[1] == "talent",
     "fall through the world": lambda e: e[1] == "fell",
 }.items():
     row(name, [first(d, f) for _, d in runs])
 
 print("-- counts in the hour")
-for k in ("tool", "build", "project", "level", "new", "snag", "stuck", "fell"):
+for k in ("tool", "talent", "build", "project", "level", "new", "snag", "stuck", "fell"):
     row(k, [sum(e[1] == k for e in d["events"]) for _, d in runs])
 for k in ("woodcutting", "mining", "fishing"):
     row("level: " + k, [d["levels"][k] for _, d in runs])

@@ -6,7 +6,7 @@ extends Resource
 ## static here, so tools/test_talents.gd can check them headless.
 
 ## The levels that offer a pair (L2); MASTERY offers the other option of one of them (L6).
-const MILESTONES: Array[int] = [10, 20, 30, 40]
+const MILESTONES: Array[int] = [5, 20, 30, 40]
 const MASTERY := 50
 ## Respec (L8): this many of the skill's base goods per milestone picked, doubled while there's
 ## no rare item to pay with instead. The first respec ever is free.
@@ -15,8 +15,8 @@ const BASE_GOODS := {&"woodcutting": &"wood", &"mining": &"ore", &"fishing": &"p
 
 @export var id: StringName = &""
 @export var skill: StringName = &"woodcutting"
-## 10, 20, 30 or 40.
-@export var milestone := 10
+## 5, 20, 30 or 40.
+@export var milestone := 5
 ## The style it belongs to (L3): one option in each pair is from each.
 @export var style: StringName = &""
 @export var style_name := ""

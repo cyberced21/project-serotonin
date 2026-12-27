@@ -9,7 +9,7 @@ extends RefCounted
 ## A river can also step down (cascades and waterfalls): `levels` [one per stretch, from its source
 ## down] and `steps` [the index of the point (in `points`) where each drop is, one fewer].
 ##   pond   {id, shape: "circle", center, radius | shape: "polygon", points; depth, shelf?, fish?, level?}
-##   river  {id, points (a line, smoothed: WorldMap.spline), width, depth, vale?, fish?, level? | levels?, steps?}
+##   river  {id, points (a line, smoothed: WorldMap.spline), width, depth, vale?, fish?, level? | levels?, steps?, perch? [x, z, how near]}
 
 ## Keep in sync with tools/generate_test_terrain.gd's WATER_LEVEL and Creek.WATER_LEVEL.
 const LEVEL := -0.15

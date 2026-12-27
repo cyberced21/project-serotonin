@@ -1,6 +1,6 @@
 extends SceneTree
 ## (No game class names here: an -s script compiles before the autoloads exist.)
-## Plays the talent flow in a real world, headless: reach Woodcutting 10, wait for the cards to
+## Plays the talent flow in a real world, headless: reach Woodcutting 5, wait for the cards to
 ## come up on their own, take a talent, open the Skills page, reset at Greta's, and see the
 ## choice come back.
 ##   godot --headless --path . -s res://tools/talent_playtest.gd -- --save-root=user://talent_playtest
@@ -22,7 +22,7 @@ func _run() -> void:
 	var cards: Node = get_first_node_in_group("talent_cards")
 	_check(cards != null, "the HUD has talent cards")
 
-	skills.call("set_level", &"woodcutting", 10)
+	skills.call("set_level", &"woodcutting", 5)
 	_check(not cards.is_open(), "the cards wait a moment after the level-up")
 	await _wait_for(func() -> bool: return cards.is_open(), 6.0)
 	_check(cards.is_open() and paused, "then come up and pause the game")

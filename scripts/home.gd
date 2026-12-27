@@ -5,7 +5,7 @@ extends Building
 ## village's west rim, facing the sunsets. Tiers: Tent, Cabin, Cottage, Homestead.
 ## Its markers: Plans (the upgrade board), Bed (E to sleep: SleepSpot), DogBed (where the dog
 ## sleeps the night), Wake (where you stand up in the morning).
-## Sleeping: the tent's bedroll only after midnight, a real bed from dusk, never by day. The screen
+## Sleeping: the first bedroll once it's properly dark, a real bed from dusk, never by day. The screen
 ## fades, the world skips honestly to first light (the clock jumps; whatever regrows on a timer
 ## moves on by the same time; the villagers' day carries on from the clock), the game saves, and
 ## you wake by the bed with the dog there.
@@ -19,9 +19,9 @@ signal slept(full_night: bool)
 
 ## You wake at first light.
 const WAKE_HOUR := 6.0
-## A bed (tier 2 up) from dusk; before that only the small hours (the tent's bedroll).
+## A bed (tier 2 up) from dusk; before that a little later, once it's properly dark (the bedroll).
 const BED_FROM := 20.0
-const BEDROLL_FROM := 24.0
+const BEDROLL_FROM := 21.0
 ## In bed by then, it's a full night's sleep (well rested, plans/home.md).
 const FULL_NIGHT_BY := 25.0
 const FADE_OUT := 1.4
@@ -343,7 +343,7 @@ func _windows_on() -> bool:
 	return DayNight.is_night() and VillagerDay.evening_hours(DayNight.time) < 24.0 and not sleeping
 
 
-## Whether you can turn in now: a bed from dusk, the bedroll after midnight, never by day.
+## Whether you can turn in now: a bed from dusk, the bedroll from full dark, never by day.
 func can_sleep() -> bool:
 	var h := VillagerDay.evening_hours(DayNight.time)
 	if h >= 24.0 + WAKE_HOUR - 0.25 or h < 12.0:
@@ -355,7 +355,7 @@ func can_sleep() -> bool:
 func not_yet() -> String:
 	if not DayNight.is_night() and VillagerDay.evening_hours(DayNight.time) < 20.0:
 		return "Not tired yet"
-	return "The bedroll's for the small hours. Not before midnight." if tier_shown < 2 else "Not tired yet"
+	return "Nearly. The bedroll's for full dark, at nine." if tier_shown < 2 else "Not tired yet"
 
 
 ## Whether a proper bed elsewhere takes you now (the canyon's hut: CanyonWorks): from dusk, never by day.

@@ -87,3 +87,93 @@ perch                          76.3     76.9     81.2     96.8
 stone                          12.3     13.9      5.1     19.5
 wood                            6.2      5.2      6.2      6.3
 ```
+
+## Fixed (2026-12-27, v0.49)
+
+1. **The cave:** its ledge starts under the ledge's own height, wherever the cave stands, and the hole in the
+   land is cut at its full size (the valley's points are half a metre apart, not a metre: half of it was
+   still walled up).
+2. **Fishing:** perch in the river's stretches by the town (`perch` on a river in the layout), and Rowan only
+   goes to water with something your spear or rod can take.
+3. **Logs:** `grove_town`, nine plain-log trees west of the square; Rowan's chopping lesson is there.
+4. **The smithy's first mending** no longer waits for the town hall (`hall_tier = 1`).
+5. **The first talent is at level 5** (was 10; an old save's pick carries over). The rest stay at 20/30/40.
+6. **Bedtime:** the bedroll takes you from nine, and Rowan and the bed say so.
+
+`tools/test_first_hour.gd` checks 1-4 on the valley. The bot now reads and picks its talents.
+
+The same four hours after:
+
+```
+                               new1     new2     new3    neat1
+-- share of the time, %
+walk                             46       46       45       50
+gather                           33       31       29       30
+fish                              6        8       12        4
+menu                              6        6        6        6
+loot                              5        4        5        5
+look                              2        2        2        3
+read                              2        2        2        2
+sleep                             0        0        0        0
+wait                              1        0        0        0
+-- minute of the first ...
+tree felled / log               1.1      1.1      0.9      0.9
+ore                             2.0      2.0      2.0      1.9
+fish                            2.2      2.3      2.2      2.3
+project paid                    5.0      5.0      4.9      4.7
+building upgraded               9.2      9.9      8.5     10.2
+smithy upgraded                 9.2      9.9      8.5     10.2
+town hall upgraded             22.2     24.7     22.2     24.7
+tool forged                    13.1     13.8     11.6     11.9
+sleep                          11.9     12.1     12.3     12.3
+level 5 in anything            13.4     11.8     10.9     15.3
+talent picked                  13.7     12.0     11.3     15.6
+fall through the world            -        -        -        -
+-- counts in the hour
+tool                              3        3        3        3
+talent                            2        2        2        2
+build                             7        5        6        5
+project                          10       14       11       16
+level                            17       17       17       17
+new                               8        8        7        8
+snag                              6        4        4        3
+stuck                            30       18       21       20
+fell                              0        0        0        0
+level: woodcutting                9        8        9        7
+level: mining                     7        9        7       10
+level: fishing                    4        3        4        3
+km walked                       7.0      7.3      7.0      7.9
+swings                         1070     1072     1073     1022
+-- minutes between rewards (level, tool, building, project, new find, tour step)
+longest                         7.8      6.3      5.7      6.1
+...from minute                   34       46       52       39
+gaps over 3 min                   2        2        3        3
+longest without buying          9.8      6.9      8.6      6.1
+-- rewards in each ten minutes
+0-10                             19       20       21       19
+10-20                            12       11       12       12
+20-30                             9        8        6       10
+30-40                             4        8        5        8
+40-50                             7        5        7        6
+50-60                             4        5        3        4
+-- a tree or rock: median swings / seconds, and how many
+birch                          7/6s x17    18/16s x6     8/7s x13    26/24s x2
+coal                          23/24s x1    18/18s x6            -   22/23s x10
+oak                           27/25s x4            -    35/33s x2            -
+ore                            3/2s x59     3/2s x51     3/2s x50     3/2s x43
+stone                           3/2s x8      3/2s x9     3/2s x18     3/2s x24
+wood                           8/7s x50     8/7s x56     8/7s x54     7/6s x58
+-- seconds for one, walking and all
+birch                           4.1     52.8      7.2        -
+coal                          281.2     43.8        -     41.9
+iron                              -        -        -        -
+oak                            21.6        -        -        -
+ore                             5.2      6.3      4.9      6.9
+perch                          15.2     22.0     45.0      9.1
+stone                          12.0     13.9      7.1      6.4
+wood                            3.4      3.3      3.7      3.6
+```
+
+Still open: the last ten minutes are thinner than before (4 rewards, was 7); the town hall is
+the next wall (22-25 min). The bot's "stuck" is mostly it walking straight at the backs of the town's houses,
+and it can't find its way round inside the cave (it gave up on coal there after a swing or none).

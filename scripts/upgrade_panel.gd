@@ -386,7 +386,7 @@ func _refresh_talents() -> void:
 		_talents_box.add_child(HSeparator.new())
 	if not any:
 		var none := _label(17)
-		none.text = "No talents to reset yet: they come at level 10."
+		none.text = "No talents to reset yet: they come at level 5."
 		none.modulate = DIM
 		_talents_box.add_child(none)
 
