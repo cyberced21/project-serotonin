@@ -95,6 +95,19 @@ static func on_bridge(tree: SceneTree, pos: Vector3) -> bool:
 	return false
 
 
+## The height of the deck over (or under) `pos`, for those who walk by the ground's height (villagers,
+## the elder, the dog); NAN where there's no bridge.
+static func deck_over(tree: SceneTree, pos: Vector3) -> float:
+	for n in tree.get_nodes_in_group("footbridge"):
+		var b := n as Footbridge
+		var flat := Vector2(b.to.x - b.from.x, b.to.z - b.from.z)
+		var rel := Vector2(pos.x - b.from.x, pos.z - b.from.z)
+		var t := rel.dot(flat) / maxf(flat.length_squared(), 0.01)
+		if t >= 0.0 and t <= 1.0 and absf(rel.cross(flat.normalized())) < b.width * 0.5:
+			return b.deck_at(t).y + 0.03  # (the planks' tops)
+	return NAN
+
+
 func _slope(t: float) -> float:
 	var flat := Vector2(to.x - from.x, to.z - from.z).length()
 	return (to.y - from.y) / maxf(flat, 0.01) + ARCH * 4.0 * (1.0 - 2.0 * t) / maxf(flat, 0.01)

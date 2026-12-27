@@ -48,6 +48,9 @@ func _run() -> void:
 	await _wait(2.0)
 	terrain = get_first_node_in_group("terrain")
 	player.set_physics_process(false)
+	for a in OS.get_cmdline_user_args():  # (`--tier=2`: the village bettered to that tier, every project done)
+		if a.begins_with("--tier="):
+			await _better(int(a.trim_prefix("--tier=")))
 	var day_night := root.get_node("DayNight")
 	var hour := 12.0  # (`--hour=19.5`: another time of day, e.g. dusk for the lit windows)
 	for a in OS.get_cmdline_user_args():
@@ -75,11 +78,21 @@ func _run() -> void:
 		["air_south", Vector3(160, 110, 540), Vector3(150, 0, 230)],
 		["air_west", Vector3(-30, 120, 230), Vector3(170, 0, 220)],
 		["air_north", Vector3(150, 120, -10), Vector3(150, 0, 300)],
-		["village_air", Vector3(140, 60, 290), Vector3(140, 0, 214)],
-		["green", Vector3(140, 0, 244), Vector3(140, 4, 200)],
-		["village_south", Vector3(140, 6, 300), Vector3(140, 4, 214)],  # (the houses' fronts from 85 m: smoke, lit windows)
-		["green_from_hall", Vector3(150, 0, 196), Vector3(132, 2, 226)],
-		["lane_west", Vector3(124, 0, 214), Vector3(70, 3, 214)],
+		# the old town (plans/old-town.md): the square, its lanes, the quay
+		["village_air", Vector3(176, 62, 300), Vector3(168, 0, 212)],
+		["town_down", Vector3(166, 95, 226), Vector3(166, 0, 214)],
+		["green", Vector3(158, 0, 229), Vector3(182, 4, 204)],
+		["green_from_hall", Vector3(191, 0, 200), Vector3(160, 4, 222)],
+		["arrive", Vector3(176, 0, 229.6), Vector3(172, 5, 200)],
+		["square_tower", Vector3(186, 0, 226), Vector3(154, 7, 200)],
+		["in_the_hall", Vector3(169, 0.1, 216), Vector3(190, 2, 206)],
+		["village_south", Vector3(150, 3, 292), Vector3(172, 5, 236)],
+		["lane_west", Vector3(150, 0, 213), Vector3(118, 2.5, 216)],
+		["lane_west_in", Vector3(116, 0, 216), Vector3(148, 3.5, 212)],
+		["lane_north", Vector3(172.9, 0, 186), Vector3(160, 2.5, 164)],
+		["lane_south", Vector3(174, 0, 246), Vector3(160, 2.5, 266)],
+		["quay", Vector3(204.4, 0, 219), Vector3(198, 2.5, 248)],
+		["far_bank", Vector3(230, 0, 212), Vector3(196, 5, 212)],
 		["canyon_gap", Vector3(92, 0, 210), Vector3(50, -4, 250)],
 		["canyon_rim", Vector3(80, 0, 300), Vector3(40, -6, 220)],
 		["canyon_floor", Vector3(48, 0.2, 262), Vector3(38, -4, 190)],
@@ -162,10 +175,18 @@ func _run() -> void:
 			for k in frames:
 				await create_timer(1.0 / 12.0).timeout
 				await _shot("%s_%03d" % [v[0], k], true)
+	for a in OS.get_cmdline_user_args():  # (`--then=3`: the same views again, bettered to that tier: <view>_3)
+		if a.begins_with("--then="):
+			await _better(int(a.trim_prefix("--then=")))
+			for v in views:
+				_view(v[1], v[2])
+				await _wait(1.5)
+				await _shot("%s_%s" % [v[0], a.trim_prefix("--then=")])
 	if fps:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
-		var spots := [["green", Vector3(140, 0, 244), Vector3(140, 4, 200)],
+		var spots := [["green", Vector3(158, 0, 229), Vector3(182, 4, 204)],
+				["village_air", Vector3(176, 62, 300), Vector3(168, 0, 212)],
 				["pass", Vector3(182, 0, 452), Vector3(150, 0, 214)],
 				["canyon_rim", Vector3(80, 0, 300), Vector3(40, -6, 220)],
 				["pinewood_edge", Vector3(222, 0, 230), Vector3(262, 14, 210)],
@@ -183,6 +204,14 @@ func _run() -> void:
 			await _wait(2.0)
 			await _time(v[0])
 	quit()
+
+
+func _better(tier: int) -> void:
+	for b in get_nodes_in_group("building"):
+		root.get_node("Village").call("set_tier", b.get("def").get("id"), tier)
+	for p in root.get_node("Projects").call("all"):
+		root.get_node("Projects").call("set_done", p["id"], true)
+	await _wait(4.0)
 
 
 func _view(at: Vector3, look: Vector3) -> void:

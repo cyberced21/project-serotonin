@@ -944,6 +944,9 @@ func _ground(p: Vector3) -> Vector3:
 
 
 func _ground_height(p: Vector3) -> float:
+	var deck := Footbridge.deck_over(get_tree(), p)
+	if not is_nan(deck):
+		return deck
 	if _terrain and _terrain.data:
 		var h: float = _terrain.data.get_height(p)
 		if not is_nan(h):

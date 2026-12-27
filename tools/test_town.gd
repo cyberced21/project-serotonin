@@ -49,7 +49,8 @@ func _catalog() -> void:
 	for k in c.get("buildings", {}):
 		var t: Dictionary = c["buildings"][k]
 		_check(ResourceLoader.exists(String(t["model"])), "building type %s's model %s exists" % [k, t["model"]])
-		_check((t["box"] as Array).size() == 4 and float(t.get("pad", 0)) > 0.0, "building type %s has a box and a pad" % k)
+		# (a town's row houses and its hall, `eaves`, stand on ground levelled for the whole town)
+		_check((t["box"] as Array).size() == 4 and (float(t.get("pad", 0)) > 0.0 or t.has("eaves")), "building type %s has a box and a pad" % k)
 
 
 ## A layout like Hearthvale's with three added buildings: a cottage, a barn not placed, a nonsense type.

@@ -101,7 +101,7 @@ func _build_road_bridges(pts: PackedVector2Array) -> void:
 		var along := (road[mini(best[0] + 3, road.size() - 1)] - road[maxi(best[0] - 3, 0)]).normalized()
 		var mid: Vector2 = pts[best[1]]
 		var bridge := Footbridge.new()
-		bridge.width = Footbridge.ROAD_WIDTH if road_kind else Footbridge.WIDTH
+		bridge.width = float(r["width"]) if r.has("width") else Footbridge.ROAD_WIDTH if road_kind else Footbridge.WIDTH
 		for end: float in [-1.0, 1.0]:
 			var at := mid + along * reach * end
 			var h: float = terrain.data.get_height(Vector3(at.x, 0, at.y)) if terrain and terrain.data else 0.0

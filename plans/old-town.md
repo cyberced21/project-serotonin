@@ -125,6 +125,16 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
    (phases 7-8): the stallkeeper, the trader and the carter. Not seen in the game: the mayor's lantern gift.*
 5. **The land and layout.** The square, lanes, bridge and filler rows in `tools/valley/make_layout.py`;
    terrain and walkways regenerated; `Player.WORLD_VERSION` raised so nobody loads inside a wall.
+   *Done 2026-12-26. The whole town is one plan, `tools/valley/old_town.py`: the square and its hall, four
+   lanes and the quay, 25 joined houses, every yard and prop. It checks itself for overlaps and draws
+   itself (`python tools/valley/old_town.py plan.png`), and `make_layout.py` reads it. The filler houses
+   (`scripts/town_house.gd`) take the state of the nearest upgradable building: better the bakery and its
+   neighbours are mended too. The market hall stands empty; stalls come with phase 7. Also: the ground
+   under the town is level at 3.0 m, the river runs a step below the quay, end walls have windows, and
+   villagers, the elder and the dog walk on bridges (they went through them). New worlds start at the
+   square's edge. Hearthvale keeps the old village.*
+   *Left for later: arches over the lanes and outside stairs (phase 6, as their neighbours change), a
+   stone quay wall, frame rate (a game was running on the graphics card when it was tried).*
 6. **The eight upgradable buildings** in the new kit, with rooms, add-ons, work yards and new lines.
 7. **The rest:** barns, stores, chapel, clock tower, market stalls and the projects' props.
 8. **Life.** Townsfolk, cafe tables, market day, washing lines, pigeons, street sounds.

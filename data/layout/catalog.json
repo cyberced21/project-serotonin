@@ -74,6 +74,13 @@
 	},
 	"_buildings": "Buildings the town designer can add (plans/town-designer.md): the village's own models. box: [x0, z0, x1, z1] and door: [x, z] in its own frame (+Z its front), pad: the level ground's radius (m).",
 	"buildings": {
+		"house_a":        {"label": "Town house A", "model": "res://models/village/oldtown/house_a.glb", "box": [-3.5, -4.0, 3.5, 4.0], "eaves": 8.7},
+		"house_b":        {"label": "Town house B", "model": "res://models/village/oldtown/house_b.glb", "box": [-3.2, -4.0, 3.2, 4.0], "eaves": 5.95},
+		"house_c":        {"label": "Town house C", "model": "res://models/village/oldtown/house_c.glb", "box": [-3.3, -4.0, 3.3, 4.0], "eaves": 5.9},
+		"house_d":        {"label": "Town house D", "model": "res://models/village/oldtown/house_d.glb", "box": [-3.6, -4.0, 3.6, 4.0], "eaves": 8.8},
+		"house_e":        {"label": "Town house E", "model": "res://models/village/oldtown/house_e.glb", "box": [-3.2, -4.0, 3.2, 4.0], "eaves": 5.7},
+		"house_f":        {"label": "Town house F", "model": "res://models/village/oldtown/house_f.glb", "box": [-3.4, -4.0, 3.4, 4.0], "eaves": 6.0},
+		"market_hall":    {"label": "Market hall", "model": "res://models/village/oldtown/market_hall.glb", "box": [-7.6, -4.6, 7.6, 4.6], "eaves": 0},
 		"cottage":        {"label": "Cottage",        "model": "res://models/village/fx_empty_cottage.gltf",  "box": [-4.1, -3.9, 4.1, 4.3],  "door": [0, 4.6],  "pad": 7},
 		"clock_tower":    {"label": "Clock tower",    "model": "res://models/village/fx_clock_tower.gltf",    "box": [-3.3, -3.3, 3.3, 3.3],  "door": [0, 3.7],  "pad": 5},
 		"barn":           {"label": "Barn",          "model": "res://models/village/fx_barn.gltf",           "box": [-5.0, -7.9, 5.0, 9.0],  "door": [0, 9.3],  "pad": 11.3},

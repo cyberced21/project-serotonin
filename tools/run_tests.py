@@ -2,6 +2,7 @@
 
     python tools/run_tests.py                  every test, four at once (~3 min; each has its own save folder)
     python tools/run_tests.py day dog lamps    just these (with or without the test_ prefix)
+    python tools/run_tests.py paths@valley     on the valley map (most run on Hearthvale)
     python tools/run_tests.py --jobs 1         one at a time
     python tools/run_tests.py --real-time      paced by the clock, as the game plays
 
@@ -31,6 +32,7 @@ GODOT = os.environ.get("GODOT", r"E:\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v
 USER_DATA = os.path.join(os.environ.get("APPDATA", ""), "Godot", "app_userdata", "Project serotonin")
 SAVE_ROOT = {"test_worlds": "user://test_worlds"}
 VALLEY = {"test_valley", "test_airborne", "test_forest_life", "test_tutorial", "test_world_flow", "test_lake_weeds", "test_loading_screen"}  # (the tests of the valley's own things; the rest run on Hearthvale)
+TOO = {"test_paths", "test_day", "test_visits", "test_interiors"}  # (these run on both: the village is a different one there; "paths@valley" by name)
 TIMEOUT = 900
 TIMINGS = os.path.join(USER_DATA, "test_run", "timings.json")
 RESULT = re.compile(r"^(test_\w+): (.*)$|all passed|\d+ FAILED")
@@ -41,9 +43,11 @@ EXTRA: list[str] = []
 
 
 def run(name: str) -> tuple[str, float, bool, str]:
-    root = SAVE_ROOT.get(name, f"user://test_run/{name}")
+    full = name
+    name, _, there = name.partition("@")
+    root = SAVE_ROOT.get(name, f"user://test_run/{full}")
     pace = [] if REAL_TIME else ["--fixed-fps", "60", "--audio-driver", "Dummy"]
-    cmd = [GODOT, "--headless", *pace, "--path", ROOT, "-s", f"res://tools/{name}.gd", "--", f"--save-root={root}", *(["--fresh-hill"] if name.startswith("test_voxel_hill") or name == "test_dig_talents" else [] if name.startswith("test_voxel") else ["--classic-mine"]), *(["--map=valley"] if name in VALLEY else ["--map=hearthvale"]), *EXTRA]
+    cmd = [GODOT, "--headless", *pace, "--path", ROOT, "-s", f"res://tools/{name}.gd", "--", f"--save-root={root}", *(["--fresh-hill"] if name.startswith("test_voxel_hill") or name == "test_dig_talents" else [] if name.startswith("test_voxel") else ["--classic-mine"]), *(["--map=valley"] if there or name in VALLEY else ["--map=hearthvale"]), *EXTRA]
     start = time.monotonic()
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT)
@@ -62,11 +66,11 @@ def run(name: str) -> tuple[str, float, bool, str]:
         summary += f" (but {crashed} script error{'s' if crashed > 1 else ''})"
     fails = [l.strip() for l in out.splitlines() if l.strip().startswith("FAIL") or "SCRIPT ERROR" in l]
     if not ok:
-        log = os.path.join(USER_DATA, "test_run", f"{name}.log")
+        log = os.path.join(USER_DATA, "test_run", f"{full}.log")
         os.makedirs(os.path.dirname(log), exist_ok=True)
         with open(log, "w", encoding="utf-8") as f:
             f.write(out)
-    return name, took, ok, summary + ("".join("\n      " + l for l in fails[:5]) if not ok else "")
+    return full, took, ok, summary + ("".join("\n      " + l for l in fails[:5]) if not ok else "")
 
 
 def main() -> int:
@@ -80,8 +84,9 @@ def main() -> int:
     EXTRA.extend(args.extra.split())
     REAL_TIME = args.real_time
     every = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(ROOT, "tools", "test_*.gd")))
+    every += sorted(n + "@valley" for n in TOO)
     names = [t if t.startswith("test_") else "test_" + t for t in args.tests] or every
-    unknown = [n for n in names if n not in every]
+    unknown = [n for n in names if n not in every and n.partition("@")[0] not in every]
     if unknown:
         print("no such test: " + ", ".join(unknown))
         return 2

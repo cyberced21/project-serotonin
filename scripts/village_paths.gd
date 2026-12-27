@@ -206,7 +206,10 @@ func is_clear(a: Vector3, b: Vector3) -> bool:
 	q.transform = Transform3D(Basis.IDENTITY, from)
 	q.motion = to - from
 	q.collision_mask = WORLD_LAYER
-	q.exclude = _terrain_rids()
+	var skip := _terrain_rids()
+	for n in get_tree().get_nodes_in_group("footbridge"):  # (its deck's what they walk on)
+		skip.append((n as CollisionObject3D).get_rid())
+	q.exclude = skip
 	var hit := space.cast_motion(q)
 	return hit[0] >= 1.0
 

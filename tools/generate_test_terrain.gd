@@ -1294,7 +1294,7 @@ func _lay_roads(h: PackedFloat32Array, ids: PackedByteArray, baked: Array[Vector
 			for c in own:
 				grid.set_point_weight_scale(c, grid.get_point_weight_scale(c) + ROUTE_WATER_COST)
 		var road: bool = spec["kind"] == &"road"
-		var half := WorldMap.ROAD_HALF_WIDTH if road else WorldMap.PATH_HALF_WIDTH
+		var half := WorldMap.road_half_width(spec)
 		var before := h.duplicate()
 		if _road_mask.is_empty():
 			_road_mask.resize(SX * SZ)
@@ -1482,8 +1482,7 @@ func _sample(h: PackedFloat32Array, w: Vector2) -> float:
 
 
 func _on_path(w: Vector2) -> bool:
-	var d := (w - VILLAGE_CENTER).rotated(_green_angle)  # (in the green's frame, as WorldMap.in_market)
-	if absf(d.y) < WorldMap.market_half_width(d.x):
+	if _has_village and w.distance_to(VILLAGE_CENTER) < WorldMap.market_length() and WorldMap.in_market(w):
 		return true
 	for lane in _lanes:
 		if _polyline_distance(w, lane) < LANE_HALF_WIDTH:

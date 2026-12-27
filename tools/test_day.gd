@@ -28,7 +28,7 @@ func _run() -> void:
 		await process_frame
 	var player := get_first_node_in_group("player") as Node3D
 	player.process_mode = Node.PROCESS_MODE_DISABLED
-	player.global_position = Vector3(60, 30, 0)  # out of the way: nobody stops to chat
+	player.global_position = _aside()  # out of the way: nobody stops to chat
 	var projects := root.get_node("Projects")
 	for p in projects.call("all"):
 		projects.call("set_done", p["id"], true)
@@ -139,7 +139,7 @@ func _tavern_night(village: Node) -> void:
 	var far: float = music.get("band")
 	print("  the background music held off: %.2f by the door, %.2f 50 m off" % [near, far])
 	_check(near > 0.8 and far < 0.01, "...the background music holds off near the tavern, not far off")
-	player.global_position = Vector3(60, 30, 0)
+	player.global_position = _aside()
 	# the top tier: dancing during a tune
 	root.get_node("Village").call("set_tier", &"tavern", 4)
 	var dancing := 0
@@ -308,3 +308,9 @@ func _abed(v: Node) -> bool:
 	if off > 0.4 or turned > 0.1:
 		print("  %s: %.2f m from bed, turned %.2f" % [v.get("building").get("def").get("id"), off, turned])
 	return off <= 0.4 and turned <= 0.1
+
+
+## Where the player's put out of the way, far from everyone (they'd stop to talk otherwise): in the
+## valley, out in the fields south of the old town.
+func _aside() -> Vector3:
+	return Vector3(10, 30, 130) if String(load("res://scripts/maps.gd").call("current")) == "valley" else Vector3(60, 30, 0)

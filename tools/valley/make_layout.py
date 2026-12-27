@@ -6,10 +6,12 @@ Everything is drawn here in the design's own frame, the pages' (plans/valley.md)
 Change the design here and run it again (python tools/valley/make_layout.py), then generate the
 land and bake (python tools/valley/make_layout.py --help says how).
 
-The buildings' flats (their `pad`, a radius) are pushed apart and off the lanes until none overlap,
-so moving one here never leaves two on top of each other; it prints where each ended up.
+The village (the old town: its square, lanes, rows of houses, yards) is old_town.py's; anything
+standing in something else there is printed, and nothing is written.
 """
 import json, math, os, sys
+
+import old_town
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HEARTH = os.path.join(ROOT, "data", "layout", "hearthvale.json")
@@ -28,23 +30,20 @@ GAP = (83, 214, 10)            # the canyon gap through the west ridge: x, z, ha
 PEAK = (64, 46, 62, 46)        # Frostpeak: x, z, radius, height over the floor
 PASS = (182, 446, 9.5, 14)     # the saddle: x, z, height, half its width
 
-GREEN = (140, 214)
-LANES = {  # the village's four lanes off the green, each to its exit
-    "lane_west": [(124, 214), (84, 214)],
-    "lane_east": [(156, 214), (214, 214)],
-    "lane_south": [(140, 230), (140, 300)],
-    "lane_north": [(140, 198), (140, 150)],
-}
-LANE_HALF = 3.0
+GREEN = old_town.CENTER
+# the area's own middle, where the first village's green was: what lives round it (the animals, your
+# first spot in a new world) stays where it is
+VILLAGE_AT = (140, 214)
 # (plans/world-flow.md) out of the lake over a rocky lip, then in bends, straight only at the bridge
 # (z 206-218) and past the mill's wheel (z 266-292)
 RIVER = [(176, 122), (182, 132), (191, 142), (197, 155), (195, 168), (200, 180), (207, 191), (212, 204), (212, 218), (212, 230),
          (207, 242), (211, 254), (206, 266), (202, 280), (198, 293), (189, 306), (190, 320), (199, 333), (196, 347), (183, 355),
          (179, 368), (187, 384)]
-# the village settled round the river's first, straighter line: kept, so its buildings stay where they are
-VILLAGE_RIVER = [(178, 128), (192, 158), (204, 190), (212, 214), (210, 240), (206, 266), (196, 300), (184, 338), (186, 374)]
 # the river steps down the valley in short cascades: a drop at each of these points (into RIVER)
-RIVER_STEPS = [1, 5, 10, 14, 18]  # (the third well below where the brook joins)
+RIVER_STEPS = [1, 3, 5, 14, 18]  # (none in the town, nor by the fisher's jetty and the mill)
+# its water below each step, where it isn't the valley floor's height less 0.6: down in two low falls
+# above the old town, so it runs a step below the quay (the ground there is 3.0)
+RIVER_LEVELS = {3: 3.6, 5: 2.3}
 # through a mere at the valley's low end, east of the pass road, and out by a gorge below the pass
 MERE = (190, 390, 15, 1.4)     # x, z, radius, depth
 MERE_SHORE = [(178, 380), (190, 376), (203, 384), (206, 396), (196, 405), (183, 401), (175, 391)]
@@ -60,48 +59,33 @@ MELT = [(74, 50), (78, 52), (82, 53), (86, 55), (89, 57), (92, 58), (95, 59), (9
 MELT_STEPS = [1, 2, 3, 4, 5, 6, 7]
 MELT_LEVELS = [49.0, 45.0, 41.0, 37.0, 33.0, 29.0, 24.5, 20.05]
 
-# --- the village (plans/valley.md, "The village") -------------------------------------------------
-# id: (x, z, faces) where faces is "green" or a lane id; pads come from Hearthvale's anchors
-VILLAGE = {
-    "town_hall": (167, 189, "green"), "baker": (113, 190, "green"),
-    "tavern": (168, 240, "green"), "home": (112, 240, "green"),
-    "smithy": (98, 194, "lane_west"), "prospector": (100, 234, "lane_west"), "ore_store": (110, 246, "lane_west"),
-    "woodcutter": (186, 194, "lane_east"), "timber_yard": (201, 190, "lane_east"), "woodshed": (184, 178, "lane_east"),
-    "fisher": (186, 236, "lane_east"), "washhouse": (198, 250, "lane_east"),
-    "barn": (121, 264, "lane_south"), "stable": (122, 292, "lane_south"), "storehouse": (160, 296, "lane_south"),
-    "granary": (158, 258, "lane_south"), "cart_shed": (158, 276, "lane_south"),
-    "chapel": (160, 168, "lane_north"), "empty_cottage": (121, 172, "lane_north"),
-    "empty_cottage_2": (121, 156, "lane_north"), "empty_cottage_3": (159, 150, "lane_north"),
-    "pump": (140, 214, None), "green": (140, 214, None), "allotments": (110, 152, None),
-    "clock_tower": (147, 206, "green"),  # (the green's north-east corner: clear of the walks, moves nothing)
-}
+# --- the village (plans/old-town.md: old_town.py) -------------------------------------------------
 # yard things that Hearthvale's room round a building lets stand further out, brought in where the
-# valley's buildings stand closer (they stood in the walls next door: plans/world-flow.md). In the
-# building's own frame: [x, z] or [x, z, yaw]
+# valley's buildings stand closer (in the building's own frame: [x, z] or [x, z, yaw])
 SPOTS = {
     "barn": {"Rick4": [7.0, -10.5]},
 }
-# ...and the working yards' own (Hearthvale's anchors' `yard`: things, and where their worker stands)
-def fix_yard(k, yard):
-    if k == "fisher":  # on the river's side, not in the tavern: the same yard, mirrored
-        for p in yard["props"]:
-            p[1][0] = round(9.0 - p[1][0], 2)
-        for s in yard["stations"]:
-            s[0][0] = round(9.0 - s[0][0], 2)
-            s[1] = -s[1] if abs(s[1]) == 90.0 else s[1]
-    elif k == "smithy":  # the anvil clear of the baker's table
-        for p in yard["props"]:
-            if p[0] == "anvil_log":
-                p[1] = [10.8, -2.3]
-        for s in yard["stations"]:
-            if s[2] == "HAMMER":
-                s[0] = [10.8, -1.1]
 # the valley's own buildings, not Hearthvale's: added ones (a `type` from data/layout/catalog.json)
 ADDED = {
-    # the landmark on the green, seen from the pass, the canyon and the ridges (the stone keep,
+    # the landmark on the square, seen from the pass, the canyon and the ridges (the stone keep,
     # picked 2026-12-19; tools/blender/clock_tower.py)
-    "clock_tower": {"id": "clock_tower", "type": "clock_tower", "name": "The clock tower", "pad": 5.0},
+    "clock_tower": {"id": "clock_tower", "type": "clock_tower", "name": "The clock tower"},
 }
+
+
+def set_yard(k, yard):
+    """The working yard as old_town.YARDS has it: things and the spots beside them moved."""
+    things, stations = old_town.YARDS.get(k, ({}, {}))
+    for p in yard["props"]:
+        if p[0] in things:
+            v = things[p[0]]
+            p[1], p[2] = v[:2], v[2]
+    for s in yard["stations"]:
+        if s[2] in stations:
+            v = stations[s[2]]
+            s[0], s[1] = v[:2], float(v[2])
+
+
 # (the haven: at the Pinewood's heart, plans/pinewood-alive.md, found by following its brook)
 PLACES = {"watermill": (196, 278, 180), "orchard": (122, 128, 0), "haven": (288, 240, 0)}
 
@@ -111,7 +95,7 @@ FIELD = (124, 362, 46)         # Goldmeadow: centre, radius (between the canyon 
 FARM_WOOD = [(94, 322), (140, 320), (146, 340), (150, 372), (156, 398), (120, 406), (96, 400), (90, 360)]
 FARM_KIT = (156, 366)
 FIELD_OAKS = [(94, 300), (150, 300), (154, 414), (98, 414)]
-FOREST = [(236, 6), (330, 6), (330, 466), (246, 466), (236, 330), (226, 230), (224, 150), (212, 80)]
+FOREST = [(236, 6), (330, 6), (330, 466), (246, 466), (236, 330), (227, 232), (244, 222), (245, 186), (230, 178), (224, 150), (212, 80)]
 # the Pinewood's heart (where it's thickest, the oasis in it) and its sunlit clearings (x, z, radius)
 PINE_HEART = (288, 240)
 PINE_CLEARINGS = [(262, 150, 9), (300, 330, 10), (276, 400, 8)]
@@ -120,7 +104,7 @@ PINE_CLEARINGS = [(262, 150, 9), (300, 330, 10), (276, 400, 8)]
 BROOK = [(286.8, 238.6), (284.5, 237.5), (280, 236), (272, 234), (264, 230), (258, 229), (253, 228), (248, 228), (243, 227), (238, 226), (232, 225),
          (224, 226), (212, 230)]
 BROOK_STEPS = [1, 5, 6, 7, 8, 9, 10, 11]
-BROOK_LEVELS = [27.96, 26.8, 22.6, 18.8, 15.0, 11.2, 7.6, 4.7, 3.3]
+BROOK_LEVELS = [27.96, 26.8, 22.6, 18.8, 15.0, 11.2, 7.6, 4.7, 2.3]
 CANYON = [(4, 96), (66, 100), (72, 200), (68, 330), (52, 392), (6, 396)]
 # the canyon inside it (BasinGenerator.configure): its floor's height, the mesas (x, z, radius,
 # top), the ramp from the gap down the east wall, and the cave into mesa 1 (x, over the floor, z, r)
@@ -171,20 +155,20 @@ OUTCROPS = [  # id, centre, radius, items
 ]
 # lone trees (picked 2026-12-19) along the river, either bank by turns, and at the lanes' outer
 # ends: (x, z, kind). The river's are worked out from it in lone_trees().
-LANE_END_TREES = [(132, 304, "oak"), (148, 304, "birch"),
-                  (132, 152, "birch"), (148, 152, "oak")]
+LANE_END_TREES = [(135, 309, "oak"), (150, 303, "birch"),
+                  (141, 144, "birch"), (170, 142, "oak"), (190, 172, "oak"), (118, 186, "birch"), (128, 236, "oak"), (150, 250, "birch")]
 # paths up onto the ridges, for the views (picked 2026-12-19), each ending at a bench
 RIDGE_PATHS = [
     # up the wooded ridge from the haven: north along the flank, a hairpin, back up to a lookout
     # over the whole valley and the clock tower
     # (from the lane's end north along the ridge's foot, then the hairpin: the haven that it once
     # started from is at the forest's heart now, and its brook runs where the old switchback went)
-    ("lookout_path", "The path up to the lookout", [(226, 212), (230, 196), (235, 178), (240, 160), (244, 142), (247, 128),
+    ("lookout_path", "The path up to the lookout", [(226, 212), (236, 212), (242, 203), (242, 192), (239, 178), (240, 160), (244, 142), (247, 128),
                                                     (252, 122), (256, 136), (258, 164), (260, 192)]),
     # along the canyon ridge's top from the gap, either way: the canyon on one side, the valley on the other
     # (from the lane at the gap, x 86: clear of the smithy's and the prospector's ground)
-    ("rim_walk_south", "The canyon rim walk", [(86, 216), (85, 244), (85, 280), (84, 310), (82, 350), (80, 380)]),
-    ("rim_walk_north", "The canyon rim walk north", [(86, 212), (85, 184), (86, 152), (84, 126), (84, 108)]),
+    ("rim_walk_south", "The canyon rim walk", [(86, 214), (85, 244), (85, 280), (84, 310), (82, 350), (80, 380)]),
+    ("rim_walk_north", "The canyon rim walk north", [(86, 214), (85, 184), (86, 152), (84, 126), (84, 108)]),
     # over the lake's outlet, round its east shore, the falls' east side and up Frostpeak's shoulder to the tarn, looking back to the pass
     ("shoulder_path", "The path up to the tarn", [(150, 132), (166, 138), (183, 139), (200, 128), (211, 112), (212, 92), (207, 74), (198, 58), (180, 50), (164, 38),
                                                 (148, 22), (130, 22), (116, 32), (112, 48)]),
@@ -235,8 +219,10 @@ def lone_trees():
         while t < seg:
             x, z = ax + (bx - ax) * t / seg, az + (bz - az) * t / seg
             nx, nz = -(bz - az) / seg, (bx - ax) / seg
+            if 184 < z < 270:  # (the old town's on the west bank: on the far one, all along it)
+                side = 1 if nx > 0 else -1
             p = (round(x + nx * 9 * side, 1), round(z + nz * 9 * side, 1))
-            clear = math.hypot(p[0] - 212, p[1] - 214) > 16 and math.hypot(p[0] - 196, p[1] - 278) > 14 \
+            clear = math.hypot(p[0] - 212, p[1] - 214) > 16 and math.hypot(p[0] - 226, p[1] - 201) > 14 and math.hypot(p[0] - 196, p[1] - 278) > 14 \
                 and math.hypot(p[0] - LAKE[0], p[1] - LAKE[1]) > LAKE[2] + 6
             if clear:
                 out.append((p[0], p[1], "birch" if len(out) % 2 else "oak"))
@@ -277,68 +263,6 @@ def seg_dist(p, a, b):
     t = max(0.0, min(1.0, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)))
     cx, cz = ax + t * vx, az + t * vz
     return math.hypot(px - cx, pz - cz), (cx, cz)
-
-
-def settle(pads):
-    """Pushes the buildings' flats apart and off the lanes and the river until nothing overlaps."""
-    pos = {k: [VILLAGE[k][0], VILLAGE[k][1]] for k in pads}
-    fixed = {"pump", "green"}
-    for _ in range(400):
-        moved = 0.0
-        ids = list(pads)
-        for i, a in enumerate(ids):
-            for b in ids[i + 1:]:
-                if {a, b} & fixed and not ({a, b} <= fixed):
-                    pass
-                need = pads[a] + pads[b] + 1.5
-                dx, dz = pos[b][0] - pos[a][0], pos[b][1] - pos[a][1]
-                d = math.hypot(dx, dz)
-                if d < need and not ({a, b} <= fixed):
-                    if d < 1e-6:
-                        dx, dz, d = 1.0, 0.0, 1.0
-                    push = (need - d) / 2
-                    ux, uz = dx / d, dz / d
-                    if a not in fixed:
-                        pos[a][0] -= ux * push * (2 if b in fixed else 1); pos[a][1] -= uz * push * (2 if b in fixed else 1)
-                    if b not in fixed:
-                        pos[b][0] += ux * push * (2 if a in fixed else 1); pos[b][1] += uz * push * (2 if a in fixed else 1)
-                    moved += push
-        for k in ids:
-            if k in fixed:
-                continue
-            for lane in LANES.values():
-                for a, b in zip(lane, lane[1:]):
-                    d, c = seg_dist(pos[k], a, b)
-                    need = pads[k] + LANE_HALF
-                    if d < need:
-                        ux, uz = (pos[k][0] - c[0]) / max(d, 1e-6), (pos[k][1] - c[1]) / max(d, 1e-6)
-                        pos[k][0] += ux * (need - d); pos[k][1] += uz * (need - d)
-                        moved += need - d
-            for a, b in zip(VILLAGE_RIVER, VILLAGE_RIVER[1:]):
-                d, c = seg_dist(pos[k], a, b)
-                need = pads[k] + 9.0  # (its half width, the vale its banks are eased over, and a margin)
-                if d < need:
-                    ux, uz = (pos[k][0] - c[0]) / max(d, 1e-6), (pos[k][1] - c[1]) / max(d, 1e-6)
-                    pos[k][0] += ux * (need - d); pos[k][1] += uz * (need - d)
-                    moved += need - d
-        if moved < 0.01:
-            break
-    return pos
-
-
-def facing(p, faces):
-    if faces is None:
-        return 0.0
-    if faces == "green":
-        t = GREEN
-    else:
-        best = None
-        for a, b in zip(LANES[faces], LANES[faces][1:]):
-            d, c = seg_dist(p, a, b)
-            if best is None or d < best[0]:
-                best = (d, c)
-        t = best[1]
-    return round(math.degrees(math.atan2(t[0] - p[0], t[1] - p[1])), 1)
 
 
 def moved_falls(hearth, lake_level):
@@ -396,25 +320,34 @@ def main():
     hearth = json.load(open(HEARTH, encoding="utf-8"))
     by_id = {a["id"]: a for a in hearth["anchors"]}
     by_id.update(ADDED)
-    pads = {k: float(by_id[k].get("pad", 4.0)) for k in VILLAGE}
-    pads["green"] = 0.0
-    pos = settle(pads)
+    wrong = old_town.check(RIVER)
+    for line in wrong:
+        print("!", line)
+    if wrong:
+        sys.exit("the town doesn't fit: nothing written")
 
     anchors = []
-    for k, (_, _, faces) in VILLAGE.items():
+    for k, (x, z, yaw) in old_town.PLACES.items():
         a = json.loads(json.dumps(by_id[k]))
         if "yard" in a:
-            fix_yard(k, a["yard"])
-        p = pos[k]
-        a["at"] = w(p)
-        a["yaw"] = facing(p, faces)
+            set_yard(k, a["yard"])
+        a["at"] = w((x, z))
+        a["yaw"] = yaw
         a["area"] = "village"
+        if k in old_town.PADS:
+            a.pop("pad", None)
+            if old_town.PADS[k]:
+                a["pad"] = old_town.PADS[k]
         if k in SPOTS:
             a["spots"] = {**a.get("spots", {}), **SPOTS[k]}
+        if k == "green":  # (the square: what stands on it, and its outline for the paving)
+            a["spots"] = {**a.get("spots", {}), **old_town.SPOTS}
+            a["market"] = {"square": [[round(p[0] - x, 2), round(p[1] - z, 2)] for p in old_town.SQUARE]}
         a.pop("placed", None)
         anchors.append(a)
-        moved = math.hypot(p[0] - VILLAGE[k][0], p[1] - VILLAGE[k][1])
-        print("%-16s at %6.1f %6.1f  yaw %6.1f  pad %4.1f%s" % (k, p[0], p[1], a["yaw"], pads[k], "  (moved %.1f m)" % moved if moved > 0.3 else ""))
+    anchors.append({"area": "village", "id": "market_hall", "type": "market_hall", "name": "The market hall", "at": w(old_town.CENTER), "yaw": 0})
+    for hid, kind, x, z, yaw in old_town.houses():
+        anchors.append({"area": "village", "id": hid, "type": "house_" + kind, "at": w((x, z)), "yaw": round(yaw, 1)})
     for k, (x, z, yaw) in PLACES.items():
         a = dict(by_id[k])
         a["at"] = w((x, z))
@@ -434,12 +367,15 @@ def main():
         "north": round(60 + OFF[1], 2), "south": round(400 + OFF[1], 2),
         # (plans/world-flow.md) ridges and end hills in spurs, hollows and dips, but the village's and
         # the farm's ground as it was; the river's way out
-        "wild": 1.0, "still": [w(GREEN) + [66], w(FIELD[:2]) + [40], w(PLACES["haven"][:2]) + [18]],
+        "wild": 1.0, "still": [w(VILLAGE_AT) + [66], w(GREEN) + [44], w(FIELD[:2]) + [40], w(PLACES["haven"][:2]) + [18]],
         "gorge": {"points": [w(p) for p in GORGE[1:]], "level": 0.6, "half": 5.5},
     }
 
     lake_level = round(floor_at(LAKE[1]) - 0.4, 2)
-    terrain = [
+    # (the town's level ground first: the river's banks are eased down from it)
+    terrain = [{"id": fid, "name": name, "type": "flat", "shape": "polygon", "points": [w(p) for p in pts], "height": h, "soft": soft}
+               for fid, name, pts, h, soft in old_town.FLATS]
+    terrain += [
         {"id": "mining_half", "name": "The canyon", "type": "mining", "shape": "polygon", "points": [w(p) for p in CANYON],
          "canyon": {"floor_y": CANYON_FLOOR, "rough": CANYON_ROUGH,
                     "seams": [w(c) + [ore, n] for c, ore, n in SEAMS], "mesas": [w(m[:2]) + [m[2], m[3]] for m in MESAS], "ramp": [w(p) for p in RAMP],
@@ -449,7 +385,7 @@ def main():
          "lilies": 16, "reeds": 12, "stones": 16, "seed": 31, "weeds": ["eelgrass", "pondweed", "milfoil"]},
         {"id": "river", "name": "The river", "type": "river", "width": 4, "depth": 1.2, "fish": True, "vale": 6,
          "points": [w(p) for p in RIVER], "steps": RIVER_STEPS,
-         "levels": [lake_level] + [round(min(floor_at(RIVER[i][1]), lake_level) - 0.6, 2) for i in RIVER_STEPS]},
+         "levels": [lake_level] + [RIVER_LEVELS.get(i, round(min(floor_at(RIVER[i][1]), lake_level) - 0.6, 2)) for i in RIVER_STEPS]},
         {"id": "mere", "name": "The mere", "type": "pond", "shape": "polygon", "points": shore(MERE_SHORE), "shelf": 7.0,
          "depth": MERE[3], "level": round(floor_at(RIVER[RIVER_STEPS[-1]][1]) - 0.6, 2), "fish": ["perch", "perch", "trout"],
          "lilies": 10, "reeds": 14, "stones": 8, "seed": 33},
@@ -466,27 +402,22 @@ def main():
     terrain += falls
     terrain.append(falls_path)
     roads = [
-        ("pass_road", "The road over the pass", "road", [(184, 476), (180, 446), (166, 400), (150, 330), (140, 300), (140, 230)]),
-        ("lane_west", "The lane to the canyon", "road", LANES["lane_west"] + [(70, 214)]),
-        ("lane_east", "The lane to the Pinewood", "road", LANES["lane_east"] + [(226, 212)]),
-        ("lane_north", "The lane to the lake", "road", LANES["lane_north"]),
-        ("lake_path", "The path to Stillwater", "path", [(140, 150), (144, 138), (150, 132)]),
-        # up the wooded ridge's steep flank (~32 degrees) by a switchback: south along its foot, one
-        # hairpin, then a long traverse back up to the haven (62 m for 6 m: ~10%; straight up was 49%)
-        ("mill_path", "The path to the mill", "path", [(170, 214), (184, 248), (190, 272)]),
+        ("pass_road", "The road over the pass", "road", [(184, 476), (180, 446), (166, 400), (150, 330), (142, 306)]),
+        ("lake_path", "The path to Stillwater", "path", [(148, 150), (149, 140), (150, 132)]),
     ]
     for rid, name, kind, pts in roads:
         terrain.append({"id": rid, "name": name, "type": kind, "points": [w(p) for p in pts]})
+    for rid, (name, width, pts) in old_town.LANES.items():  # (paths: the cart keeps off them)
+        terrain.append({"id": rid, "name": name, "type": "path", "width": width, "points": [w(p) for p in pts]})
     for rid, name, pts in RIDGE_PATHS:
         terrain.append({"id": rid, "name": name, "type": "path", "points": [w(p) for p in pts]})
-    terrain.append({"id": "village_flat", "name": "The village's ground", "type": "flat", "shape": "circle",
-                    "center": w(GREEN), "radius": 58, "height": floor_at(GREEN[1]), "soft": 18})
 
     walkways = []
-    for lid, pts in LANES.items():
-        walkways.append({"area": "village", "id": "walk_" + lid, "type": "walkway", "points": [w(p) for p in [GREEN] + pts[1:]]})
-    ring = [w((GREEN[0] + 18 * math.cos(a), GREEN[1] + 18 * math.sin(a))) for a in [i * math.pi / 8 for i in range(17)]]
-    walkways.append({"area": "village", "id": "walk_green", "type": "walkway", "stroll": True, "points": ring})
+    for wid, pts, stroll in old_town.walkways():
+        line = {"area": "village", "id": wid, "type": "walkway", "points": [w(p) for p in pts]}
+        if stroll:
+            line["stroll"] = True
+        walkways.append(line)
 
     patches = [
         {"area": "pinewood", "biome": "pinewood", "id": "forest", "name": "Pinewood Trees", "shape": "polygon", "stand": True,
@@ -513,7 +444,7 @@ def main():
                         "radius": 1.5, "inner": 0, "count": 1, "spacing": 3, "ground": [], "items": {kind: 1}, "seed": 7300 + i})
 
     areas = [
-        {"id": "village", "type": "village", "at": w(GREEN), "pond": False},  # (a well on the green, no pond)
+        {"id": "village", "type": "village", "at": w(VILLAGE_AT), "pond": False},  # (a well on the green, no pond)
         {"id": "lake", "type": "lake", "at": w(LAKE[:2]), "radius": LAKE[2]},
         {"id": "frostpeak", "type": "frostpeak", "at": w(PEAK[:2]), "radius": PEAK[2]},
         {"id": "goldmeadow", "type": "goldmeadow", "at": w(FIELD[:2]), "radius": FIELD[2]},

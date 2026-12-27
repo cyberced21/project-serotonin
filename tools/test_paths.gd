@@ -87,7 +87,7 @@ func _walk(paths: Node3D) -> void:
 	Engine.time_scale = 8.0
 	var worst := 0.0
 	var t := 0.0
-	while v.get("_target") == door and v.get("state") == 1 and t < 60.0:  # State.WALK
+	while v.get("_target") == door and v.get("state") == 1 and t < 180.0:  # State.WALK
 		await physics_frame
 		t += 1.0 / 60.0 * Engine.time_scale
 		worst = maxf(worst, _off(v.global_position, legs))

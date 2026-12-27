@@ -854,6 +854,9 @@ func _ground(p: Vector3) -> float:
 
 
 func _ground_or_nan(p: Vector3) -> float:
+	var deck := Footbridge.deck_over(get_tree(), p)
+	if not is_nan(deck) and p.y > deck - 0.6:  # (over the bridge; lower, he's swimming under it)
+		return deck
 	return Ground.floor_or_nan(p, _terrain)  # (voxels, the Hollow's floor, or the heightmap)
 
 

@@ -111,11 +111,11 @@ class House:
         return (v * s.rnd.uniform(.97, 1.03), v, v * s.rnd.uniform(.95, 1.03))
 
     # --- walls ---
-    def wall(s, w, holes, at):
+    def wall(s, w, holes, at, uo=0.):
         """A plastered face `w` wide with its openings; at(x, depth, z) puts it in the house."""
         P, col = s.m("Wall", "ot_plaster"), (*s.o["col"], WEAR[s.t])
         k = dict(col=col, uv2=(s.H, s.seed))
-        put = lambda q, uo=0.: P.poly([at(*v) for v in q], uv=[(v[0] + v[1] + uo, v[2]) for v in q], **k)
+        put = lambda q: P.poly([at(*v) for v in q], uv=[(v[0] + v[1] + uo, v[2]) for v in q], **k)
         xs = sorted({0, w, *[v for o in holes for v in (o["x"] - o["w"] / 2, o["x"] + o["w"] / 2)]})
         zs = sorted({0, s.H, *[v for o in holes for v in (o["z"], o["z"] + o["h"])]})
         hit = lambda x, z: any(abs(x - o["x"]) < o["w"] / 2 and o["z"] < z < o["z"] + o["h"] for o in holes)
@@ -362,21 +362,16 @@ class House:
         s.wall(w, o["front"], lambda x, y, z: (x, y, z))
         s.wall(w, o.get("back", []), lambda x, y, z: (w - x, d - y, z))
         P, k = s.m("Wall", "ot_plaster"), dict(col=(*o["col"], WEAR[s.t]), uv2=(H, s.seed))
-        for x, q in ((0, 1), (w, -1)):  # the party walls, up to the ridge
-            p = [(x, d, 0), (x, 0, 0), (x, 0, H), (x, d / 2, H + d / 2 * PITCH), (x, d, H)]
-            P.poly(p[::q], uv=[(v[1] + 20 + x, v[2]) for v in p][::q], **k)
+        # the side walls, up to the ridge: a few windows each, for the end of a row (within a row the
+        # next house hides them)
+        ends = [(s.side(0), lambda x, y, z: (y, d - x, z)), (s.side(1), lambda x, y, z: (w - y, x, z))]
+        for i, (holes, at) in enumerate(ends):
+            s.wall(d, holes, at, 20 + i * w)
+            p = [(0, 0, H), (d, 0, H), (d / 2, 0, H + d / 2 * PITCH)]
+            P.poly([at(*v) for v in p], uv=[(v[0] + 20 + i * w, v[2]) for v in p], **k)
         for op in o["front"]:
             s.surround(op), s.opening(op)
-        # the back's windows, in the front's own space and turned round
-        flip, keep = {}, s.parts
-        s.parts = flip
-        for op in o.get("back", []):
-            s.surround(op), s.opening({**op, "box": None})
-        s.parts = keep
-        for key, m in flip.items():
-            t = s.m(*key)
-            for f_, c, uv, u2, n in zip(m.f, m.c, m.uv, m.uv2, m.n):
-                t.poly([(w - m.v[i][0], d - m.v[i][1], m.v[i][2]) for i in f_], c, uv, u2, n)
+        s.turned(o.get("back", []), lambda x, y, z: (w - x, d - y, z))
         for x, e in ((0, 1), (w, -1)):  # stone corners
             z, i = 0, 0
             while z < H - .25:
@@ -428,6 +423,29 @@ class House:
                 if not any(p < x < q for p, q in doors):
                     s.plant(Vector((x, -.16, .22)), s.wear_rnd.uniform(.18, .32), DRY, 2)
                 x += s.wear_rnd.uniform(.35, 1.1)
+        for holes, at in ends:  # (last: the rest keeps the stones and tiles it had)
+            s.turned(holes, at)
+
+    def side(s, i):
+        """A side wall's windows: one a floor, two on the first."""
+        out, z = [], 0
+        for n, f in enumerate(s.o["floors"]):
+            for x in (2.3, 5.7) if n == 1 else (5.7 if i == 0 else 2.3,):
+                out.append(win(x, z + (1.0 if n == 0 else .88), h=1.4 if f > 2.65 else 1.15))
+            z += f
+        return out
+
+    def turned(s, ops, at):
+        """Windows drawn in the front's own space, put on another face."""
+        flip, keep = {}, s.parts
+        s.parts = flip
+        for op in ops:
+            s.surround(op), s.opening({**op, "box": None})
+        s.parts = keep
+        for key, m in flip.items():
+            t = s.m(*key)
+            for f_, c, uv, u2, n in zip(m.f, m.c, m.uv, m.uv2, m.n):
+                t.poly([at(*m.v[i]) for i in f_], c, uv, u2, n)
 
     def balcony(s, x0, x1, z, iron, ic):
         y = -1.02
@@ -521,6 +539,86 @@ class House:
         return out
 
 
+class Hall(House):
+    """The market hall: open on every side, stone piers under a tiled roof."""
+    def beam(s, a, b, w=.18, h=.22, c=(.42, .29, .19)):
+        W, a, b = s.m("Wood", "ot_wood"), Vector(a), Vector(b)
+        d = (b - a).normalized()
+        side = d.cross(Vector((0, 0, 1)))
+        side = (side.normalized() if side.length > .01 else Vector((1, 0, 0))) * w / 2
+        up = side.cross(d).normalized() * h / 2
+        P = [[p + side * i + up * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for p in (a, b)]
+        L = (b - a).length
+        for i in range(4):
+            j = (i + 1) % 4
+            W.poly([P[0][j], P[0][i], P[1][i], P[1][j]], c, uv=[(0, .2 * j), (0, .2 * i), (L, .2 * i), (L, .2 * j)])
+        W.poly(P[0], c), W.poly(P[1][::-1], c)
+
+    def build(s):
+        w, d, H = s.o["w"], s.o["d"], s.H
+        s.stone(-.35, -.35, -.3, w + .35, d + .35, .12, (.42, .40, .37))
+        y = -.33  # flagstones, in courses
+        while y < d + .3:
+            h, x = min(s.rnd.uniform(.5, .8), d + .33 - y), -.33
+            if d + .33 - y - h < .3:
+                h = d + .33 - y
+            while x < w + .3:
+                b = min(s.rnd.uniform(.5, 1.15), w + .33 - x)
+                if w + .33 - x - b < .3:
+                    b = w + .33 - x
+                v = s.rnd.uniform(.50, .72)
+                s.stone(x + .012, y + .012, .10, x + b - .012, y + h - .012, .145 + s.rnd.uniform(0, .008), (v, v * .95, v * .88), skip="d")
+                x += b
+            y += h
+        xs = [.35 + (w - .7) * i / 4 for i in range(5)]
+        ys = [.35, d - .35]
+        posts = [(x, y) for x in xs for y in ys] + [(xs[0], d / 2), (xs[-1], d / 2)]
+        top = H - .24
+        for x, y in posts:
+            s.stone(x - .34, y - .34, .10, x + .34, y + .34, .48, s.tone(), jit=.012)
+            z = .48
+            while z < top - .3:  # in courses
+                h = min(s.rnd.uniform(.30, .42), top - .16 - z)
+                s.stone(x - .25, y - .25, z + .006, x + .25, y + .25, z + h, s.tone(), jit=.01)
+                z += h
+            s.stone(x - .33, y - .33, z, x + .33, y + .33, top, s.tone(), jit=.008)
+            for e in ((1, 0), (-1, 0), (0, 1), (0, -1)):  # braces up to the beams, but not outward
+                q = (x + e[0] * .75, y + e[1] * .75)
+                if 0 < q[0] < w and 0 < q[1] < d and (e[0] or x in (xs[0], xs[-1])):
+                    s.beam((x + e[0] * .2, y + e[1] * .2, top - .62), (q[0], q[1], top + .02), .12, .14)
+        for y in ys:
+            s.beam((-.1, y, H - .12), (w + .1, y, H - .12), .26, .26)
+        mid = H + d / 2 * PITCH
+        for x in xs:  # the trusses
+            s.beam((x, -.05, H - .12), (x, d + .05, H - .12), .22, .24)
+            s.beam((x, d / 2, H), (x, d / 2, mid - .12), .18, .18)
+            for e in (-1, 1):
+                s.beam((x, d / 2, H + .15), (x, d / 2 + e * d * .24, H + d * .26 * PITCH - .1), .12, .14)
+        P, k = s.m("Wall", "ot_plaster"), dict(col=(*s.o["col"], WEAR[s.t]), uv2=(H + 2, s.seed))
+        for x, q in ((xs[0] - .1, 1), (xs[-1] + .1, -1)):  # the gables, plastered, both faces
+            p = [(x, d, H), (x, 0, H), (x, d / 2, mid - .04)]
+            P.poly(p[::q], uv=[(v[1] + 9 + x, v[2]) for v in p][::q], **k)
+            r = [(x + .08 * q, b, c) for _, b, c in p]
+            P.poly(r[::-q], uv=[(v[1] + 19 + x, v[2]) for v in r][::-q], **k)
+        s.roof()
+        iron, ic = s.m("Iron", "ot_paint"), RUST if s.t == 1 else IRON
+        for x in xs[1:4:2] if s.t == 1 else xs[1:4]:  # lanterns from the tie beams
+            z, y = H - .95, d / 2
+            iron.box(x - .01, y - .01, z + .36, x + .01, y + .01, H - .2, ic)
+            iron.box(x - .13, y - .13, z + .32, x + .13, y + .13, z + .36, ic), iron.box(x - .11, y - .11, z - .02, x + .11, y + .11, z, ic)
+            for a in (-1, 1):
+                for b in (-1, 1):
+                    iron.box(x + a * .1 - .01, y + b * .1 - .01, z, x + a * .1 + .01, y + b * .1 + .01, z + .32, ic, skip="du")
+            s.m("Glass", "WindowGlass").box(x - .08, y - .08, z + .01, x + .08, y + .08, z + .3, skip="du")
+        for i, (x, y) in enumerate((x, y) for x in xs for y in ys):
+            if s.t == 1:
+                if i % 3 == 0:
+                    s.plant(Vector((x + .2, y - .42 if y < 1 else y + .42, .30)), s.wear_rnd.uniform(.18, .28), DRY, 2)
+            elif s.t == 3 or i in (0, 1, 8, 9):
+                s.pot(x, -.62 if y < 1 else d + .62, s.rnd.uniform(.22, .28), RED if i % 4 < 2 else PINK)
+
+
+HOUSES["market_hall"] = dict(kind="hall", w=14.4, d=8.4, floors=[3.5], col=OCHRE, trim=GREEN, front=[])
 GLASS_UV = (0, 0)
 PREVIEW = False
 
@@ -535,12 +633,12 @@ def export(name):
         bpy.data.objects.remove(o, do_unlink=True)
     counts = []
     for t in (1, 2, 3):
-        obs = House(name, HOUSES[name], t).objects()
+        obs = (Hall if HOUSES[name].get("kind") == "hall" else House)(name, HOUSES[name], t).objects()
         counts.append(sum(len(p.vertices) - 2 for o in obs for p in o.data.polygons))
         spec = HOUSES[name]
         e = bpy.data.objects.new("T%d_Smoke" % t, None)
         e.location = (spec["w"] * .24, spec["d"] * -.16, sum(spec["floors"]) + spec["d"] * .34 * PITCH + 1.5)
-        if t > 1:
+        if t > 1 and "kind" not in spec:
             bpy.context.scene.collection.objects.link(e)
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_tangents=False, export_animations=False)

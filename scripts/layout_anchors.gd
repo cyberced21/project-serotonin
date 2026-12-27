@@ -21,6 +21,7 @@ static var _loaded := false
 static var _catalog := {}
 const CATALOG := "res://data/layout/catalog.json"
 const FIXTURE := "res://scripts/fixture.gd"
+const TOWN_HOUSE := "res://scripts/town_house.gd"
 
 
 func _enter_tree() -> void:
@@ -122,7 +123,13 @@ static func make_added(main: Node) -> void:
 		if t.is_empty() or not ResourceLoader.exists(String(t.get("model", ""))):
 			push_warning("LayoutAnchors: no building type %s for anchor %s" % [a["type"], a["id"]])
 			continue
-		var f := (load(FIXTURE) as GDScript).new() as Node3D
+		var house: bool = t.has("eaves")  # (the old town's rows and its market hall: TownHouse)
+		var f := (load(TOWN_HOUSE if house else FIXTURE) as GDScript).new() as Node3D
+		if house:
+			var b: Array = t["box"]
+			f.set("box", Rect2(float(b[0]), float(b[1]), float(b[2]) - float(b[0]), float(b[3]) - float(b[1])))
+			f.set("eaves", float(t["eaves"]))
+			f.add_to_group("town_house")
 		f.name = String(a["id"])
 		f.set("model", load(String(t["model"])))
 		f.set("doors_open", false)
@@ -285,7 +292,12 @@ static func apply_areas(main: Node) -> void:
 				_carry_life(n as Node3D)
 	var player := main.get_node_or_null("Player") as Node3D
 	if player and Maps.current() != Maps.DEFAULT:  # (a fresh world starts by the green, or the map's middle)
-		if WorldMap.has_area(&"village"):
+		var arrive: Variant = find(&"green").get("spots", {}).get("Arrive")
+		if arrive is Array and WorldMap.has_area(&"village"):  # (where the layout says: [x, z, looking] in the green's frame)
+			var at := WorldMap.in_frame(&"green", Vector2(float(arrive[0]), float(arrive[1])))
+			player.position = Vector3(at.x, player.position.y, at.y)
+			player.rotation.y = yaw(&"green") + deg_to_rad(float(arrive[2])) + PI  # (the player looks down -Z)
+		elif WorldMap.has_area(&"village"):
 			_move(player, area_frame(&"village"))
 		else:
 			var mid := Maps.origin() + Vector2(Maps.size()) / 2.0

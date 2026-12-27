@@ -9,6 +9,7 @@ extends SceneTree
 ##   godot --headless --path . -s res://tools/test_valley.gd -- --map=valley --save-root=user://tmp
 ## (No game class names: an -s script compiles before the autoloads exist.)
 
+const GREEN := Vector2(175, 214)  # (the old town's square: tools/valley/old_town.py)
 const OFF := Vector2(-86.0, -210.0)  # (tools/valley/make_layout.py: the design's frame to the world's)
 
 var _fails := 0
@@ -43,6 +44,7 @@ func _run() -> void:
 	_check(is_equal_approx(float(terrain.get("vertex_spacing")), 0.5), "the land has a point every half metre (%s)" % terrain.get("vertex_spacing"))
 	_land()
 	_village()
+	await _town()
 	_canyon()
 	await _water_and_wood()
 	_finish()
@@ -55,7 +57,7 @@ func _h(local: Vector2) -> float:
 
 func _land() -> void:
 	var lake_end := _h(Vector2(150, 140))
-	var green := _h(Vector2(140, 214))
+	var green := _h(GREEN)
 	var fields := _h(Vector2(120, 340))
 	_check(lake_end > green and green > fields, "the floor falls from the lake to the pass (%.1f, %.1f, %.1f)" % [lake_end, green, fields])
 	_check(absf(green - 3.0) < 0.6, "the green is at the village's height (%.2f)" % green)
@@ -108,13 +110,13 @@ func _village() -> void:
 	for path in ["Places/ShepherdsHill", "Village/Fixtures/Dovecote", "Village/Fixtures/RuinedCottage", "Village/Fixtures/EmptyCottage4", "Village/Green/VillagePond"]:
 		var n := main.get_node_or_null(path) as Node3D
 		_check(n == null or not n.visible, "%s is left out" % path)
-	var green := Vector2(140, 214) + OFF
+	var green := GREEN + OFF
 	# the clock tower: the landmark on the green, standing from day one, over every roof
 	var tower := main.get_node_or_null("Village/clock_tower") as Node3D
 	_check(tower != null and tower.visible, "the clock tower stands in the village")
 	if tower:
 		var base := tower.global_position
-		_check(Vector2(base.x, base.z).distance_to(green) < 16.0, "by the green (%.0f m off)" % Vector2(base.x, base.z).distance_to(green))
+		_check(Vector2(base.x, base.z).distance_to(green) < 30.0, "by the square (%.0f m off)" % Vector2(base.x, base.z).distance_to(green))
 		var rise := _top(tower) - base.y
 		var roof := -INF
 		var tallest := ""
@@ -126,7 +128,85 @@ func _village() -> void:
 					tallest = n.name
 		_check(rise > 18.0 and rise > roof * 1.6, "it rises %.1f m, well over the tallest roof (%s, %.1f m)" % [rise, tallest, roof])
 	var at := Vector2(player.global_position.x, player.global_position.z)
-	_check(at.distance_to(green) < 40.0, "you start by the green (%.0f m off)" % at.distance_to(green))
+	_check(at.distance_to(green) < 25.0, "you start by the green (%.0f m off)" % at.distance_to(green))
+
+
+## The old town (plans/old-town.md): rows of houses on level ground with nothing in them, faded till
+## the building nearest them is bettered.
+func _town() -> void:
+	var houses := get_nodes_in_group("town_house")
+	var hall: Node3D = null
+	var rows: Array[Node3D] = []
+	for h: Node3D in houses:
+		if h.name == &"market_hall":
+			hall = h
+		else:
+			rows.append(h)
+	_check(rows.size() >= 20, "rows of houses line the square and the lanes (%d)" % rows.size())
+	_check(hall != null and load("res://scripts/world_map.gd").in_market(Vector2(hall.global_position.x, hall.global_position.z)), "the market hall stands on the square")
+	var uneven := PackedStringArray()
+	for h in rows:
+		var lo := INF
+		var hi := -INF
+		for c in [Vector2(-3, -3.8), Vector2(3, -3.8), Vector2(-3, 4.4), Vector2(3, 4.4)]:
+			var q := h.global_transform * Vector3(c.x, 0, c.y)
+			var y := float(data.call("get_height", q)) - h.global_position.y
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+		if lo < -0.15 or hi > 0.25:
+			uneven.append("%s (%.2f to %.2f m)" % [h.name, lo, hi])
+	_check(uneven.is_empty(), "each stands flat on its ground (%s)" % ", ".join(uneven))
+	var inside := PackedStringArray()
+	var things: Array[Node] = [player]
+	for g in ["prop", "seat", "building"]:
+		things.append_array(get_nodes_in_group(g))
+	var folk: Array[Node] = []
+	for b in get_nodes_in_group("building"):
+		if b.has_node("Villager"):
+			folk.append(b.get_node("Villager"))
+	_check(folk.size() >= 6, "the villagers live in it (%d)" % folk.size())
+	things.append_array(folk)
+	for b in get_nodes_in_group("building"):
+		things.append_array(b.find_children("*", "Marker3D", true, false))
+	for n: Node3D in things:
+		if n.is_visible_in_tree():
+			for h in rows:
+				if h.call("covers", Vector2(n.global_position.x, n.global_position.z)):
+					inside.append("%s in %s" % [n.name, h.name])
+	_check(inside.is_empty(), "nothing stands inside them (%s)" % ", ".join(inside))
+	_check(houses.all(func(h: Node) -> bool: return h.call("state") == 1), "all faded in a new world")
+	var village := root.get_node("Village")
+	var by_baker := rows.filter(func(h: Node) -> bool: return h.get("follows") == &"baker_cottage")
+	_check(not by_baker.is_empty(), "some go by the bakery (%d)" % by_baker.size())
+	village.call("set_tier", &"baker_cottage", 2)
+	await process_frame
+	_check(rows.all(func(h: Node) -> bool: return h.call("state") == (2 if h in by_baker else 1)), "bettering it mends them, and only them")
+	village.call("set_tier", &"baker_cottage", 3)
+	_check(by_baker.all(func(h: Node) -> bool: return h.call("state") == 3), "...and again")
+	village.call("set_tier", &"baker_cottage", 1)
+	var solid := by_baker.is_empty()
+	if not solid:
+		await physics_frame
+		await physics_frame
+		var h := by_baker[0] as Node3D
+		var from := h.global_transform * Vector3(0, 1.5, 9)
+		var hit := h.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, h.global_transform * Vector3(0, 1.5, 0), 1))
+		solid = not hit.is_empty() and h.is_ancestor_of(hit["collider"])
+	_check(solid, "you can't walk through one")
+	# over the stream to the woodcutter: the deck's clear of the banks, and they walk on it
+	var bridge: Node3D = null
+	for b: Node3D in get_nodes_in_group("footbridge"):
+		if b.name == &"Bridge_lane_east":
+			bridge = b
+	_check(bridge != null, "a bridge crosses to the woodcutter's")
+	if bridge:
+		var over := -INF
+		for k in 21:
+			var q: Vector3 = bridge.call("deck_at", k / 20.0)
+			over = maxf(over, float(data.call("get_height", q)) - q.y)
+		_check(over < 0.0, "no ground pokes through its deck (%.2f m)" % over)
+		var mid: Vector3 = bridge.call("deck_at", 0.5)
+		_check(absf(float(folk[0].call("_ground_height", mid)) - mid.y) < 0.1, "villagers cross on it, not under it")
 
 
 func _canyon() -> void:

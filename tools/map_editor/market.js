@@ -61,6 +61,7 @@
 	};
 	/** The lens's outline on the map. */
 	const lens = (g) => {
+		if (g.market && g.market.square) return g.market.square.map((p) => E.anchorToMap(g, p[0], p[1]));  // (the old town's square)
 		const [l] = size(g), pts = [];
 		for (let k = 0; k <= 24; k++) { const x = -l / 2 + (l * k) / 24; pts.push(E.anchorToMap(g, x, -halfAt(g, x))); }
 		for (let k = 24; k >= 0; k--) { const x = -l / 2 + (l * k) / 24; pts.push(E.anchorToMap(g, x, halfAt(g, x))); }
@@ -127,8 +128,10 @@
 		const [l, h] = size(o);
 		const local = (x, z) => E.toLocalFrame(o.at, o.yaw || 0, [x, z]);
 		const [ex, ez] = E.anchorToMap(o, l / 2, 0), [wx, wz] = E.anchorToMap(o, 0, -h);
-		hs.push({ x: ex, z: ez, set: (x, z) => { o.market = { length: E.round(Math.max(20, Math.min(120, Math.abs(local(x, z)[0]) * 2))), half_width: size(o)[1] }; } });
-		hs.push({ x: wx, z: wz, set: (x, z) => { o.market = { length: size(o)[0], half_width: E.round(Math.max(5, Math.min(30, Math.abs(local(x, z)[1])))) }; } });
+		const square = o.market && o.market.square;  // (its corners, instead of its length and width)
+		if (square) square.forEach((p, i) => { const [x, z] = E.anchorToMap(o, p[0], p[1]); hs.push({ x, z, set: (mx, mz) => { square[i] = local(mx, mz).map(E.round); } }); });
+		else hs.push({ x: ex, z: ez, set: (x, z) => { o.market = { length: E.round(Math.max(20, Math.min(120, Math.abs(local(x, z)[0]) * 2))), half_width: size(o)[1] }; } });
+		if (!square) hs.push({ x: wx, z: wz, set: (x, z) => { o.market = { length: size(o)[0], half_width: E.round(Math.max(5, Math.min(30, Math.abs(local(x, z)[1])))) }; } });
 		for (const name in SPOTS) {
 			const [lx, lz, yaw] = spotOf(o, name);
 			const [x, z] = E.anchorToMap(o, lx, lz);
@@ -145,7 +148,8 @@
 			i.onchange = () => { E.commit(); onset(Math.max(min, Math.min(max, Number(i.value)))); E.changed(); };
 			return i;
 		};
-		box.append(E.field("Market (m)", el("span", { class: "row" },
+		if (g.market && g.market.square) box.append(E.field("Market", el("span", {}, "a square: drag its corners")));
+		else box.append(E.field("Market (m)", el("span", { class: "row" },
 			num(l, 20, 120, (v) => { g.market = { length: v, half_width: size(g)[1] }; }), "long,",
 			num(h * 2, 10, 60, (v) => { g.market = { length: size(g)[0], half_width: v / 2 }; }), "across",
 			g.market ? el("button", { title: "Back to 52 × 28 m", onclick: () => { E.commit(); delete g.market; E.changed(); } }, "Reset") : null)));

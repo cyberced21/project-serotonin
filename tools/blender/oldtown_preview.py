@@ -9,7 +9,7 @@ def run(kit, out, W, H, spp, cam):
     ART = os.path.join(kit.ROOT, "art")
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o, do_unlink=True)
-    names = list(kit.HOUSES)
+    names = [n for n in kit.HOUSES if "kind" not in kit.HOUSES[n]]
     rows = [(1, 0), (2, 0), (3, 0)] if cam != "row" else [(3, 0)]
     if cam == "row":
         x = 0
@@ -31,6 +31,12 @@ def run(kit, out, W, H, spp, cam):
                 x += w
             x += 1.2
         look = ((x / 2, -x * .62, 3.2), (x / 2, 0, 4.2), 31)
+    elif cam.startswith("hall"):  # the market hall: "hall3"
+        kit.Hall("market_hall", kit.HOUSES["market_hall"], int(cam[4])).objects()
+        look = ((-10.5, -9.5, 2.2), (0, 3.6, 2.5), 30)
+    elif cam.startswith("end"):  # a house's front and side wall: "enda1"
+        kit.House("house_" + cam[3], kit.HOUSES["house_" + cam[3]], int(cam[4])).objects()
+        look = ((-11, -7, 2.0), (0, 3.4, 3.4), 28)
     else:  # one house up close: "a3"
         n = "house_" + cam[0]
         for o in kit.House(n, kit.HOUSES[n], int(cam[1])).objects():

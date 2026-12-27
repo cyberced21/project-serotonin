@@ -17,6 +17,7 @@ const SPACING := 20.0
 const FIRST := 12.0
 ## Posts stand this far beyond the path's edge.
 const SIDE_GAP := 0.9
+const HOUSE_CLEARANCE := 0.5  # (from the old town's rows: TownHouse)
 ## No two posts closer than this (where stretches meet).
 const MIN_GAP := 12.0
 ## Kept this far from buildings (from their middle) and from gatherable nodes.
@@ -327,6 +328,9 @@ func _fits(p: Vector2, avoid: Array, placed: PackedVector2Array) -> bool:
 			return false
 	for o in avoid:
 		if (o[0] as Vector2).distance_to(p) < float(o[1]):
+			return false
+	for t in get_tree().get_nodes_in_group("town_house"):  # (a lane's houses stand right on it)
+		if t.call("covers", p, HOUSE_CLEARANCE):
 			return false
 	if _terrain and _terrain.data:
 		var h := _terrain.data.get_height(Vector3(p.x, 0, p.y))

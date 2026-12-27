@@ -26,7 +26,7 @@ func _run() -> void:
 		await process_frame
 	var player := get_first_node_in_group("player") as Node3D
 	player.process_mode = Node.PROCESS_MODE_DISABLED
-	player.global_position = Vector3(60, 30, 0)  # out of the way: nobody stops to chat
+	player.global_position = _aside()  # out of the way: nobody stops to chat
 	var village := root.get_node("Village")
 	for b in get_nodes_in_group("building"):
 		village.call("set_tier", b.get("def").get("id"), 3)
@@ -47,7 +47,7 @@ func _run() -> void:
 		if bed:
 			player.global_position = bed.global_position + Vector3.UP * 0.1
 			_check(b.call("has_player"), "%s: standing by the bed is indoors" % name)
-	player.global_position = Vector3(60, 30, 0)
+	player.global_position = _aside()
 
 	# the small hours: in bed, lying down, the door shut
 	await _run_until(3.0, 19.5)
@@ -107,3 +107,9 @@ func _check(ok: bool, what: String) -> void:
 func _finish() -> void:
 	print("test_interiors: %s" % ("PASS" if _fails == 0 else "%d FAILED" % _fails))
 	quit(1 if _fails else 0)
+
+
+## Where the player's put out of the way, far from everyone (they'd stop to talk otherwise): in the
+## valley, out in the fields south of the old town.
+func _aside() -> Vector3:
+	return Vector3(10, 30, 130) if String(load("res://scripts/maps.gd").call("current")) == "valley" else Vector3(60, 30, 0)

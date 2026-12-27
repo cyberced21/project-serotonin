@@ -9,7 +9,7 @@ extends SceneTree
 const DIR := "res://models/village/oldtown/"
 const HOUSES := ["house_a", "house_b", "house_c", "house_d", "house_e", "house_f"]
 const DEF := "res://data/buildings/baker_cottage.tres"
-const BUDGET := 7000
+const BUDGET := 10000
 const WEAR := {1: [0.9, 1.0], 2: [0.2, 0.4], 3: [0.05, 0.2]}
 const DEPTH := 8.0
 

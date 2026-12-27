@@ -101,7 +101,7 @@ const _ROAD_FLAGS := ["village", "reverse", "valley", "pass", "spoke"]
 
 ## Layout line `s` (a road or path) as the terrain generator lays it: {id, kind, title, points,
 ## and ctrl (a fixed line) or from, via, to (a route), with join, join_end, place, drawn_at and the
-## flags it has}.
+## flags it has, and its `width` if it says one}.
 static func road_spec(s: Dictionary) -> Dictionary:
 	var pts: Array[Vector2] = []
 	for q in s.get("points", []):
@@ -124,10 +124,19 @@ static func road_spec(s: Dictionary) -> Dictionary:
 		var drawn: Array = s.get("drawn_at", [])
 		if drawn.size() == 2:
 			spec["drawn_at"] = Vector2(float(drawn[0]), float(drawn[1]))
+	if s.has("width"):  # (a lane as wide as it's drawn: the old town's)
+		spec["width"] = float(s["width"])
 	for k in _ROAD_FLAGS:
 		if s.get(k, false):
 			spec[k] = true
 	return spec
+
+
+## Half road `spec`'s width (m): its own `width`'s, else its kind's.
+static func road_half_width(spec: Dictionary) -> float:
+	if spec.has("width"):
+		return float(spec["width"]) / 2.0
+	return ROAD_HALF_WIDTH if spec["kind"] == &"road" else PATH_HALF_WIDTH
 
 
 ## The creek (plans/world.md): Hearthvale's runs from a spring under the north rim, through the
@@ -348,6 +357,12 @@ static func market_half_width(along: float) -> float:
 ## The market place's length end to end (m): the green anchor's `market` (the town designer's,
 ## plans/town-designer.md) or MARKET_LENGTH.
 static func market_length() -> float:
+	var square := market_square()
+	if not square.is_empty():
+		var far := 0.0
+		for p in square:
+			far = maxf(far, p.length())
+		return far * 2.0
 	return float(LayoutAnchors.find(&"green").get("market", {}).get("length", MARKET_LENGTH))
 
 
@@ -356,10 +371,25 @@ static func market_widest() -> float:
 	return float(LayoutAnchors.find(&"green").get("market", {}).get("half_width", MARKET_HALF_WIDTH))
 
 
+## The market place's outline in the green's frame, where it's a square and not a widening of the
+## street (plans/old-town.md): the green anchor's `market`: {square: [[x, z], ...]}. Empty: the lens.
+static func market_square() -> PackedVector2Array:
+	var green := LayoutAnchors.find(&"green")
+	if not is_same(green, _square_of):
+		_square_of = green
+		_square = PackedVector2Array()
+		for q in green.get("market", {}).get("square", []):
+			_square.append(Vector2(float(q[0]), float(q[1])))
+	return _square
+
+
 ## Whether `p` (world XZ) is on the market place's paving.
 static func in_market(p: Vector2) -> bool:
 	var d := p - village_center()
 	var l := Vector3(d.x, 0.0, d.y).rotated(Vector3.UP, -LayoutAnchors.yaw(&"green"))
+	var square := market_square()
+	if not square.is_empty():
+		return Geometry2D.is_point_in_polygon(Vector2(l.x, l.z), square)
 	return absf(l.z) < market_half_width(l.x)
 
 
@@ -372,6 +402,8 @@ static func haven_pool_center() -> Vector2:
 	return in_frame(&"haven", HAVEN_POOL["offset"])
 
 
+static var _square := PackedVector2Array()
+static var _square_of := {}
 static var _roads: Array[Dictionary] = []
 static var _creek: PackedVector2Array
 static var _areas: Array = []
@@ -427,7 +459,7 @@ static func roads() -> Array[Dictionary]:
 		for spec in written.get_script_constant_map().get("EXTRA", []):
 			var r: Dictionary = spec.duplicate()
 			r["pts"] = PackedVector2Array(laid.get(spec["id"], []))
-			r["half_width"] = ROAD_HALF_WIDTH if spec["kind"] == &"road" else PATH_HALF_WIDTH
+			r["half_width"] = road_half_width(spec)
 			_roads.append(r)
 	return _roads
 
