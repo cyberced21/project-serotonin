@@ -99,11 +99,11 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":3336,
+			"count":4528,
 			"max":[
 				0.20000000298023224,
 				1.2799999713897705,
-				2.153982639312744
+				2.1600000858306885
 			],
 			"min":[
 				-2.2300000190734863,
@@ -115,26 +115,26 @@
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":3336,
+			"count":4528,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":3336,
+			"count":4528,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5123,
-			"count":3336,
+			"count":4528,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":4,
 			"componentType":5123,
-			"count":5004,
+			"count":6792,
 			"type":"SCALAR"
 		},
 		{
@@ -182,68 +182,68 @@
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":40032,
+			"byteLength":54336,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":40032,
-			"byteOffset":40032,
+			"byteLength":54336,
+			"byteOffset":54336,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":26688,
-			"byteOffset":80064,
+			"byteLength":36224,
+			"byteOffset":108672,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":26688,
-			"byteOffset":106752,
+			"byteLength":36224,
+			"byteOffset":144896,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":10008,
-			"byteOffset":133440,
+			"byteLength":13584,
+			"byteOffset":181120,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":2304,
-			"byteOffset":143448,
+			"byteOffset":194704,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2304,
-			"byteOffset":145752,
+			"byteOffset":197008,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1536,
-			"byteOffset":148056,
+			"byteOffset":199312,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1536,
-			"byteOffset":149592,
+			"byteOffset":200848,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":576,
-			"byteOffset":151128,
+			"byteOffset":202384,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":151704,
+			"byteLength":202960,
 			"uri":"town_stall_pots_in.bin"
 		}
 	]

@@ -591,6 +591,11 @@ void fragment() {
 		albedo *= 1.0 + caustic(w_vertex.xz / caustic_size, water_time) * caustic_strength * fade;
 	}
 
+	// What the indirect light (SDFGI) sees of the ground, which it draws with a flat projection: grass this
+	// bright throws back light so green that off-white walls in the shade turned lime.
+	if (PROJECTION_MATRIX[3][3] > 0.5) {
+		albedo = mix(vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))), albedo, 0.35);
+	}
 	ALBEDO = albedo;
 	ROUGHNESS = 1.0;
 }

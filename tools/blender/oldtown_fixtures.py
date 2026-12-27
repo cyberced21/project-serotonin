@@ -36,14 +36,18 @@ class Loose(ob.Shell):
     def lathe(s, piece, mat, x, y, z, prof, col, n=12, phase=0.):
         """A turned shape: prof [(radius, height)] from its foot up."""
         M, run = s.m(piece, mat), 0.
-        for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
+        flat = [Vector((z1 - z0, r0 - r1)).normalized() for (r0, z0), (r1, z1) in zip(prof, prof[1:])]
+        round_ = lambda k, j: (flat[k] + flat[j]).normalized() if 0 <= j < len(flat) and flat[k].dot(flat[j]) > .5 else flat[k]
+        for k, ((r0, z0), (r1, z1)) in enumerate(zip(prof, prof[1:])):
+            n0, n1 = round_(k, k - 1), round_(k, k + 1)  # (round but for its edges)
             L = math.hypot(r1 - r0, z1 - z0)
             for i in range(n):
                 a, b = math.tau * i / n + phase, math.tau * (i + 1) / n + phase
-                q = [(r0, z0, a, run), (r0, z0, b, run), (r1, z1, b, run + L), (r1, z1, a, run + L)]
+                q = [(r0, z0, a, run, n0), (r0, z0, b, run, n0), (r1, z1, b, run + L, n1), (r1, z1, a, run + L, n1)]
                 q = [p for j, p in enumerate(q) if not (p[0] < 1e-4 and j in (1, 2))]
                 rr = max(r0, r1)
-                M.poly([(x + r * math.cos(t), y + r * math.sin(t), z + h) for r, h, t, _ in q], col, [(t * rr, u) for _, _, t, u in q])
+                M.poly([(x + r * math.cos(t), y + r * math.sin(t), z + h) for r, h, t, _, _ in q], col, [(t * rr, u) for _, _, t, u, _ in q],
+                       n=[(m[0] * math.cos(t), m[0] * math.sin(t), m[1]) for _, _, t, _, m in q])
             run += L
 
     def log(s, a, b, r, col=DARK, end=(.95, .74, .52), n=9, piece="Wood"):
@@ -213,9 +217,9 @@ def barn(tag, t):
 
     def more(s):
         y, col = -7.22, OAK if t > 1 else GREY
-        planks(s, -.6, 4.0, .6, 5.0, y - .07, col)  # the loft's hatch and its hoist
-        s.stone(-.75, y - .12, 3.86, .75, y + .02, 4.0, s.tone()), s.stone(-.75, y - .1, 5.0, .75, y + .02, 5.14, s.tone())
-        s.beam((0, y + .3, 5.3), (0, y - .9, 5.3), .13, .15, DARK)
+        planks(s, -.6, 3.95, .6, 4.6, y - .07, col)  # the loft's hatch and its hoist
+        s.stone(-.75, y - .12, 3.81, .75, y + .02, 3.95, s.tone()), s.stone(-.75, y - .1, 4.6, .75, y + .02, 4.73, s.tone())
+        s.beam((0, y + .3, 4.84), (0, y - .9, 4.84), .13, .15, DARK)
         if t == 1:
             planks(s, -1.4, .05, -.42, 2.6, y - .12, GREY)  # one leaf shut, the other fallen
             planks(s, 0, 0, 1.0, 2.5, 0, GREY, Matrix.Translation((1.7, y - .55, .03)) @ Matrix.Rotation(.35, 4, "Z") @ Matrix.Rotation(1.52, 4, "X"))
@@ -820,7 +824,8 @@ def heap(s, x, y, z, w, d, col, r=.055, n=14, piece="Goods"):
             for j in range(ny - layer):
                 px, py = x + (i - (nx - layer - 1) / 2) * 2 * r, y + (j - (ny - layer - 1) / 2) * 2 * r
                 c = tuple(k * v for k, v in zip(col, s.tone(.2)))
-                s.lathe(piece, "ot_paint", px + s.rnd.uniform(-.008, .008), py, z + .09 + layer * r * 1.5, [(0, 0), (r * .75, r * .25), (r, r), (r * .72, r * 1.75), (0, r * 1.9)], c, 7, s.rnd.uniform(0, 6))
+                s.lathe(piece, "ot_paint", px + s.rnd.uniform(-.008, .008), py, z + .09 + layer * r * 1.5, [(0, 0), (r * .62, r * .12), (r * .95, r * .6), (r, r), (r * .84, r * 1.5), (r * .45, r * 1.82), (0, r * 1.88)] if r > .07 else
+                        [(0, 0), (r * .8, r * .3), (r, r), (r * .74, r * 1.68), (0, r * 1.88)], c, 11 if r > .07 else 8, s.rnd.uniform(0, 6))
 
 
 APPLE, LEMON, CABBAGE, ORANGE, AUBERGINE, ONION = (.48, .035, .025), (.72, .50, .05), (.13, .27, .06), (.68, .20, .025), (.10, .02, .07), (.55, .30, .12)
@@ -853,10 +858,11 @@ def goods_cloth(s, k, w):
         for j in range(2 if i % 3 else 1):
             M = s.m("Goods", "ot_paint")
             c, r, z = cs[(i + j * 2) % 6], .085, .99 + j * .15
-            v = [[(x + r * math.cos(math.tau * q / 10), y, z + r * math.sin(math.tau * q / 10)) for q in range(10)] for y in (-.42, .2)]
-            for q in range(10):
-                p = (q + 1) % 10
-                M.poly([v[0][q], v[0][p], v[1][p], v[1][q]][::-1], c)
+            v = [[(x + r * math.cos(math.tau * q / 14), y, z + r * math.sin(math.tau * q / 14)) for q in range(14)] for y in (-.42, .2)]
+            N = [(math.cos(math.tau * q / 14), 0, math.sin(math.tau * q / 14)) for q in range(14)]
+            for q in range(14):
+                p = (q + 1) % 14
+                M.poly([v[0][q], v[0][p], v[1][p], v[1][q]][::-1], c, n=[N[q], N[p], N[p], N[q]][::-1])
             M.poly(v[0], tuple(b * .7 for b in c)), M.poly(v[1][::-1], tuple(b * .7 for b in c))
     cloth_front(s, w, cs[1])
     for i in range(4):  # lengths hung at the back
@@ -877,9 +883,9 @@ def goods_pots(s, k, w):
     n = int(w / .36)
     for i in range(n):
         for y in (-.28, .06):
-            s.lathe("Goods", "ot_paint", -w / 2 + .2 + i * (w - .4) / (n - 1), y, .9, shapes[(i + (y > 0)) % 3], cs[(i * 2 + (y > 0)) % 5], 12)
+            s.lathe("Goods", "ot_paint", -w / 2 + .2 + i * (w - .4) / (n - 1), y, .9, shapes[(i + (y > 0)) % 3], cs[(i * 2 + (y > 0)) % 5], 16)
     for i, (x, r) in enumerate(((-w / 2 + .3, .24), (-w / 2 + .85, .18), (w / 2 - .35, .22))):
-        s.lathe("Goods", "ot_paint", x, -.92, 0, [(r * .6, 0), (r, r * 1.1), (r * .95, r * 1.9), (r * .55, r * 2.6), (r * .7, r * 2.8), (r * .55, r * 2.8)], cs[i % 2], 14)
+        s.lathe("Goods", "ot_paint", x, -.92, 0, [(r * .6, 0), (r, r * 1.1), (r * .95, r * 1.9), (r * .55, r * 2.6), (r * .7, r * 2.8), (r * .55, r * 2.8)], cs[i % 2], 20)
 
 
 def goods_flowers(s, k, w):
@@ -899,13 +905,14 @@ def goods_fish(s, k, w):
         s.m("Wood", "ot_wood").box(x - w / 4 + .05, -.42, .9, x + w / 4 - .05, .2, .95, OAK)
         for i in range(max(3, int(w / 2 / .2))):
             cx, c = x - w / 4 + .16 + i * .19, s.rnd.choice(((.34, .38, .40), (.42, .40, .34), (.40, .22, .17)))
-            M, n = s.m("Goods", "ot_paint"), 6
+            M, n = s.m("Goods", "ot_paint"), 8
             pr = [(-.24, .012, .0), (-.19, .05, .0), (-.05, .062, .0), (.08, .04, .0), (.17, .012, .0), (.25, .055, .0)]
             for (y0, r0, _), (y1, r1, _) in zip(pr, pr[1:]):
                 for j in range(n):
                     a, b = math.tau * j / n, math.tau * (j + 1) / n
                     f = lambda y, r, q: (cx + r * math.cos(q), -.11 + y, .985 + r * .55 * math.sin(q))
-                    M.poly([f(y0, r0, a), f(y1, r1, a), f(y1, r1, b), f(y0, r0, b)], tuple(v * (1.25 if math.sin(a) < 0 else .8) for v in c))
+                    M.poly([f(y0, r0, a), f(y1, r1, a), f(y1, r1, b), f(y0, r0, b)], tuple(v * (1.25 if math.sin(a) < 0 else .8) for v in c),
+                           n=[Vector((math.cos(q), 0, math.sin(q) * 1.6)).normalized()[:] for q in (a, a, b, b)])
     kb.prop(k, "Barrel", w / 2 - .3, .75), kb.prop(k, "Bucket_Wooden_1", -w / 2 + .3, -.85)
 
 

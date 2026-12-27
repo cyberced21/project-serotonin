@@ -554,8 +554,8 @@ class House:
                         uv2.data[li].uv = u2
                     if ca:
                         ca.data[li].color = c
-            if mat == "ot_plants":
-                me.normals_split_custom_set([v for n in m.n for v in n])
+            if mat == "ot_plants" or any(m.n):  # (plants and turned things; the rest is flat)
+                me.normals_split_custom_set([v for n, p in zip(m.n, me.polygons) for v in (n or [tuple(p.normal)] * len(p.vertices))])
             if mat != "WindowGlass" or PREVIEW:  # (no material: Building paints it, and lights it at night)
                 me.materials.append(material(mat))
             ob = bpy.data.objects.new(name, me)

@@ -525,15 +525,15 @@
 		{
 			"bufferView":23,
 			"componentType":5126,
-			"count":1440,
+			"count":1920,
 			"max":[
 				0.1720000058412552,
-				1.0145314931869507,
+				1.0190999507904053,
 				1.350000023841858
 			],
 			"min":[
 				-2.1519999504089355,
-				0.9554685354232788,
+				0.9509000182151794,
 				0.8600000143051147
 			],
 			"type":"VEC3"
@@ -541,26 +541,26 @@
 		{
 			"bufferView":24,
 			"componentType":5126,
-			"count":1440,
+			"count":1920,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":25,
 			"componentType":5126,
-			"count":1440,
+			"count":1920,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":26,
 			"componentType":5123,
-			"count":1440,
+			"count":1920,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":27,
 			"componentType":5123,
-			"count":2160,
+			"count":2880,
 			"type":"SCALAR"
 		},
 		{
@@ -746,62 +746,62 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":17280,
+			"byteLength":23040,
 			"byteOffset":93084,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":17280,
-			"byteOffset":110364,
+			"byteLength":23040,
+			"byteOffset":116124,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":11520,
-			"byteOffset":127644,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":11520,
+			"byteLength":15360,
 			"byteOffset":139164,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":4320,
-			"byteOffset":150684,
+			"byteLength":15360,
+			"byteOffset":154524,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":5760,
+			"byteOffset":169884,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":2880,
-			"byteOffset":155004,
+			"byteOffset":175644,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2880,
-			"byteOffset":157884,
+			"byteOffset":178524,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1920,
-			"byteOffset":160764,
+			"byteOffset":181404,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1920,
-			"byteOffset":162684,
+			"byteOffset":183324,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":720,
-			"byteOffset":164604,
+			"byteOffset":185244,
 			"target":34963
 		}
 	],
@@ -813,7 +813,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":165324,
+			"byteLength":185964,
 			"uri":"town_stall_fish_in.bin"
 		}
 	]
