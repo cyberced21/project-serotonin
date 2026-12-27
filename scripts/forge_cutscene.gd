@@ -156,7 +156,9 @@ func _begin() -> void:
 	var from := _player.global_position
 	var across := _anvil - from
 	across.y = 0.0
-	_greta.script_place(_anvil + across.normalized() * 0.7, _anvil)
+	var mark := _anvil + across.normalized() * 0.7
+	mark.y = _greta.building.global_position.y  # (the smithy's floor, not the top of the anvil)
+	_greta.script_place(mark, _anvil)
 	_greta.script_pose(&"ArmL", -0.8, -0.1)
 	_greta.script_pose(&"ArmR", -0.9, 0.05)
 	_player.call("face_point", _anvil + Vector3.UP * 0.15, 1.1)

@@ -31,14 +31,44 @@ PEOPLE = {
     "rosa": dict(sex="f", macro=dict(gender=.03, age=.63, muscle=.42, weight=.74, proportions=.5, height=.40, cupsize=.62, firmness=.5),
         face={"head/head-round": .5, "cheek/*-cheek-volume-incr": .6, "mouth/mouth-angles-up": 1., "mouth/mouth-dimples-in": .4,
               "nose/nose-point-up": .3, "nose/nose-scale-horiz-incr": .15, "chin/chin-height-decr": .25, "eyes/*-eye-height2-incr": .25},
-        skin=F, warm=(228, 165, 132), hair="ponytail01", bun=True, hair_col=(.12, .055, .03), brows="eyebrow009", eyes="brownlight",
+        skin=F, warm=(228, 165, 132), hair="ponytail01", bun=True, hair_col=(.12, .055, .03), brows="eyebrow009", eyes="brownlight", low=True,
         shoes="toigo_mj_cloth_shoes", shoe_col=(.10, .05, .028)),
     # Bram, the woodcutter: big, a full brown beard, a green wool cap and a waistcoat
     "bram": dict(sex="m", macro=dict(gender=.97, age=.62, muscle=.80, weight=.66, proportions=.6, height=.66, cupsize=.5, firmness=.5),
         face={"head/head-square": .35, "nose/nose-scale-horiz-incr": .45, "nose/nose-volume-incr": .3, "cheek/*-cheek-volume-incr": .3,
               "mouth/mouth-angles-up": .8, "eyes/*-eye-height2-incr": .15, "forehead/forehead-scale-vert-decr": .2},
-        skin=M, warm=(214, 148, 116), hair="short02", hair_col=(.20, .095, .04), brows="eyebrow009", eyes="green", beard=1.,
+        skin=M, warm=(214, 148, 116), hair="short02", hair_col=(.20, .095, .04), brows="eyebrow009", eyes="green", beard="full", hat=.055,
         shoes="culturalibre_male_boots", shoe_col=(.13, .075, .04)),
+    # Mayor Hartwell: portly and pleased, plum tailcoat, gold sash, a tall hat and a grey moustache
+    "hartwell": dict(sex="m", macro=dict(gender=.95, age=.76, muscle=.42, weight=.80, proportions=.42, height=.52, cupsize=.5, firmness=.5),
+        face={"head/head-round": .45, "cheek/*-cheek-volume-incr": .55, "nose/nose-volume-incr": .5, "nose/nose-scale-horiz-incr": .3, "mouth/mouth-angles-up": .8,
+              "chin/chin-height-decr": .2, "eyes/*-eye-height2-incr": .1},
+        skin=M, warm=(224, 146, 122), hair="short04", hair_col=(.36, .34, .32), brows="eyebrow009", eyes="blue", beard="moustache", hat=.052,
+        shoes="toigo_ankle_boots_male", shoe_col=(.035, .028, .026)),
+    # Ollie, the fisher: young, long and lean, blue overalls and a wide straw hat
+    "ollie": dict(sex="m", macro=dict(gender=.90, age=.50, muscle=.52, weight=.40, proportions=.62, height=.63, cupsize=.5, firmness=.5),
+        face={"head/head-oval": .3, "nose/nose-scale-vert-incr": .2, "nose/nose-point-up": .25, "mouth/mouth-angles-up": 1., "mouth/mouth-scale-horiz-incr": .25,
+              "ears/*-ear-wing-incr": .5, "eyes/*-eye-height2-incr": .25},
+        skin="young_caucasian_male", warm=(216, 148, 112), hair="short02", hair_col=(.36, .20, .075), brows="eyebrow009", eyes="blue", hat=.048,
+        shoes="culturalibre_male_boots", shoe_col=(.12, .075, .04)),
+    # Edda, the prospector: wiry, weathered, a greying braid under a leather helmet with a lamp
+    "edda": dict(sex="f", macro=dict(gender=.10, age=.84, muscle=.60, weight=.42, proportions=.5, height=.46, cupsize=.40, firmness=.4),
+        face={"head/head-diamond": .3, "cheek/*-cheek-bones-incr": .55, "nose/nose-hump-incr": .45, "nose/nose-scale-vert-incr": .15, "mouth/mouth-angles-up": .7,
+              "chin/chin-prominent-incr": .25, "eyes/*-eye-height2-incr": .1},
+        skin="old_caucasian_female", warm=(200, 134, 100), hair="braid01", hair_col=(.27, .23, .19), brows="eyebrow009", eyes="grey", hat=.050,
+        shoes="culturalibre_male_boots", shoe_col=(.085, .05, .032)),
+    # Maud, who keeps the tavern: broad and merry, sleeves up, a cloth over her shoulder
+    "maud": dict(sex="f", macro=dict(gender=.08, age=.68, muscle=.62, weight=.70, proportions=.5, height=.58, cupsize=.60, firmness=.45),
+        face={"head/head-square": .25, "head/head-round": .2, "cheek/*-cheek-volume-incr": .45, "mouth/mouth-angles-up": 1., "mouth/mouth-scale-horiz-incr": .3,
+              "nose/nose-volume-incr": .25, "eyes/*-eye-height2-incr": .2},
+        skin=F, warm=(226, 152, 122), hair="ponytail01", bun=True, hair_col=(.15, .05, .03), brows="eyebrow009", eyes="bluegreen", low=True,
+        shoes="toigo_mj_cloth_shoes", shoe_col=(.07, .04, .026)),
+    # Old Rowan, the shepherd: thin and stooped, white hair and a long white beard, a fleece over his tunic
+    "rowan": dict(sex="m", macro=dict(gender=.92, age=.95, muscle=.42, weight=.42, proportions=.5, height=.54, cupsize=.5, firmness=.5),
+        face={"head/head-oval": .3, "nose/nose-volume-incr": .3, "nose/nose-hump-incr": .3, "mouth/mouth-angles-up": .7, "cheek/*-cheek-bones-incr": .3,
+              "eyes/*-eye-height2-incr": .05},
+        skin="old_caucasian_male", warm=(214, 150, 122), hair="short04", hair_col=(.60, .57, .52), brows="eyebrow009", eyes="lightblue", beard="long", brow=1.1,
+        shoes="culturalibre_male_boots", shoe_col=(.10, .06, .036)),
 }
 SOFT = {"eyes/*-eye-scale-incr": .55, "nose/nose-scale-vert-decr": .2, "mouth/mouth-scale-horiz-incr": .2, "cheek/*-cheek-volume-incr": .25}
 HEAD, HAND = 1.10, 1.06
@@ -259,17 +289,24 @@ class Person:
                 o.modifiers.remove(md)
         return o
 
-    def thin(s, o, target):
-        """Fewer triangles, the same shape."""
+    def thin(s, o, target, keep=None):
+        """Fewer triangles, the same shape (and the points in `keep` mostly where they are)."""
         n = tris(o)
         if n > target:
             d = o.modifiers.new("thin", "DECIMATE")
             d.ratio = target / n
             d.use_collapse_triangulate = True
+            if keep:
+                g = o.vertex_groups.new(name="_thin")
+                for v in o.data.vertices:
+                    g.add([v.index], .25 if v.index in keep else 1., "REPLACE")
+                d.vertex_group = "_thin"
             only(o)
             while o.modifiers[0].name != d.name:
                 bpy.ops.object.modifier_move_up(modifier=d.name)
             bpy.ops.object.modifier_apply(modifier=d.name)
+            if keep:
+                o.vertex_groups.remove(o.vertex_groups["_thin"])
         return o
 
     # --- clothes, cut from the helper shapes round the body
@@ -324,7 +361,22 @@ class Person:
                 for n, w in weights(v.co).items():
                     if w > .001:
                         o.vertex_groups[n].add([v.index], w, "REPLACE")
-        s.thin(o, budget)
+        n = {}  # (the hem's own points: run smooth, and kept when the rest is thinned)
+        for e in me.edges:
+            n[e.key] = 0
+        for p in me.polygons:
+            for k in p.edge_keys:
+                n[k] += 1
+        beside = {}
+        for (a, b), k in n.items():
+            if k == 1:
+                beside.setdefault(a, []).append(b)
+                beside.setdefault(b, []).append(a)
+        for _ in range(4):
+            at = {i: sum((me.vertices[j].co for j in q), Vector()) / 2 for i, q in beside.items() if len(q) == 2}
+            for i, c in at.items():
+                me.vertices[i].co = me.vertices[i].co.lerp(c, .5)
+        s.thin(o, budget, set(beside))
         if thick:  # a turned hem, not a second layer inside
             q = o.modifiers.new("hem", "SOLIDIFY")
             q.thickness, q.offset, q.use_rim_only = thick, -1, True
@@ -415,14 +467,12 @@ class Person:
                     .028, 160, fold=0, sub=4, where=lambda c, sx=sx: s.torso(c) and abs(c.x - sx * .088) < .07)
         s.belt()
         s.piece("neckerchief", "body", [lambda c: c.z - (neck - .030 - .18 * max(0, -c.y)), lambda c: neck + .028 - c.z], s.cloth_mat("scarf", (.36, .07, .05), .9, 600),
-                .027, 700, fold=.006, fscale=(25, 25, 30), where=lambda c: abs(c.x) < .12 and s.torso(c))
+                .027, 850, sub=1, fold=.006, fscale=(25, 25, 30), where=lambda c: abs(c.x) < .12 and s.torso(c))
 
-    def dress_rosa(s):
-        linen = s.cloth_mat("linen", (.74, .68, .57), .9, 700, .05)
-        wool = s.cloth_mat("skirt", (.30, .085, .065), .92, 500)
-        white = s.cloth_mat("apron", (.80, .76, .68), .9, 650, .05, .25)
+    def gown(s, linen, wool, white, sash, vest_mat, stock, split=.014, width=.125, cuff=.66, scoop=1.25):
+        """A long skirt, an apron over it, a sleeveless bodice over a linen shirt."""
         waist, neck, stop, knee, ank = s.waist, s.neck, s.stop, s.knee, s.ank
-        s.shirt(linen, .66, 1.25)
+        s.shirt(linen, cuff, scoop)
 
         def pleat(c):
             k = max(0, min(1, (stop - c.z) / (stop - ank)))
@@ -435,15 +485,20 @@ class Person:
         hang = s.skirt_weights(.93, .11)
         s.piece("skirt", "helper-skirt", [], wool, .012, 2600, shape=pleat, fold=.005, soft=2, weights=hang)
         s.piece("yoke", "helper-tights", [lambda c: c.z - (stop - .04), lambda c: waist + .03 - c.z], wool, .022, 350, fold=.003, soft=2, where=s.torso)
-        aw = lambda c: min(.125 + .12 * max(0, waist - c.z) - abs(c.x), -.02 - c.y)
+        aw = lambda c: min(width + .12 * max(0, waist - c.z) - abs(c.x), -.02 - c.y)
         s.piece("apron", "helper-skirt", [aw, lambda c: c.z - (knee - .13)], white, .036, 1100, shape=pleat, fold=.004, soft=2, weights=hang)
-        s.piece("apron_yoke", "helper-tights", [aw, lambda c: c.z - (stop - .08), lambda c: waist + .03 - c.z], white, .044, 260, fold=.002, soft=3, where=s.torso)
-        s.piece("sash", "helper-tights", [lambda c: c.z - (waist - .01), lambda c: waist + .032 - c.z], s.cloth_mat("sash", (.62, .57, .48), .9, 650, .05, .25),
-                .050, 300, fold=.003, soft=2, where=s.torso)
-        s.piece("stockings", "helper-tights", [lambda c: knee - .06 - c.z, lambda c: c.z - (ank - .022)], s.cloth_mat("stock", (.55, .5, .42)), .003, 350, fold=0, thick=0, sub=1, where=s.torso)
+        s.piece("apron_yoke", "helper-tights", [aw, lambda c: c.z - (stop - .08), lambda c: waist + .03 - c.z], white, .050, 260, fold=.002, soft=3, where=s.torso)
+        s.piece("sash", "helper-tights", [lambda c: c.z - (waist - .01), lambda c: waist + .032 - c.z], sash,
+                .056, 300, fold=.003, soft=2, where=s.torso)
+        s.piece("stockings", "helper-tights", [lambda c: ank + .17 - c.z, lambda c: c.z - (ank - .022)], stock, .003, 350, fold=0, thick=0, sub=1, where=s.torso)
         vest = lambda c: neck - .10 - c.z if c.y > 0 else neck - .085 - .22 * max(0, .10 - abs(c.x)) - c.z
         s.piece("bodice", "helper-tights", [lambda c: c.z - waist, vest, lambda c: s.sh * .86 - abs(c.x), lambda c: neck - .012 - c.z,
-                lambda c: abs(c.x) - .014 - .06 * max(0, c.z - waist - .05) if c.y < 0 else 1.], s.cloth_mat("bodice", (.10, .13, .085), .9, 500), .034, 900, fold=.003, soft=2, where=s.torso)
+                lambda c: abs(c.x) - split - .06 * max(0, c.z - waist - .05) if split and c.y < 0 else 1.], vest_mat, .034, 900, fold=.003, soft=2, where=s.torso)
+
+    def dress_rosa(s):
+        m = s.cloth_mat
+        s.gown(m("linen", (.74, .68, .57), .9, 700, .05), m("skirt", (.30, .085, .065), .92, 500), m("apron", (.80, .76, .68), .9, 650, .05, .25),
+               m("sash", (.62, .57, .48), .9, 650, .05, .25), m("bodice", (.10, .13, .085), .9, 500), m("stock", (.55, .5, .42)))
         head = [s.full[i] for i in s.skin_ids if s.full[i].z > s.headz + .08]
         hy, ey = min(c.y for c in head), (min(c.y for c in head) + max(c.y for c in head)) / 2
         s.piece("kerchief", "body", [lambda c: (c.y - (hy + .052)) - .55 * (s.top - c.z), lambda c: c.z - (s.top - .15), lambda c: ey + .075 - c.y],
@@ -470,12 +525,150 @@ class Person:
         s.piece("cap", "body", [brim], green(1.), .020, 700, fold=.004, soft=2, shape=crown, where=lambda c: c.z > s.top - .16)
         s.piece("cap_fold", "body", [brim, lambda c: .036 - brim(c)], green(.8), .029, 420, fold=.003, thick=.010, soft=2, where=lambda c: c.z > s.top - .19)
 
+    def braces(s, mat, x=.088, w=.017, front=None):
+        """Straps over the shoulders, down to the waist behind and to `front` before."""
+        front = s.waist if front is None else front
+        for sx in (-1, 1):
+            s.piece("strap" + str(sx), "helper-tights", [lambda c, sx=sx: w - abs(c.x - sx * x), lambda c: c.z - (front if c.y < .0 else s.waist)], mat,
+                    .028, 200, fold=0, sub=4, where=lambda c, sx=sx: s.torso(c) and abs(c.x - sx * x) < .07)
+
+    def lathe(s, name, prof, mat, z0, tilt=0., n=28, room=.013, back=0.):
+        """A hat turned round the head: `prof` is (how many times the head's girth at `z0`, height above it)."""
+        ring = [s.full[i] for i in s.skin_ids if abs(s.full[i].z - z0) < .012 and abs(s.full[i].x) < s.sh * .8]
+        rx = max(c.x for c in ring) + room
+        y0, y1 = min(c.y for c in ring) - room, max(c.y for c in ring) + room
+        cy, ry = (y0 + y1) / 2, (y1 - y0) / 2
+        V, Q, U = [], [], []
+        turn = Matrix.Rotation(tilt, 3, "X")
+        for i, (k, dz) in enumerate(prof):
+            for j in range(n + 1):
+                a = j / n * math.tau
+                q = Vector((math.cos(a), math.sin(a), 0))
+                wob = noise.noise(q * 1.7 + Vector((i * .1, 5, 3))) * .006 * max(0, k - .9)
+                c = Vector((rx * k * q.x, ry * k * q.y, dz + wob * 2))
+                V.append(Vector((0, cy + back, z0)) + turn @ c)
+                U.append((j / n, i / len(prof)))
+        for i in range(len(prof) - 1):
+            for j in range(n):
+                a = i * (n + 1) + j
+                Q.append((a, a + 1, a + n + 2, a + n + 1))
+        o = s.shell(name, V, Q, U, [[("head", 1.)]] * len(V))
+        s.alpha.remove(o)
+        o.data.materials.append(mat)
+        s.cloth.append(o)
+        return o
+
+    def dress_hartwell(s):
+        m = s.cloth_mat
+        waist, neck, stop, chest = s.waist, s.neck, s.stop, s.chest
+        coat = m("coat", (.115, .035, .055), .8, 520, .08, .25)
+        gold = m("sash", (.55, .33, .06), .55, 400, .08, .2)
+        s.shirt(coat, .95, 0.)
+        s.trousers(m("breeches", (.06, .055, .06), .9, 500, .1, .3), .10)
+        s.piece("waistcoat", "helper-tights", [lambda c: .085 - abs(c.x) if c.y < 0 else -1., lambda c: c.z - (waist - .05), lambda c: neck - .015 - c.z],
+                m("waistcoat", (.50, .42, .28), .75, 500, .08, .2), .026, 500, fold=.002, soft=2, where=s.torso)
+        s.piece("coat_front", "helper-tights", [lambda c: c.z - (waist - .04), lambda c: neck + .004 - c.z, lambda c: s.sh * .86 - abs(c.x),
+                lambda c: abs(c.x) - .030 - .10 * max(0, c.z - chest + .06) if c.y < 0 else 1.],
+                coat, lambda c: .036 - .010 * smooth((c.z - neck + .09) / .06), 1100, fold=.004, soft=2, where=s.torso)
+
+        def flare(c):
+            k = max(0, min(1, (stop - c.z) / (stop - s.ank)))
+            c.x *= 1 + .24 * k
+            c.y = .02 + (c.y - .02) * (1 + .16 * k)
+        s.piece("coat_tails", "helper-skirt", [lambda c: c.z - (s.knee + .02), lambda c: abs(c.x) - .035 - .28 * max(0, stop - c.z) if c.y < .0 else 1.],
+                coat, .042, 900, shape=flare, fold=.004, soft=2, weights=s.skirt_weights(.90, .10))
+        s.piece("coat_hips", "helper-tights", [lambda c: c.z - (stop - .09), lambda c: waist + .01 - c.z, lambda c: abs(c.x) - .032 if c.y < 0 else 1.], coat, .052, 500, fold=.002, soft=2, where=s.torso)
+        mid = (waist + neck) / 2
+        s.piece("sash", "helper-tights", [lambda c: .036 - abs(c.x * .80 * (1 if c.y < 0 else 1) - (c.z - mid) * .60), lambda c: c.z - (waist - .03), lambda c: neck + .004 - c.z],
+                gold, .047, 420, fold=.002, soft=2, where=s.torso)
+        s.piece("cravat", "body", [lambda c: c.z - (neck - .035 - .22 * max(0, -c.y)), lambda c: neck + .034 - c.z], m("cravat", (.74, .70, .62), .85, 600, .05),
+                .017, 850, sub=1, fold=.006, soft=2, where=lambda c: abs(c.x) < .11)
+        felt = m("felt", (.035, .030, .032), .85, 300, .1, .4, folds=.05)
+        z0 = s.top - .058
+        s.lathe("hat", [(0, .172), (.55, .175), (1.0, .172), (1.05, .160), (.99, .09), (1.0, .0), (1.02, -.004), (1.35, -.006), (1.56, .006), (1.60, .016)], felt, z0, -.06)
+        s.lathe("hat_band", [(1.035, .004), (1.03, .036)], gold, z0, -.06)
+
+    def dress_ollie(s):
+        m = s.cloth_mat
+        waist, neck, stop = s.waist, s.neck, s.stop
+        s.shirt(m("shirt", (.56, .52, .42), .92, 650, .06), .60, .8)
+        blue = m("overalls", (.065, .115, .165), .92, 480, .14, .35)
+        s.trousers(blue, .17)
+        s.piece("bib", "helper-tights", [lambda c: .105 + .20 * max(0, waist + .10 - c.z) - abs(c.x) if c.y < .02 else -1., lambda c: c.z - (waist - .03),
+                lambda c: neck - .115 - c.z], blue, .026, 600, fold=.003, soft=3, where=s.torso)
+        s.piece("waistband", "helper-tights", [lambda c: c.z - (waist - .035), lambda c: waist + .030 - c.z], blue, .030, 400, fold=.002, soft=2, where=s.torso)
+        s.braces(blue, .080, .018, neck - .15)
+        s.piece("neckerchief", "body", [lambda c: c.z - (neck - .030 - .18 * max(0, -c.y)), lambda c: neck + .026 - c.z], m("scarf", (.36, .075, .045), .9, 600, .08),
+                .018, 850, sub=1, fold=.005, soft=2, where=lambda c: abs(c.x) < .11)
+        straw = m("straw", (.50, .34, .13), .9, 160, .14, .8, 30, folds=.3)
+        z0 = s.top - .060
+        s.lathe("straw_hat", [(0, .092), (.5, .090), (.85, .076), (1.0, .045), (1.04, .0), (1.12, -.004), (1.6, -.012), (2.05, -.026), (2.10, -.030)], straw, z0, -.10)
+        s.lathe("straw_band", [(1.065, .002), (1.045, .030)], m("band", (.33, .07, .045), .8, 500), z0, -.10)
+
+    def dress_edda(s):
+        m = s.cloth_mat
+        waist, neck = s.waist, s.neck
+        s.shirt(m("shirt", (.42, .245, .055), .92, 600, .10), .62, .7)
+        s.trousers(m("trousers", (.125, .095, .07), .95, 450, .15, .4))
+        leather = m("leather", (.115, .06, .032), .55, 90, .16, .35, 14, folds=.15)
+        s.braces(leather, .082, .020)
+        s.belt((.08, .042, .024), .034)
+        s.piece("pouch", "helper-tights", [lambda c: .045 - abs(c.x - s.sh * .72), lambda c: c.z - (waist - .115), lambda c: waist - .005 - c.z, lambda c: -c.y], leather, .050, 260, fold=.003, soft=2, where=s.torso)
+        s.piece("neckerchief", "body", [lambda c: c.z - (neck - .028 - .16 * max(0, -c.y)), lambda c: neck + .024 - c.z], m("scarf", (.075, .14, .13), .9, 600, .08),
+                .017, 850, sub=1, fold=.005, soft=2, where=lambda c: abs(c.x) < .11)
+        z0 = s.top - .060
+        s.lathe("helmet", [(0, .098), (.35, .094), (.7, .078), (.95, .046), (1.05, .004), (1.08, -.004), (1.28, -.012), (1.32, -.018)], m("helmet", (.15, .075, .035), .5, 70, .15, .4, 14, folds=.1), z0, -.10)
+        s.lathe("helmet_band", [(1.075, .002), (1.05, .022)], m("iron", (.09, .085, .08), .4, 200), z0, -.10)
+        # the lamp on its front: a brass drum with a pale glass
+        front = min((v.co for v in s.cloth[-1].data.vertices), key=lambda c: c.y) + Vector((0, 0, .026))
+        for name, r, y0, y1, mat in (("lamp", .025, .012, -.030, m("brass", (.45, .28, .07), .35, 200, .05)), ("glass", .020, -.028, -.034, m("glass", (.90, .78, .45), .3, 50, .0))):
+            n, V, Q, U = 14, [], [], []
+            for y, k in ((y0, 1.), (y1, 1.), (y1, 0.)):
+                for j in range(n + 1):
+                    a = j / n * math.tau
+                    V.append(front + Vector((math.cos(a) * r * k, y, math.sin(a) * r * k)))
+                    U.append((j / n, abs(y) * 10 + k))
+            for i in range(2):
+                Q += [(i * (n + 1) + j, i * (n + 1) + j + 1, (i + 1) * (n + 1) + j + 1, (i + 1) * (n + 1) + j) for j in range(n)]
+            o = s.shell(name, V, Q, U, [[("head", 1.)]] * len(V))
+            s.alpha.remove(o)
+            o.data.materials.append(mat)
+            s.cloth.append(o)
+
+    def dress_maud(s):
+        m = s.cloth_mat
+        s.gown(m("linen", (.66, .58, .44), .9, 700, .06), m("skirt", (.062, .105, .115), .92, 500), m("apron", (.40, .235, .10), .9, 600, .08, .3),
+               m("sash", (.27, .15, .065), .9, 600, .06, .25), m("bodice", (.27, .055, .05), .9, 500), m("stock", (.30, .26, .21)), split=0., width=.15, cuff=.58, scoop=1.1)
+        # her cloth, over the left shoulder
+        s.piece("cloth", "helper-tights", [lambda c: .040 - abs(c.x - .115), lambda c: c.z - (s.neck - (.21 if c.y < 0 else .17))], m("towel", (.74, .70, .60), .95, 400, .05, .4),
+                .046, 400, fold=.005, soft=2, where=lambda c: s.torso(c) and c.x > .03)
+
+    def dress_rowan(s):
+        m = s.cloth_mat
+        waist, neck, stop, chest = s.waist, s.neck, s.stop, s.chest
+        tunic = m("tunic", (.235, .20, .145), .95, 480, .10)
+        s.shirt(tunic, .90, .5)
+        s.trousers(m("trousers", (.13, .105, .08), .95, 450, .15, .4), .13)
+
+        def flare(c):
+            k = max(0, min(1, (stop - c.z) / (stop - s.ank)))
+            c.x *= 1 + .14 * k
+            c.y = .02 + (c.y - .02) * (1 + .14 * k)
+        s.piece("tunic_skirt", "helper-skirt", [lambda c: c.z - (s.knee + .06)], tunic, .036, 900, shape=flare, fold=.006, soft=2, weights=s.skirt_weights(.92, .11))
+        s.piece("tunic_hips", "helper-tights", [lambda c: c.z - (stop - .08), lambda c: waist + .02 - c.z], tunic, .044, 300, fold=.003, soft=2, where=s.torso)
+        fleece = m("fleece", (.46, .40, .30), .97, 60, .16, 1., 26, folds=1.)
+        s.piece("fleece", "helper-tights", [lambda c: c.z - (waist - .035), lambda c: neck - .012 - c.z if c.y > 0 else neck - .012 - 1.3 * max(0, .11 - abs(c.x)) - c.z,
+                lambda c: s.sh * .88 - abs(c.x), lambda c: abs(c.x) - .022 if c.y < 0 else 1.], fleece, lambda c: .040 - .012 * smooth((c.z - neck + .09) / .06), 1300, fold=.011, fscale=(24, 24, 20), soft=2, where=s.torso)
+        s.belt((.09, .05, .028), .058)
+        s.piece("scarf", "body", [lambda c: c.z - (neck - .045 - .22 * max(0, -c.y)), lambda c: neck + .030 - c.z, lambda c: c.y + .012], m("scarf", (.12, .15, .085), .95, 420, .1, .5),
+                .022, 850, sub=1, fold=.008, soft=2, where=lambda c: abs(c.x) < .12)
+
     # --- head: hair, brows, lashes, eyes, beard
     def hair(s):
         p = s.p
         s.eye = s.asset("eyes/low-poly", "Eyes")
         parts = [("hair", s.asset("hair/" + p["hair"], "Hair"), f"{DATA}/hair/{p['hair']}/{p['hair']}_diffuse.png", p["hair_col"], (0, .25, 1, .75)),
-                 ("brow", s.asset("eyebrows/" + p["brows"], "Eyebrows"), f"{DATA}/eyebrows/{p['brows']}/{p['brows']}.png", [c * .7 for c in p["hair_col"]], (0, .125, .25, .125)),
+                 ("brow", s.asset("eyebrows/" + p["brows"], "Eyebrows"), f"{DATA}/eyebrows/{p['brows']}/{p['brows']}.png", [c * p.get("brow", .7) for c in p["hair_col"]], (0, .125, .25, .125)),
                  ("lash", s.asset("eyelashes/eyelashes02", "Eyelashes"), f"{DATA}/eyelashes/eyelashes02/eyelashes02.png", (.02, .015, .012), (0, 0, .25, .125))]
         h = parts[0][1]
         bm = bmesh.new()
@@ -484,8 +677,11 @@ class Person:
             low = s.top - .15 if p.get("bun") else s.chest + .10
             back = s.mark("head-2").y + .02
             bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < low or (p.get("bun") and v.co.y > back + .115)], context="VERTS")
-        if s.who == "bram":  # nothing pokes through the cap
-            bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > s.top - .055], context="VERTS")
+        if p.get("hat"):  # nothing pokes through it
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > s.top - p["hat"]], context="VERTS")
+        if p["hair"] == "braid01":  # no fringe in her eyes
+            y = s.mark("head-2").y
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < y - .035 and abs(v.co.x) < .056 and v.co.z < s.top - .04 and v.co.z > s.headz], context="VERTS")
         bm.to_mesh(h.data)
         bm.free()
         s.thin(h, 2600)
@@ -494,7 +690,7 @@ class Person:
             W, H = int(w * 1024), int(hh * 1024)
             atlas[int(y * 1024):int(y * 1024) + H, int(x * 1024):int(x * 1024) + W] = s.tinted(path, col, W, H, flat=name == "lash")
             if name == "brow":  # (fine hairs are gone a few steps away: thicker)
-                atlas[int(y * 1024):int(y * 1024) + H, int(x * 1024):int(x * 1024) + W, 3] **= .55 if s.who == "bram" else .85
+                atlas[int(y * 1024):int(y * 1024) + H, int(x * 1024):int(x * 1024) + W, 3] **= .85 if s.f else .55
             uv = o.data.uv_layers[0].data
             a = np.empty(len(uv) * 2, np.float32)
             uv.foreach_get("uv", a)
@@ -583,6 +779,8 @@ class Person:
     def beard(s):
         """Shells of strands over the jaw, each further out and thinner; the lips stay clear."""
         mouth, jaw, eye = s.mark("mouth"), s.mark("jaw"), s.mark("l-eye")
+        style = s.p["beard"]
+        thick, long = .008 if style == "moustache" else .03, style == "long"
         skin = s.body.data
         # down the middle of the face: the nose's tip, its foot (where the face steps back), the line of the lips
         mid = [s.full[i] for i in s.skin_ids if abs(s.full[i].x) < .006 and jaw.z < s.full[i].z < eye.z]
@@ -602,6 +800,8 @@ class Person:
             up = foot - .001 - .28 * x if x < .034 else foot - .0105 + .85 * max(0, x - .044)
             up = min(up, eye.z - .030)
             lips = (math.hypot(c.x, (c.z - (lip.z - .002)) / .36) - .027) * .5 if c.y < lip.y + .04 else 1.
+            if style == "moustache":
+                return min(up - c.z, c.z - (lip.z + .002 - .8 * max(0, x - .016)), .048 - x, lips, lip.y + .05 - c.y)
             return min(up - c.z, c.z - (lip.z - .100), lips, jaw.y + .055 - c.y)
         s.beard_at = depth
         bi = s.gi["body"]
@@ -620,26 +820,29 @@ class Person:
         face = [[v.index for v in f.verts] for f in bm.faces]
         bm.free()
         real = {b.name for b in s.rig.data.bones}
-        layers = 4
+        layers = 6 if long else 4
         V, Q, U, G = [], [], [], []
         for L in range(layers):
             f = (L + .4) / layers
             for c, normal, groups in used:
                 d = max(0., depth(c))
-                full = smooth(d / .03)
+                full = smooth(d / thick)
                 chin = smooth((lip.z - .012 - c.z) / .05)
                 grow = normal * (.004 + .014 * full + .012 * chin) * f + Vector((0, -.004, -.030)) * f * f * full * (.25 + chin)
+                if long:  # (combed down onto his chest, drawing in to a point)
+                    fall = f ** 1.3 * full * chin
+                    grow += Vector((-c.x * .45 * fall, -.022 * fall, -.115 * fall * (1 - 5 * min(.12, abs(c.x)))))
                 V.append(c + grow)
                 U.append((.5 + abs((math.atan2(c.x, -(c.y - jaw.y - .07)) * 1.9 + .37 + L * .137) % 2. - 1.) * .5, .25 * min(.985, .02 + (.15 + min(1., d / .009) * .85) * (1.05 - .62 * f))))
                 G.append([(g, w) for g, w in groups if g in real])
             for p in face:
                 Q.append([i + L * len(used) for i in p])
-        s.thin(s.shell("beard", V, Q, U, G), 7000)
+        s.thin(s.shell("beard", V, Q, U, G), dict(moustache=2000, long=6000).get(style, 7000))
 
     # --- putting it together
     def skin(s):
         """Only what shows: head, neck, forearms and hands. The beard's shadow is painted on."""
-        body, nl = s.body, s.neck - (.045 if s.who == "rosa" else .03)
+        body, nl = s.body, s.neck - (.045 if s.p.get("low") else .03)
         if s.p.get("beard"):
             a = body.data.color_attributes.new("beard", "FLOAT_COLOR", "POINT")
             for v in body.data.vertices:
@@ -679,6 +882,7 @@ class Person:
         for p in body.data.polygons:
             p.use_smooth = True
         m = s.skin_mat()
+        style_long = s.p.get("beard") == "long"
         if s.p.get("beard"):
             n, l = m.node_tree.nodes, m.node_tree.links
             b = n["Principled BSDF"]
@@ -686,7 +890,7 @@ class Person:
             c.layer_name, x.data_type = "beard", "RGBA"
             tex = next(t for t in n if t.type == "TEX_IMAGE")
             l.new(tex.outputs["Color"], x.inputs[6])
-            x.inputs[7].default_value = (*[v * .8 for v in s.p["hair_col"]], 1)
+            x.inputs[7].default_value = (*[v * (1. if style_long else .8) for v in s.p["hair_col"]], 1)
             q = n.new("ShaderNodeMath")
             q.operation = "MULTIPLY"
             q.inputs[1].default_value = .85
@@ -836,7 +1040,12 @@ class Person:
         bpy.ops.uv.select_all(action="SELECT")
         bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=.0025)
         bpy.ops.object.mode_set(mode="OBJECT")
+        others = [x for x in bpy.data.objects if x != o and x.type == "MESH" and not x.hide_render]
+        for x in others:  # (a grey or white beard's own shade would show dark between its hairs)
+            x.hide_render = s.p.get("beard") in ("long", "moustache")
         img = s.bake(o)
+        for x in others:
+            x.hide_render = False
         o.data.uv_layers.remove(o.data.uv_layers["own"])
         if "beard" in o.data.color_attributes:
             o.data.color_attributes.remove(o.data.color_attributes["beard"])

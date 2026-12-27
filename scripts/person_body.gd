@@ -9,15 +9,16 @@ const CLIPS := "res://models/people/clips.glb"
 ## The hips' height on the skeleton the clips were made on: longer legs take longer steps.
 const HIPS := 0.885
 ## How fast each walk covers ground at its own speed (m/s, printed by people_clips.py).
-const PACE := {&"walk": 1.02, &"stroll": 1.0, &"carry": 0.64, &"brisk": 3.07}
+const PACE := {&"walk": 1.02, &"stroll": 1.0, &"carry": 0.64, &"brisk": 3.07, &"staff_walk": 1.02, &"staff_brisk": 3.07}
 ## The clips that end; the rest go round.
 const ONCE: Array[StringName] = [&"throw", &"gather"]
 ## What's in hand during each clip.
 const HELD := {&"hammer": [&"hammer", &"tongs"], &"chop": [&"axe"], &"stoke": [&"poker"], &"fish": [&"rod"], &"saw": [&"saw"],
-	&"sweep": [&"broom"], &"wipe": [&"cloth"], &"fiddle": [&"fiddle", &"bow"]}
+	&"sweep": [&"broom"], &"wipe": [&"cloth"], &"fiddle": [&"fiddle", &"bow"],
+	&"staff_idle": [&"staff"], &"staff_talk": [&"staff"], &"staff_walk": [&"staff"], &"staff_brisk": [&"staff"]}
 ## How much nearer than their mark they stand to reach the work (metres; the marks were set for
 ## the toys, and the tools have grown).
-const NEARER := {&"hammer": 0.42, &"chop": -0.2, &"knead": 0.65, &"grind": 0.55, &"dunk": 0.65, &"stoke": 0.1, &"tend": 0.4, &"sort": 0.2, &"wipe": 0.45}
+const NEARER := {&"hammer": 0.42, &"chop": -0.2, &"knead": 0.65, &"grind": 0.55, &"dunk": 0.65, &"stoke": 0.1, &"tend": 0.3, &"hang": 0.15, &"sort": 0.2, &"wipe": 0.45}
 const SITTING: Array[StringName] = [&"sit", &"sit_talk", &"sit_drink", &"throw"]
 ## How high the seats are: short legs dangle, long ones fold.
 const SEAT := 0.47
@@ -117,8 +118,9 @@ func play(c: StringName, speed := 1.0, blend := 0.3) -> void:
 ## Walks (hurrying, when it has to) at `speed` m/s without the feet sliding.
 func walk(speed: float, gait := &"walk") -> void:
 	var g := gait
-	if speed > 2.0 or (clip == &"brisk" and speed > 1.7):
-		g = &"brisk"
+	var fast: StringName = &"staff_brisk" if gait == &"staff_walk" else &"brisk"
+	if speed > 2.0 or (clip == fast and speed > 1.7):
+		g = fast
 	play(g, maxf(speed, 0.2) / (float(PACE[g]) * skeleton.motion_scale), 0.25)
 
 

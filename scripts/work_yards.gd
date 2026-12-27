@@ -37,7 +37,7 @@ const YARDS := {
 		"props": [[&"jetty_deck", Vector3(23.2, 0, -2.4), PI / 2.0, true], [&"gutting_table", Vector3(18.4, 0, 1.1), 0.0, true],
 			[&"fish_rack", Vector3(18.9, 0, -5.9), 0.0, true]],
 		"stations": [[Vector3(24.8, 0.41, -2.4), PI / 2.0, &"FISH", 1], [Vector3(17.0, 0, 1.1), PI / 2.0, &"SORT", 1],
-			[Vector3(18.9, 0, -4.95), PI, &"TEND", 2]],
+			[Vector3(18.9, 0, -4.95), PI, &"HANG", 2]],
 	},
 	# the prospector's sorting yard, between her cottage and the ore store
 	&"prospector_cottage": {

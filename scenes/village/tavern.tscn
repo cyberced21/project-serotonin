@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/tavern.gd" id="1_tavern"]
 [ext_resource type="Resource" path="res://data/buildings/tavern.tres" id="2_def"]
 [ext_resource type="Script" path="res://scripts/villager.gd" id="3_villager"]
-[ext_resource type="PackedScene" path="res://models/village/villager_keeper.glb" id="4_model"]
+[ext_resource type="PackedScene" path="res://models/people/maud.glb" id="4_model"]
 
 [node name="Tavern" type="Node3D"]
 script = ExtResource("1_tavern")

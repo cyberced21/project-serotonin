@@ -1,7 +1,7 @@
 extends AnimatableBody3D
-## The village elder who shows a new player round (Tutorial, plans/tutorial.md). The same toy
-## villager as the others (separate parts posed in code, like Villager) with grey hair, a beard and
-## a walking stick, and no building: spawned by Tutorial while the tour runs. Walks ahead to the
+## The village elder who shows a new player round (Tutorial, plans/tutorial.md): Old Rowan the
+## shepherd, a real body with a crook (PersonBody); the looks that weren't picked are toys, posed in
+## code. No building: spawned by Tutorial while the tour runs. Walks ahead to the
 ## current step's spot (found in the scene at runtime: the nearest birch, copper rock, lake shore,
 ## smithy, noticeboard, market stall, home), waits there facing you and says the step's line when
 ## you come near. After the last step: goodnight, then off down the road and gone.
@@ -45,6 +45,8 @@ static var look: StringName = &"shepherd"
 
 static func set_look(id: StringName) -> void:
 	look = id
+## Old Rowan as a real person (tools/blender/people_kit.py), for the look that was picked.
+const ROWAN := "res://models/people/rowan.glb"
 const PALETTE := preload("res://materials/node_palette.tres")
 const STICK_COLOR := Color("6b4a2e")
 
@@ -75,6 +77,8 @@ var _parts: Dictionary[StringName, Node3D] = {}
 var _rest: Dictionary[StringName, Transform3D] = {}
 var _surfaces: Array[GeometryInstance3D] = []
 var _model: Node3D
+var _body: PersonBody
+var _look_at := Vector2.ZERO
 var _label: Label3D
 var _terrain: Terrain3D
 var _yaw := 0.0
@@ -120,6 +124,9 @@ func interact() -> void:
 
 
 func set_highlighted(on: bool) -> void:
+	if _body:
+		_body.set_highlighted(on)
+		return
 	for s in _surfaces:
 		s.set_instance_shader_parameter("highlight", 1.0 if on else 0.0)
 
@@ -366,6 +373,13 @@ func _ground_height(p: Vector3) -> float:
 
 func _build_model() -> void:
 	var def: Dictionary = LOOKS.get(look, LOOKS[&"shepherd"])
+	if def == LOOKS[&"shepherd"] and ResourceLoader.exists(ROWAN):
+		_model = (load(ROWAN) as PackedScene).instantiate() as Node3D
+		_model.name = "Model"
+		add_child(_model)
+		_body = PersonBody.of(_model)
+		_body.play(&"staff_idle")
+		return
 	_model = (load("res://models/village/villager_%s.glb" % def["model"]) as PackedScene).instantiate() as Node3D
 	_model.name = "Model"
 	add_child(_model)
@@ -467,6 +481,12 @@ func _apply_poses(delta: float) -> void:
 
 
 func _animate_walk() -> void:
+	if _body:
+		_body.talking = is_instance_valid(_label)
+		_body.look(0.0, 0.0)
+		_look_at = Vector2.ZERO
+		_body.walk(_speed, &"staff_walk")
+		return
 	var s := sin(_walk_cycle)
 	var a := clampf(_speed / WALK_SPEED, 0.25, 1.2) * 0.8  # (an old man's shorter stride)
 	_pose(&"LegL", s * 0.6 * a)
@@ -480,6 +500,20 @@ func _animate_walk() -> void:
 
 
 func _animate_idle() -> void:
+	if _body:
+		_body.talking = is_instance_valid(_label)
+		_body.joy = 0.4 if _body.talking else 0.1
+		_body.play(&"staff_talk" if _body.talking else &"staff_idle")
+		var want := Vector2.ZERO
+		var player := _player()
+		if player and player.global_position.distance_to(global_position) < LOOK_RADIUS:
+			var to := global_basis.inverse() * (player.global_position + Vector3.UP * 1.5 - _body.eyes())
+			var yaw := atan2(to.x, to.z)
+			if absf(yaw) < 2.0:
+				want = Vector2(clampf(yaw, -1.0, 1.0), clampf(-atan2(to.y, Vector2(to.x, to.z).length()), -0.4, 0.4))
+		_look_at = _look_at.lerp(want, 0.1)
+		_body.look(_look_at.x, _look_at.y)
+		return
 	var breathe := sin(_phase * 2.0)
 	_pose(&"Body", 0.08, 0.0, Vector3(0, breathe * 0.008, 0))  # (a slight stoop)
 	_pose(&"ArmL", 0.04 * breathe, -0.08)

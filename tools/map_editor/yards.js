@@ -11,8 +11,8 @@
 	const E = Editor;
 	const el = (...a) => E.el(...a);
 	// (Villager.Work)
-	const MOTIONS = ["CHOP", "HAMMER", "FISH", "ORATE", "TEND", "WIPE", "STOKE", "DUNK", "GRIND", "SAW", "KNEAD", "SWEEP", "SORT"];
-	const WORDS = { CHOP: "chops", HAMMER: "hammers", FISH: "fishes", ORATE: "speaks", TEND: "tends", WIPE: "wipes", STOKE: "stokes", DUNK: "dunks", GRIND: "grinds", SAW: "saws", KNEAD: "kneads", SWEEP: "sweeps", SORT: "sorts" };
+	const MOTIONS = ["CHOP", "HAMMER", "FISH", "ORATE", "TEND", "WIPE", "STOKE", "DUNK", "GRIND", "SAW", "KNEAD", "SWEEP", "SORT", "HANG"];
+	const WORDS = { CHOP: "chops", HAMMER: "hammers", FISH: "fishes", ORATE: "speaks", TEND: "tends", WIPE: "wipes", STOKE: "stokes", DUNK: "dunks", GRIND: "grinds", SAW: "saws", KNEAD: "kneads", SWEEP: "sweeps", SORT: "sorts", HANG: "hangs" };
 
 	/** The yard kit: the catalog's props from models/village/yard/ ([file name, label]). */
 	const kit = () => Object.values(E.catalog.props).filter((p) => p.model.includes("/village/yard/"))

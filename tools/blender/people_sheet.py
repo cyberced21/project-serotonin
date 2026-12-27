@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 args = sys.argv[sys.argv.index("--") + 1:]
 SRC = os.environ.get("OLDTOWN_SRC", "E:/Godot/downloads/oldtown-pick") + "/work"
 HELD = {"hammer": ["hammer", "tongs"], "chop": ["axe"], "stoke": ["poker"], "fish": ["rod"], "saw": ["saw"], "sweep": ["broom"], "wipe": ["cloth"],
-        "drink": ["mug"], "sit_drink": ["mug"], "fiddle": ["fiddle", "bow"]}
+        "staff_idle": ["staff"], "staff_walk": ["staff"], "staff_brisk": ["staff"], "drink": ["mug"], "sit_drink": ["mug"], "fiddle": ["fiddle", "bow"]}
 import bpy
 from mathutils import Vector
 bpy.ops.wm.open_mainfile(filepath=f"{SRC}/kit_{args[0]}.blend")

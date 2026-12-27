@@ -94,6 +94,11 @@ func _hand_over() -> void:
 	_elder.script_pose(&"ArmR", -1.35, 0.1)
 	_elder.script_pose(&"Head", -0.1)
 	_held = _make_lantern(1.3)
+	if _elder.script_play(&"offer"):  # (a real hand: it hangs from it, see _process)
+		_elder.add_child(_held)
+		_held.top_level = true
+		_hang()
+		return
 	var arm := _elder.find_child("ArmR", true, false) as Node3D
 	if arm:
 		arm.add_child(_held)
@@ -101,6 +106,12 @@ func _hand_over() -> void:
 	else:
 		_elder.add_child(_held)
 		_held.position = Vector3(0.25, 1.0, 0.45)
+
+
+## The lantern under the hand that offers it.
+func _hang() -> void:
+	_held.global_position = _elder.part_position(&"ArmR") + _elder.global_basis.z * 0.09 + Vector3.DOWN * 0.05
+	_held.global_rotation = Vector3(0.0, _elder.global_rotation.y, 0.0)
 
 
 func _leave_on_step() -> void:

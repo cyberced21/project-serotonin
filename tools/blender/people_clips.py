@@ -18,6 +18,7 @@ from mathutils import Matrix, Quaternion, Vector
 UAL1 = kit.SRC + "/anim/ual1/Animation Library[Standard]/Godot/AnimationLibrary_Godot_Standard.glb"
 UAL2 = kit.SRC + "/anim/ual2/Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb"
 FPS = 30
+STAFF = .98  # from the hand to the ground
 FINGERS = ("index", "middle", "ring", "pinky", "thumb")
 # ours: (theirs, whose, how much to open the hands: 0 as they are, 1 flat)
 BORROWED = {"idle": ("Idle_Loop", 1, .3), "talk": ("Idle_Talking_Loop", 1, .3), "walk": ("Walk_Loop", 1, .4), "stroll": ("Walk_Formal_Loop", 1, .4), "jog": ("Jog_Fwd_Loop", 1, .3),
@@ -153,8 +154,8 @@ class Clips:
         return x, (y - x * y.dot(x)).normalized()
 
     # --- posing
-    def reach(s, on):
-        for side in "lr":
+    def reach(s, on, sides="lr"):
+        for side in sides:
             for bone, kind in (("lowerarm_", "IK"), ("hand_", "COPY_ROTATION")):
                 pb = s.rig.pose.bones[bone + side]
                 for c in list(pb.constraints):
@@ -273,7 +274,56 @@ class Clips:
         s.record(name, round(seconds * FPS), full)
         s.reach(False)
 
+    def staff(s, name, base, planted, pace):
+        """An old man's walk: `base` with a crook in the right hand, set down with the left foot and
+        left standing (it goes back at `pace`) while he passes it. Standing: held still beside him."""
+        rows = dict(s.done)[base]
+        n = len(rows) - 1
+
+        def body(u):
+            for b, (q, p) in rows[round(u * n) % n if base != "idle" else round(u * n)].items():
+                pb = s.rig.pose.bones[b]
+                pb.rotation_quaternion, pb.location = q, p if b == "pelvis" else (0, 0, 0)
+
+        def foot(u):
+            body(u)
+            bpy.context.view_layer.update()
+            return s.rig.pose.bones["ball_l"].head.y
+        first = min((i / 32 for i in range(32)), key=foot) if pace else 0.
+        T = n / FPS
+
+        def pose(u):
+            body(u)
+            t, up = -.30, 0.
+            if pace:
+                w, reach = (u - first) % 1., pace * planted * T
+                ahead = -.22 - reach / 2
+                if w < planted:
+                    t = ahead + reach * w / planted
+                else:
+                    k = (w - planted) / (1 - planted)
+                    t, up = ahead + reach * (1 - smooth(k)), .10 * math.sin(k * math.pi)
+            hold = -.30 + .38 * (t + .22)
+            lean, side = t - hold, .05
+            z = math.sqrt(max(.5, STAFF ** 2 - lean ** 2 - side ** 2)) + up
+            s.lean(.13 if pace else .10), s.nod(-.06)
+            d = Vector((side, -lean, z - up))
+            s.hand("r", (-.27, hold, z), d, (.15, -1, 0)), s.grip("r", 1.2)
+        s.reach(True, "r")
+        s.record(name, n, pose)
+        s.reach(False)
+
     def trades(s):
+        s.staff("staff_idle", "idle", 0, 0)
+        s.staff("staff_talk", "idle", 0, 0)
+        s.staff("staff_walk", "walk", .62, 1.02)
+        s.staff("staff_brisk", "brisk", .34, 3.07)
+
+        def offer(u):  # holds something out to you
+            b = math.sin(u * math.tau)
+            s.lean(.10), s.nod(.05)
+            s.hand("r", (-.13, -.47, 1.10 + .008 * b), (.95, -.25, 0), (.1, -1, -.05)), s.grip("r", 1.1)
+        s.work("offer", 2.4, offer)
         sin, cos, tau = math.sin, math.cos, math.tau
         wave = lambda u, n=1, o=0.: sin((u * n + o) * tau)
 
@@ -376,6 +426,13 @@ class Clips:
                 s.hand(side, (x * .13, -.50 - .05 * o, .60 + .07 * o), (-x * .6, -.7, .2), (-x * .2, -.5, -.85)), s.grip(side, .55 + .35 * o)
         s.work("tend", 2.2, tend)
 
+        def hang(u):  # reaching up to something hung on a rail, turning it, down to the next
+            a = wave(u)
+            s.lean(-.03, .12 * a), s.nod(-.38, .15 * a)
+            for side, x, o in (("l", 1, a), ("r", -1, -a)):
+                s.hand(side, (x * .13 + .05 * a, -.47, 1.50 + .10 * o), (-x * .25, -.55, .8), (-x * .8, -.5, -.1)), s.grip(side, .75 + .25 * o)
+        s.work("hang", 2.6, hang)
+
         def orate(u):  # hands behind the back, then a grand gesture
             g = smooth((u - .30) / .15) * (1 - smooth((u - .72) / .16))
             s.lean(-.06 - .03 * g, -.12 * g), s.nod(-.06 + .05 * wave(u, 3) * g)
@@ -452,6 +509,8 @@ class Clips:
             "cloth": ("r", [rod((-.09, .02, -.030), (.09, .05, -.030), .06, .055, "cloth", 7, .18)]),
             "mug": ("r", [rod((-.055, .045, -.02), (.065, .045, -.02), .042, .046, "clay", 12)]),
             "fiddle": ("l", [rod((.07, 0, 0), (-.18, 0, 0), .012, .013, "wood"), rod((-.15, 0, 0), (-.28, 0, 0), .070, .080, "varnish", 12, -.32), rod((-.27, 0, 0), (-.44, 0, 0), .070, .098, "varnish", 12, -.32)]),
+            "staff": ("r", [rod((-STAFF * 1.05, 0, 0), (.42, 0, 0), .013, .012), *[rod((.42 + .055 * math.sin(a), -.055 + .055 * math.cos(a), 0), (.42 + .055 * math.sin(b), -.055 + .055 * math.cos(b), 0), .012, .011)
+                             for a, b in [(k * .6, (k + 1) * .6 + .05) for k in range(6)]]]),
             "bow": ("r", [rod((-.06, .02, 0), (.62, .02, 0), .005, .004, "varnish", 5)]),
         }
         s.held = []

@@ -7,10 +7,10 @@ extends SceneTree
 ## (No game class names: an -s script compiles before the autoloads exist.)
 
 const DIR := "res://models/people/"
-const PEOPLE := ["greta", "rosa", "bram"]
-const BUDGET := 29000
-const HEIGHT := {"greta": 1.75, "rosa": 1.55, "bram": 1.95}
-const STANDING := ["idle", "talk", "hammer", "chop", "knead", "stoke", "fish", "saw", "sweep", "wipe", "grind", "sort", "orate", "fiddle", "drink", "fold_arms"]
+const PEOPLE := ["greta", "rosa", "bram", "hartwell", "ollie", "edda", "maud", "rowan"]
+const BUDGET := 33000
+const HEIGHT := {"greta": 1.79, "rosa": 1.58, "bram": 2.0, "hartwell": 1.95, "ollie": 1.95, "edda": 1.65, "maud": 1.7, "rowan": 1.75}  # (hats and all)
+const STANDING := ["idle", "talk", "hammer", "chop", "knead", "stoke", "fish", "saw", "sweep", "wipe", "grind", "sort", "orate", "fiddle", "drink", "fold_arms", "offer", "staff_idle"]
 
 var _fails := 0
 var _rests := {}
@@ -88,7 +88,7 @@ func _person(who: String) -> void:
 	_at(body, anim, s, "idle", 0.0)
 	_check(not body.call("holding", &"hammer"), who + " puts the hammer down again")
 
-	for gait: StringName in [&"walk", &"stroll", &"brisk"]:
+	for gait: StringName in [&"walk", &"stroll", &"brisk", &"staff_walk", &"staff_brisk"]:
 		_slide(who, body, anim, s, gait)
 
 	# the blow: high at .55, on the anvil at .76
@@ -107,6 +107,17 @@ func _person(who: String) -> void:
 		var from: Vector3 = _tool(body, &"mug") - head.origin
 		print("  %s: mug from the head's root %s" % [c, from])
 		_check(from.length() < 0.30 * tall + 0.05, "%s's mug reaches their mouth in %s (%.2f m)" % [who, c, from.length()])
+	if who == "rowan":  # his crook stands on the ground, and lifts between steps
+		for c: StringName in [&"staff_idle", &"staff_walk", &"staff_brisk"]:
+			var low := INF
+			var high := -INF
+			for i in 24:
+				_at(body, anim, s, c, i / 24.0)
+				var tip := _crook(body)
+				low = minf(low, tip)
+				high = maxf(high, tip)
+			print("  crook's foot in %s: %.2f to %.2f m" % [c, low, high])
+			_check(absf(low) < 0.07 and (c == &"staff_idle" or high > low + 0.05), "Rowan's crook meets the ground in %s" % c)
 	holder.free()
 
 
@@ -129,11 +140,20 @@ func _tool(body: Node, what: StringName) -> Vector3:
 	return on * box.get_center()
 
 
+## How high the foot of the crook is.
+func _crook(body: Node) -> float:
+	var m: MeshInstance3D = body.get("_held")[&"staff"]
+	var s: Skeleton3D = body.get("skeleton")
+	var on := s.global_transform * s.get_bone_global_pose(s.find_bone("hand_r")) * m.transform
+	var box := m.get_aabb()
+	return minf((on * Vector3(box.position.x, 0, 0)).y, (on * Vector3(box.end.x, 0, 0)).y)
+
+
 ## Feet that are down should go back exactly as fast as the walk goes forward.
 func _slide(who: String, body: Node, anim: AnimationPlayer, s: Skeleton3D, gait: StringName) -> void:
-	var speed := 2.6 if gait == &"brisk" else 1.3
+	var speed := 2.6 if String(gait).ends_with("brisk") else 1.3
 	body.call("play", gait, 1.0, 0.0)
-	body.call("walk", speed, &"stroll" if gait == &"stroll" else &"walk")
+	body.call("walk", speed, &"stroll" if gait == &"stroll" else &"staff_walk" if String(gait).begins_with("staff") else &"walk")
 	_check(body.get("clip") == gait, "%s goes over to the %s at %.1f m/s" % [who, gait, speed])
 	var length := anim.get_animation(gait).length
 	var rate := anim.speed_scale

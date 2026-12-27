@@ -1,7 +1,7 @@
 class_name Villager
 extends AnimatableBody3D
-## A villager living in the Building it's a child of. Greta, Rosa and Bram are real bodies moved by
-## clips (PersonBody, plans/old-town.md); the rest are still toys: no rig, the model is
+## A villager living in the Building it's a child of. They are real bodies moved by
+## clips (PersonBody, plans/old-town.md); a model without a skeleton is a toy: no rig, it is
 ## separate parts (Body, Head, ArmL/R, LegL/R — see tools/blender/make_village.py) posed in code,
 ## and it walks in straight lines between its building's spots:
 ##   Spots/Door, Spots/Work1..3 (the work spot moves up with the tier), and optionally
@@ -17,7 +17,7 @@ extends AnimatableBody3D
 enum State { IDLE, WALK, WORK, TALK, CHEER }
 ## (New ones go on the end: the building scenes store `work` as a number.) STOKE to SORT are the
 ## work yards' (WorkYards: a station says which it is).
-enum Work { CHOP, HAMMER, FISH, ORATE, TEND, WIPE, STOKE, DUNK, GRIND, SAW, KNEAD, SWEEP, SORT }
+enum Work { CHOP, HAMMER, FISH, ORATE, TEND, WIPE, STOKE, DUNK, GRIND, SAW, KNEAD, SWEEP, SORT, HANG }
 
 const PALETTE := preload("res://materials/node_palette.tres")
 const CHOP_SFX := preload("res://audio/wood_hit.tres")
@@ -182,6 +182,13 @@ func script_place(at: Vector3, toward: Vector3) -> void:
 	_yaw = atan2(d.x, d.z)
 	global_rotation.y = _yaw  # (the way they face in the world, however their house is turned)
 	reset_physics_interpolation()
+
+
+## A clip for a scripted moment (a real body; the toys are posed with script_pose), or false.
+func script_play(clip: StringName) -> bool:
+	if _body:
+		_body.play(clip)
+	return _body != null
 
 
 ## The world position of a part (e.g. the hammer hand), or the villager's own.
@@ -1226,7 +1233,7 @@ func _animate_work() -> void:
 			_pose(&"ArmR", -0.95 - twitch, 0.05)
 			_pose(&"ArmL", -0.9 - twitch * 0.5, -0.15)
 			_pose(&"Body", 0.0, 0.0, 0.0, Vector3(0, sin(_phase * 1.5) * 0.01, 0))
-		Work.TEND:
+		Work.TEND, Work.HANG:
 			# bent over the garden: hands working in turn
 			var a := sin(_phase * 2.6)
 			_pose(&"ArmR", -1.1 + a * 0.35, 0.1)
@@ -1298,7 +1305,7 @@ func _animate_work() -> void:
 ## The clip for each trade, and when in it the blow lands (0..1; sounds go with it).
 const WORK_CLIPS := {Work.CHOP: &"chop", Work.HAMMER: &"hammer", Work.FISH: &"fish", Work.ORATE: &"orate", Work.TEND: &"tend",
 	Work.WIPE: &"wipe", Work.STOKE: &"stoke", Work.DUNK: &"dunk", Work.GRIND: &"grind", Work.SAW: &"saw", Work.KNEAD: &"knead",
-	Work.SWEEP: &"sweep", Work.SORT: &"sort"}
+	Work.SWEEP: &"sweep", Work.SORT: &"sort", Work.HANG: &"hang"}
 const BLOWS := {&"chop": 0.65, &"hammer": 0.76}
 
 
