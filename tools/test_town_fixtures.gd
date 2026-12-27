@@ -132,15 +132,15 @@ func _props() -> void:
 ## Every stall stands clear: nothing solid but the ground, its hall's floor and itself in its box.
 func _stalls(rows: Node) -> void:
 	for s: Node3D in rows.call("stalls"):
-		var shape: CollisionShape3D = null
-		for c in s.get_children():
-			if c is CollisionShape3D:
-				shape = c
+		var bounds := AABB()
+		for m: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
+			var own := s.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
+			bounds = own if bounds.size == Vector3.ZERO else bounds.merge(own)
 		var q := PhysicsShapeQueryParameters3D.new()
 		var box := BoxShape3D.new()
-		box.size = (shape.shape as BoxShape3D).size - Vector3(0.05, 0.5, 0.05)
+		box.size = bounds.size - Vector3(0.05, 0.5, 0.05)
 		q.shape = box
-		q.transform = shape.global_transform.translated(Vector3.UP * 0.2)
+		q.transform = Transform3D(s.global_basis, s.global_transform * bounds.get_center()).translated(Vector3.UP * 0.2)
 		q.collision_mask = 1
 		q.exclude = [(s as CollisionObject3D).get_rid()]
 		var met := _space.intersect_shape(q)

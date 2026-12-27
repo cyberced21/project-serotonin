@@ -793,6 +793,75 @@ def terrace(s, k):
         s.m("Paint", "ot_paint").box(-.18, -.004, .62 - i * .13, .02 + .05 * (i % 3), 0, .65 - i * .13, (.7, .68, .6), m=M)
 
 
+def cafe(s, k):
+    """Two tables out on the square under their parasols, four stools each (phase 8: StreetLife)."""
+    n = 0
+    for tx, col in ((-1.75, (.52, .06, .04)), (1.75, (.70, .62, .46))):
+        ob.cafe_table(k, tx, 0)
+        for dx, dy in ((-.74, 0), (.74, 0), (0, -.74), (0, .74)):
+            n += 1
+            ob.cafe_stool(k, tx + dx, dy, "Seat%d" % n, (-dx / .74, -dy / .74))
+        s.log((tx + .3, .3, 0), (tx + .3, .3, 2.62), .022, OAK)
+        s.lathe("Stone", "ot_stone", tx + .3, .3, 0, [(.2, 0), (.2, .07), (.05, .1)], (.7, .67, .6), 12)
+        C, m = s.m("Cloth", "ot_paint"), 8
+        for i in range(m):  # eight panels, a short valance
+            q = [Vector((tx + .3 + 1.28 * math.cos(math.tau * j / m), .3 + 1.28 * math.sin(math.tau * j / m), 2.16)) for j in (i, i + 1)]
+            top, c = Vector((tx + .3, .3, 2.62)), tuple(v * (1. if i % 2 else .86) for v in col)
+            C.poly([q[0], q[1], top], c), C.poly([top, q[1], q[0]], tuple(v * .8 for v in c))
+            d = [v - Vector((0, 0, .15)) for v in q]
+            C.poly([d[0], d[1], q[1], q[0]], c), C.poly([q[0], q[1], d[1], d[0]], tuple(v * .8 for v in c))
+        s.lathe("Pot", "ot_paint", tx - .1, .1, .74, [(.04, 0), (.055, .08), (.045, .08)], ok.POT, 8), s.plant(Vector((tx - .1, .1, .88)), .1, RED, 2)
+    s.pot(0, .5, .26, PINK)
+
+
+def basket(s, k):
+    """A shopping basket, hanging from its handle's top (the hand): bread and apples in it."""
+    W, n = "Wood", 14
+    wicker, prof = (.42, .27, .11), [(0, 0), (.112, 0)]
+    for i in range(7):  # (woven: a ridge to each row)
+        prof += [(.118 + .0055 * i, .012 + .022 * i), (.111 + .0055 * i, .022 + .022 * i)]
+    s.lathe("Wicker", "ot_paint", 0, 0, -.40, prof + [(.160, .160), (.160, .172), (.142, .172), (.12, .05), (0, .05)], wicker, n)
+    arc = [Vector((.148 * math.cos(math.pi * i / 10), 0, -.235 + .235 * math.sin(math.pi * i / 10))) for i in range(11)]
+    for a, b in zip(arc, arc[1:]):
+        s.log(a, b, .010, (.95, .66, .36), (.8, .55, .3), 6)
+    for i in range(6):
+        a = math.tau * i / 6 + .3
+        s.lathe("Goods", "ot_paint", .07 * math.cos(a), .07 * math.sin(a), -.30, [(0, 0), (.033, .012), (.04, .04), (.028, .066), (0, .074)], APPLE if i % 3 else LEMON, 7)
+    s.lathe("Goods", "ot_paint", .02, .01, -.265, [(0, 0), (.07, .005), (.088, .03), (.078, .062), (.045, .084), (0, .092)], (.46, .24, .07), 12)
+
+
+def pigeon(s, k):
+    """A town pigeon, facing -Y, its feet at the origin. Its spread wings (Wings) are drawn flat from their shoulders."""
+    GREY_, DARK_, PALE, PINKY = (.10, .108, .135), (.022, .024, .032), (.19, .20, .225), (.42, .12, .09)
+
+    def tube(piece, rings, n=9):
+        """Rings (y, z, half width, half height, colour) along the bird."""
+        M = s.m(piece, "ot_paint")
+        pt = lambda r, j: Vector((r[2] * math.cos(math.tau * j / n), r[0], r[1] + r[3] * math.sin(math.tau * j / n)))
+        nm = lambda r, j: (math.cos(math.tau * j / n), 0., math.sin(math.tau * j / n))
+        for a, b in zip(rings, rings[1:]):
+            for j in range(n):
+                q = [(a, j), (a, j + 1), (b, j + 1), (b, j)]
+                M.poly([pt(r, i) for r, i in q][::-1], b[4], [(i * .02, r[0]) for r, i in q][::-1], n=[nm(r, i) for r, i in q][::-1])
+    tube("Body", [(-.095, .135, .004, .004, PALE), (-.085, .135, .034, .036, GREY_), (-.05, .130, .052, .054, GREY_), (.0, .125, .057, .056, GREY_), (.05, .125, .046, .042, PALE),
+                  (.09, .125, .028, .022, GREY_), (.15, .118, .032, .008, GREY_), (.185, .114, .036, .005, DARK_), (.187, .114, .002, .002, DARK_)])
+    M = s.m("Body", "ot_paint")
+    for e in (-1, 1):  # folded wings: pale, two dark bars, dark tips over the tail
+        for y0, y1, z0, w0, w1, c in ((-.06, .02, .150, .050, .058, PALE), (.02, .035, .150, .058, .056, DARK_), (.035, .055, .149, .056, .050, PALE), (.055, .068, .147, .050, .046, DARK_), (.068, .15, .145, .046, .016, GREY_)):
+            z1 = z0 - (y1 - y0) * .2
+            q = [(e * (w0 + .004), y0, z0 - .035), (e * (w1 + .004), y1, z1 - .030), (e * w1 * .45, y1, z1 + .025), (e * w0 * .45, y0, z0 + .030)]
+            M.poly(q if e > 0 else q[::-1], c)
+        s.log((e * .02, .01, .08), (e * .022, .0, .012), .005, PINKY, PINKY, 5, "Legs"), s.log((e * .022, .015, .006), (e * .022, -.03, .004), .005, PINKY, PINKY, 4, "Legs")
+    tube("Head", [(-.045, .140, .036, .040, (.045, .13, .085)), (-.072, .175, .025, .026, (.12, .055, .12)), (-.085, .205, .021, .022, (.09, .10, .13)), (-.105, .212, .018, .018, (.09, .10, .13)), (-.118, .210, .008, .008, GREY_), (-.140, .203, .002, .002, DARK_)][::-1])
+    for e in (-1, 1):
+        s.log((e * .016, -.103, .216), (e * .0195, -.104, .216), .0045, (.55, .16, .03), (.02, .01, .01), 6, "Head")
+    for e in (-1, 1):  # spread: from the shoulder out
+        W = s.m("Wings", "ot_paint")
+        for x0, x1, f0, f1, b0, b1, c in ((.03, .13, -.05, -.07, .06, .055, PALE), (.13, .22, -.07, -.045, .055, .05, GREY_), (.22, .31, -.045, .02, .05, .045, DARK_)):
+            q = [(e * x0, f0, .155), (e * x1, f1, .155), (e * x1, b1, .15), (e * x0, b0, .15)]
+            W.poly(q if e > 0 else q[::-1], c), W.poly([(x, y, z - .004) for x, y, z in (q[::-1] if e > 0 else q)], PALE)
+
+
 def counter(s, w, front=True, high=.9, y0=-.45, y1=.25):
     for i in range(4):
         a = y0 + (y1 - y0) * i / 4
@@ -942,7 +1011,7 @@ def market_stall(s, k):
     s.pot(1.75, -.85, .2, RED)
 
 
-PROPS = {f.__name__: f for f in (bench, planter, well, fountain, lamp_post, noticeboard, flower_basket, barrel, crates, signpost, terrace, market_stall)}
+PROPS = {f.__name__: f for f in (bench, planter, well, fountain, lamp_post, noticeboard, flower_basket, barrel, crates, signpost, terrace, market_stall, cafe, basket, pigeon)}
 
 
 # --- out --------------------------------------------------------------------------------------------

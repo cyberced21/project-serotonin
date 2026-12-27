@@ -17,6 +17,11 @@ const GONE := 0.87
 ## from the end of the road east, along the village street (world XZ).
 const PARK := Vector2(160, 127.5)
 const TOWN_WAY: Array[Vector2] = [Vector2(186, 126), Vector2(170, 125.5)]
+## In the old town (offsets on the green): over the pass, up the farm lane and in by the south side,
+## to stand just along from the stall. There's no landslide there: the stall itself brings her.
+const TOWN_ROADS: Array[StringName] = [&"pass_road", &"lane_south"]
+const TOWN_IN: Array[Vector2] = [Vector2(1.2, 16.4), Vector2(2.6, 14.9)]
+const TOWN_PARK := Vector2(5.4, 14.5)
 const CART := preload("res://models/village/props/trader_cart.glb")
 ## Sounds (audio/trader/SOURCES.md): hooves and wheels while she drives (looped from the cart), the
 ## horse snorting now and then while parked.
@@ -25,7 +30,7 @@ const SNORT := preload("res://audio/trader/snort.wav")
 const CART_DB := -6.0
 const SNORT_DB := -8.0
 const SNORT_GAP := Vector2(9.0, 20.0)
-const PERSON := preload("res://models/village/villager_trader.glb")
+const PERSON := preload("res://models/people/trader.glb")
 ## What she brings: [id, kind (dog / decoration / lantern), title, blurb, cost]. One of each kind
 ## per visit, in turn.
 const SPECIALS := [
@@ -44,7 +49,9 @@ var _day := 0        # mornings since the world began (counted at each sunrise)
 var _open_day := -1  # the morning the road east opened, or -1
 var _owned: Dictionary[StringName, bool] = {}
 var _cart: Node3D
-var _person: Node3D
+var _person: Node3D  # her mark: her body is a child of it
+var _body: PersonBody
+var _mood_in := 0.0
 var _path := PackedVector2Array()  # the road east's end down to the parking spot
 var _parts: Dictionary[StringName, Node3D] = {}
 var _rest: Dictionary[StringName, Transform3D] = {}
@@ -64,12 +71,14 @@ func _ready() -> void:
 	_cart = CART.instantiate() as Node3D
 	_cart.name = "Cart"
 	add_child(_cart)
-	_person = PERSON.instantiate() as Node3D
+	_person = Node3D.new()
 	_person.name = "Person"
 	add_child(_person)
-	for n in [_cart, _person]:
-		for m in (n as Node).find_children("*", "MeshInstance3D", true, false):
-			PaletteMaterial.apply((m as MeshInstance3D))
+	var model := PERSON.instantiate() as Node3D
+	_person.add_child(model)
+	_body = PersonBody.of(model)
+	for m in _cart.find_children("*", "MeshInstance3D", true, false):
+		PaletteMaterial.apply((m as MeshInstance3D))
 	for part: StringName in [&"WheelL", &"WheelR", &"Horse", &"Head", &"LegFL", &"LegFR", &"LegBL", &"LegBR"]:
 		var n := _cart.find_child(String(part), true, false) as Node3D
 		if n:
@@ -189,7 +198,7 @@ func _apply(s: Array) -> void:
 
 
 func _check_open() -> void:
-	if _open_day < 0 and Projects.is_done(&"retaining_wall"):
+	if _open_day < 0 and Projects.is_done(&"market" if Maps.old_town() else &"retaining_wall"):
 		_open_day = _day
 		SaveGame.mark_dirty()
 
@@ -217,16 +226,22 @@ func _process(delta: float) -> void:
 	var ahead := _along(clampf(k + (-0.01 if leaving else 0.01), 0.0, 1.0))
 	var dir := (ahead - at).normalized() if ahead.distance_to(at) > 0.001 else Vector2(0, 1)
 	var pos := Vector3(at.x, _ground(at), at.y)
-	# the models face -Z (Blender -Y): the horse leads along `dir`
-	var yaw := atan2(-dir.x, -dir.y)
+	var yaw := atan2(dir.x, dir.y)  # (the horse is on the cart's +Z)
 	_cart.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos)
 	if moving:  # she rides on the cart's front
-		_person.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos + Basis(Vector3.UP, yaw) * Vector3(0.3, 0.75, -0.8))
+		_person.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos + Basis(Vector3.UP, yaw) * Vector3(0.25, 0.34, 0.95))
+		_body.play(&"sit")
+		_body.look(0.0, 0.0)
 	else:  # parked: standing beside it, facing the square
-		var side := Basis(Vector3.UP, yaw) * Vector3(1.4, 0.0, -1.2)
-		var spot := pos + side
+		var middle := WorldMap.village_center() - at
+		var side := signf((Basis(Vector3.UP, yaw) * Vector3.RIGHT).dot(Vector3(middle.x, 0, middle.y)))
+		var spot := pos + Basis(Vector3.UP, yaw) * Vector3(1.35 * side, 0.0, -0.3)
 		spot.y = _ground(Vector2(spot.x, spot.z))
-		_person.global_transform = Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), spot)
+		_person.global_transform = Transform3D(Basis(Vector3.UP, yaw + PI * 0.5 * side), spot)
+		_mood_in -= delta
+		if _mood_in <= 0.0:
+			_mood_in = randf_range(6.0, 12.0)
+			_body.play(([&"idle", &"offer", &"fold_arms", &"idle"] as Array[StringName]).pick_random())
 	_animate(delta, moving)
 	if moving and not _rolling.playing:
 		_rolling.play()
@@ -260,6 +275,9 @@ func _pose_part(part: StringName, turn: Basis) -> void:
 
 ## The road east from its far end, then through the village to the parking spot.
 func _build_path() -> void:
+	if Maps.old_town():
+		_build_town_path()
+		return
 	for r in WorldMap.roads():
 		if r["id"] == &"east_road":
 			var road: PackedVector2Array = (r["pts"] as PackedVector2Array).duplicate()
@@ -271,6 +289,24 @@ func _build_path() -> void:
 			for p in TOWN_WAY:
 				_path.append(p)
 			_path.append(PARK)
+
+
+## The old town's way in: over the pass, up the lane, onto the square.
+func _build_town_path() -> void:
+	var way := PackedVector2Array()
+	var middle := WorldMap.village_center()
+	for id in TOWN_ROADS:
+		for r in WorldMap.roads():
+			if r["id"] == id:
+				var road: PackedVector2Array = (r["pts"] as PackedVector2Array).duplicate()
+				if road.size() > 1 and road[0].distance_to(middle) < road[road.size() - 1].distance_to(middle):
+					road.reverse()
+				way.append_array(road)
+	if way.is_empty():
+		return
+	for p in TOWN_IN + [TOWN_PARK]:
+		way.append(middle + p)
+	_path = way
 
 
 ## The point a share `k` of the way along the path (by length).

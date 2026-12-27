@@ -281,7 +281,7 @@ static func apply_areas(main: Node) -> void:
 		if pond:
 			keep_out(pond)
 	if WorldMap.road(&"east_road").is_empty() and Maps.current() != Maps.DEFAULT:
-		for path in ["Landslide", "Trader"]:
+		for path in ["Landslide"] if Maps.old_town() else ["Landslide", "Trader"]:  # (the old town's comes over its pass)
 			var n := main.get_node_or_null(NodePath(path))
 			if n:
 				keep_out(n)

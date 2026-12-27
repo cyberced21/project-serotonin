@@ -715,6 +715,11 @@ func _at_visit(delta: float, talking: bool) -> bool:
 func say(text: String) -> void:
 	if is_instance_valid(_said):
 		_said.queue_free()
+	_said = speech(self, text)
+
+
+## `text` above `who`'s head for a while.
+static func speech(who: Node3D, text: String) -> Label3D:
 	var l := Label3D.new()
 	l.text = text
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -725,14 +730,14 @@ func say(text: String) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.modulate = LookObject.LINE_COLOR
 	l.outline_modulate = Color(0, 0, 0, 0.55)
-	add_child(l)
+	who.add_child(l)
 	l.position = Vector3.UP * 2.3
-	_said = l
 	var t := l.create_tween()
 	t.tween_property(l, "modulate:a", 1.0, 0.25).from(0.0)
 	t.tween_interval(LookObject.HOLD + 1.0)
 	t.tween_property(l, "modulate:a", 0.0, 0.6)
 	t.tween_callback(l.queue_free)
+	return l
 
 
 ## Free to come and play dice (DiceGame): out at the tavern and settled in, nothing else on.

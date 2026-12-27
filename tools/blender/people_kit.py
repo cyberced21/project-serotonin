@@ -69,16 +69,50 @@ PEOPLE = {
               "eyes/*-eye-height2-incr": .05},
         skin="old_caucasian_male", warm=(214, 150, 122), hair="short04", hair_col=(.60, .57, .52), brows="eyebrow009", eyes="lightblue", beard="long", brow=1.1,
         shoes="culturalibre_male_boots", shoe_col=(.10, .06, .036)),
+    # The trader, who drives over the pass: tall, weathered, a wide felt hat, a long travelling coat
+    "trader": dict(sex="f", macro=dict(gender=.06, age=.66, muscle=.60, weight=.48, proportions=.55, height=.62, cupsize=.50, firmness=.5),
+        face={"head/head-oval": .3, "cheek/*-cheek-bones-incr": .4, "nose/nose-hump-incr": .25, "mouth/mouth-angles-up": 1., "mouth/mouth-scale-horiz-incr": .2, "eyes/*-eye-height2-incr": .2},
+        skin=F, warm=(196, 128, 94), hair="braid01", hair_col=(.085, .045, .028), brows="eyebrow009", eyes="green", hat=.050, light=.6,
+        shoes="culturalibre_male_boots", shoe_col=(.09, .05, .03)),
+    # The stallkeeper you barter with: brisk and rosy, a green apron, a yellow headscarf
+    "keeper": dict(sex="f", macro=dict(gender=.05, age=.58, muscle=.46, weight=.60, proportions=.5, height=.46, cupsize=.58, firmness=.5),
+        face={"head/head-round": .35, "cheek/*-cheek-volume-incr": .45, "mouth/mouth-angles-up": 1., "nose/nose-point-up": .25, "eyes/*-eye-height2-incr": .25},
+        skin=F, warm=(226, 158, 124), hair="ponytail01", bun=True, hair_col=(.26, .12, .045), brows="eyebrow009", eyes="brown", low=True, light=.6,
+        shoes="toigo_mj_cloth_shoes", shoe_col=(.10, .05, .028)),
+    # The carter: stout, bearded, a cap and a leather apron over his shirt
+    "carter": dict(sex="m", macro=dict(gender=.95, age=.72, muscle=.60, weight=.70, proportions=.5, height=.50, cupsize=.5, firmness=.5),
+        face={"head/head-round": .3, "nose/nose-volume-incr": .5, "cheek/*-cheek-volume-incr": .4, "mouth/mouth-angles-up": .9, "eyes/*-eye-height2-incr": .1},
+        skin=M, warm=(216, 146, 116), hair="short02", hair_col=(.17, .13, .10), brows="eyebrow009", eyes="brown", beard="full", hat=.055, light=.6,
+        shoes="culturalibre_male_boots", shoe_col=(.10, .06, .035)),
 }
+# The townsfolk (the crowd): lighter, half the picture, their clothes and hair baked pale and coloured in the
+# game (shaders/townsfolk.gdshader: `tint` says which cloth takes which colour), so a few make a crowd.
+def _town(sex, age, weight, height, hair, warm, skin, **more):
+    f = sex == "f"
+    return dict(dict(sex=sex, macro=dict(gender=.05 if f else .95, age=age, muscle=.5, weight=weight, proportions=.5, height=height, cupsize=.52, firmness=.5),
+        face={"mouth/mouth-angles-up": .8, "eyes/*-eye-height2-incr": .2}, skin=skin, warm=warm, hair=hair, hair_col=(.40, .30, .22), brows="eyebrow009", eyes="brown",
+        light=.30, town=True, low=f, shoes="toigo_mj_cloth_shoes" if f else "culturalibre_male_boots", shoe_col=(.09, .05, .03)), **more)
+
+
+PEOPLE.update({
+    "town_lucia": _town("f", .50, .45, .54, "ponytail01", (222, 156, 124), "young_caucasian_female", bun=True),
+    "town_nonna": _town("f", .90, .66, .32, "ponytail01", (216, 158, 132), "old_caucasian_female", bun=True, face={"nose/nose-volume-incr": .35, "mouth/mouth-angles-up": .8, "head/head-round": .4}),
+    "town_vera": _town("f", .64, .72, .46, "ponytail01", (212, 144, 112), F, bun=True, face={"head/head-round": .5, "cheek/*-cheek-volume-incr": .4, "mouth/mouth-angles-up": 1.}),
+    "town_dina": _town("f", .56, .50, .60, "ponytail01", (190, 128, 94), F, hat=.050, face={"head/head-diamond": .3, "mouth/mouth-angles-up": .9, "nose/nose-scale-vert-incr": .15}),
+    "town_beppe": _town("m", .92, .60, .42, "short04", (218, 154, 126), "old_caucasian_male", hat=.055, beard="moustache", face={"nose/nose-volume-incr": .5, "head/head-round": .3, "mouth/mouth-angles-up": .8}),
+    "town_nico": _town("m", .50, .44, .64, "short02", (212, 146, 112), "young_caucasian_male", face={"head/head-oval": .3, "mouth/mouth-angles-up": 1., "ears/*-ear-wing-incr": .3}),
+    "town_marco": _town("m", .68, .78, .54, "short04", (208, 138, 108), M, face={"head/head-square": .4, "cheek/*-cheek-volume-incr": .5, "mouth/mouth-angles-up": 1., "nose/nose-scale-horiz-incr": .3}),
+    "town_tomas": _town("m", .72, .52, .60, "short02", (196, 126, 94), M, hat=.048, beard="full", face={"head/head-square": .2, "nose/nose-hump-incr": .3, "mouth/mouth-angles-up": .7}),
+})
 SOFT = {"eyes/*-eye-scale-incr": .55, "nose/nose-scale-vert-decr": .2, "mouth/mouth-scale-horiz-incr": .2, "cheek/*-cheek-volume-incr": .25}
 HEAD, HAND = 1.10, 1.06
 FACES = {"blink": ["eye-left-closure", "eye-right-closure"], "talk": ["mouth-open"], "smile": ["mouth-corner-puller"]}
-SIZE = 2048
 
-
-def skins():
+def skins(names):
     from PIL import Image, ImageEnhance, ImageFilter
     for who, p in PEOPLE.items():
+        if names and who not in names:
+            continue
         f = [x for x in glob.glob(f"{DATA}/skins/{p['skin']}/*") if x.lower().endswith((".png", ".jpg")) and "norm" not in x.lower() and "spec" not in x.lower()][0]
         im = Image.open(f).convert("RGB").resize((2048, 2048))
         im = Image.blend(im, Image.new("RGB", im.size, p["warm"]), .22).filter(ImageFilter.GaussianBlur(4))
@@ -90,7 +124,7 @@ def skins():
 
 
 if sys.argv[1:2] == ["skins"]:
-    skins()
+    skins(sys.argv[2:])
     sys.exit()
 
 import bpy, bmesh
@@ -157,6 +191,8 @@ def smooth(t):
 class Person:
     def __init__(s, who):
         s.who, s.p = who, PEOPLE[who]
+        s.light, s.town = s.p.get("light", 1.), s.p.get("town", False)
+        s.zone = {}  # cloth's name: the colour the game gives it (1 or 2)
         s.f = s.p["sex"] == "f"
         face = dict(s.p["face"])
         for k, v in SOFT.items():
@@ -291,7 +327,7 @@ class Person:
 
     def thin(s, o, target, keep=None):
         """Fewer triangles, the same shape (and the points in `keep` mostly where they are)."""
-        n = tris(o)
+        n, target = tris(o), int(target * (s.light if target > 600 else max(s.light, .6)))  # (small things keep their shape)
         if n > target:
             d = o.modifiers.new("thin", "DECIMATE")
             d.ratio = target / n
@@ -484,10 +520,11 @@ class Person:
                 c.z -= .03 * (knee - c.z) / (knee - ank)
         hang = s.skirt_weights(.93, .11)
         s.piece("skirt", "helper-skirt", [], wool, .012, 2600, shape=pleat, fold=.005, soft=2, weights=hang)
-        s.piece("yoke", "helper-tights", [lambda c: c.z - (stop - .04), lambda c: waist + .03 - c.z], wool, .022, 350, fold=.003, soft=2, where=s.torso)
-        aw = lambda c: min(width + .12 * max(0, waist - c.z) - abs(c.x), -.02 - c.y)
-        s.piece("apron", "helper-skirt", [aw, lambda c: c.z - (knee - .13)], white, .036, 1100, shape=pleat, fold=.004, soft=2, weights=hang)
-        s.piece("apron_yoke", "helper-tights", [aw, lambda c: c.z - (stop - .08), lambda c: waist + .03 - c.z], white, .050, 260, fold=.002, soft=3, where=s.torso)
+        s.piece("yoke", "helper-tights", [lambda c: c.z - (stop - (.04 if white is not None else .09)), lambda c: waist + .03 - c.z], wool, .022 if white is not None else .034, 350, fold=.003, soft=2, where=s.torso)
+        if white is not None:
+          aw = lambda c: min(width + .12 * max(0, waist - c.z) - abs(c.x), -.02 - c.y)
+          s.piece("apron", "helper-skirt", [aw, lambda c: c.z - (knee - .13)], white, .036, 1100, shape=pleat, fold=.004, soft=2, weights=hang)
+          s.piece("apron_yoke", "helper-tights", [aw, lambda c: c.z - (stop - .08), lambda c: waist + .03 - c.z], white, .050, 260, fold=.002, soft=3, where=s.torso)
         s.piece("sash", "helper-tights", [lambda c: c.z - (waist - .01), lambda c: waist + .032 - c.z], sash,
                 .056, 300, fold=.003, soft=2, where=s.torso)
         s.piece("stockings", "helper-tights", [lambda c: ank + .17 - c.z, lambda c: c.z - (ank - .022)], stock, .003, 350, fold=0, thick=0, sub=1, where=s.torso)
@@ -663,6 +700,136 @@ class Person:
         s.piece("scarf", "body", [lambda c: c.z - (neck - .045 - .22 * max(0, -c.y)), lambda c: neck + .030 - c.z, lambda c: c.y + .012], m("scarf", (.12, .15, .085), .95, 420, .1, .5),
                 .022, 850, sub=1, fold=.008, soft=2, where=lambda c: abs(c.x) < .12)
 
+    # --- the trader, the stallkeeper, the carter
+    def kerchief(s, mat):
+        head = [s.full[i] for i in s.skin_ids if s.full[i].z > s.headz + .08]
+        hy, ey = min(c.y for c in head), (min(c.y for c in head) + max(c.y for c in head)) / 2
+        s.piece("kerchief", "body", [lambda c: (c.y - (hy + .052)) - .55 * (s.top - c.z), lambda c: c.z - (s.top - .15), lambda c: ey + .075 - c.y],
+                mat, .017, 500, fold=.004, soft=2, where=lambda c: c.z > s.headz)
+
+    def scarf(s, mat, off=.020, low=.030):
+        s.piece("neckerchief", "body", [lambda c: c.z - (s.neck - low - .18 * max(0, -c.y)), lambda c: s.neck + .026 - c.z], mat,
+                off, 850, sub=1, fold=.005, soft=2, where=lambda c: abs(c.x) < .11)
+
+    def waistcoat(s, mat, down=.075):
+        waist, neck = s.waist, s.neck
+        s.piece("waistcoat", "helper-tights", [lambda c: c.z - (waist - down), lambda c: neck - .012 - c.z if c.y > 0 else neck - .012 - 1.7 * max(0, .11 - abs(c.x)) - c.z,
+                lambda c: s.sh * .84 - abs(c.x), lambda c: abs(c.x) - .012 - .10 * max(0, waist + .03 - c.z) if c.y < 0 else 1.],
+                mat, lambda c: .032 - .010 * smooth((c.z - neck + .09) / .06), 1500, fold=.005, soft=2, where=s.torso)
+
+    def long_apron(s, mat):
+        waist, neck, stop = s.waist, s.neck, s.stop
+        front = lambda c: min(.18 - abs(c.x), -c.y)
+        s.piece("apron_skirt", "helper-skirt", [front, lambda c: c.z - (s.knee + .03)], mat, lambda c: .030 + .035 * max(0, min(1, (stop - c.z) / .15)),
+                700, soft=3, weights=s.skirt_weights(.96, .09))
+        s.piece("apron_yoke", "helper-tights", [front, lambda c: c.z - (stop - .09), lambda c: waist + .02 - c.z], mat, .040, 260, fold=.002, soft=2, where=s.torso)
+        s.piece("apron_bib", "helper-tights", [lambda c: .118 + .125 * max(0, waist + .12 - c.z) - abs(c.x) if c.y < .02 else -1., lambda c: c.z - (waist - .02),
+                lambda c: neck - .095 - c.z], mat, .028, 500, fold=.003, soft=3, where=s.torso)
+        s.braces(mat, .088, .013, neck - .115)
+
+    def flat_cap(s, mat):
+        head = [s.full[i] for i in s.skin_ids if s.full[i].z > s.headz + .08]
+        hy = min(c.y for c in head)
+        brim = lambda c: c.z - (s.top - .088 + .10 * -(c.y - hy - .09))
+
+        def crown(c):  # low, pulled forward
+            h = smooth((c.z - (s.top - .06)) / .09)
+            c.z -= .010 * h
+            c.y -= .020 * h
+        s.piece("cap", "body", [brim], mat, .022, 700, fold=.003, soft=2, shape=crown, where=lambda c: c.z > s.top - .16)
+        z0 = s.top - .070
+        s.lathe("cap_peak", [(1.02, .010), (1.10, .006), (1.24, -.004), (1.26, -.010)], mat, z0, .12, back=-.012)
+
+    def hat_of(s, mat, band, wide=1.6):
+        z0 = s.top - .060
+        s.lathe("straw_hat", [(0, .092), (.5, .090), (.85, .076), (1.0, .045), (1.04, .0), (1.12, -.004), (wide, -.010), (wide + .35, -.020), (wide + .39, -.024)], mat, z0, -.10)
+        s.lathe("straw_band", [(1.065, .002), (1.045, .030)], band, z0, -.10)
+
+    def dress_trader(s):
+        m = s.cloth_mat
+        waist, neck, stop = s.waist, s.neck, s.stop
+        coat = m("coat", (.26, .11, .045), .85, 420, .12, .35)
+        s.shirt(m("shirt", (.60, .53, .40), .9, 650, .06), .93, .7)
+        s.trousers(m("trousers", (.085, .075, .07), .95, 450, .15, .4))
+
+        def flare(c):
+            k = max(0, min(1, (stop - c.z) / (stop - s.ank)))
+            c.x *= 1 + .22 * k
+            c.y = .02 + (c.y - .02) * (1 + .18 * k)
+        s.piece("coat_sleeves", "helper-tights", [lambda c: s.along(c) - .02, lambda c: .90 - s.along(c)], coat, .050, 900, fold=.008, soft=2, where=s.isarm)
+        s.waistcoat(coat, .04)
+        s.piece("coat_hips", "helper-tights", [lambda c: c.z - (stop - .09), lambda c: waist + .01 - c.z, lambda c: abs(c.x) - .032 if c.y < 0 else 1.], coat, .046, 500, fold=.002, soft=2, where=s.torso)
+        s.piece("coat_tails", "helper-skirt", [lambda c: c.z - (s.knee - .02), lambda c: abs(c.x) - .040 - .20 * max(0, stop - c.z) if c.y < .0 else 1.],
+                coat, .042, 900, shape=flare, fold=.005, soft=2, weights=s.skirt_weights(.90, .10))
+        s.belt((.07, .038, .022), .060)
+        s.scarf(m("scarf", (.055, .19, .20), .9, 600, .08), .026, .045)
+        s.hat_of(m("felt", (.075, .048, .032), .9, 300, .1, .4, folds=.05), m("band", (.42, .26, .07), .8, 500), 1.55)
+
+    def dress_keeper(s):
+        m = s.cloth_mat
+        s.gown(m("linen", (.72, .66, .55), .9, 700, .05), m("skirt", (.13, .085, .16), .92, 500), m("apron", (.15, .24, .10), .9, 600, .06, .3),
+               m("sash", (.11, .18, .075), .9, 600, .05, .25), m("bodice", (.34, .16, .055), .9, 500), m("stock", (.5, .45, .38)), cuff=.62)
+        s.kerchief(m("scarf", (.66, .40, .09), .9, 600, .08))
+
+    def dress_carter(s):
+        m = s.cloth_mat
+        s.shirt(m("shirt", (.16, .22, .28), .92, 600, .10), .62, .6)
+        s.trousers(m("trousers", (.15, .115, .08), .95, 450, .15, .4))
+        s.long_apron(m("leather", (.20, .105, .05), .55, 90, .16, .35, 14, folds=.15))
+        s.belt(off=.056)
+        s.flat_cap(m("cap", (.12, .095, .07), .95, 260, .12, .8, folds=.2))
+
+    # --- the townsfolk: `pale` cloth takes its colour in the game, zone 1 the main garment, 2 the second
+    def pale(s, name, zone, weave=500, bump=.3):
+        s.zone[name] = zone
+        return s.cloth_mat(name, (.60, .59, .57), .92, weave, .09, bump)
+
+    def dress_town_lucia(s):
+        s.gown(s.cloth_mat("linen", (.72, .66, .55), .9, 700, .05), s.pale("skirt", 1), None, s.cloth_mat("sash", (.40, .33, .25), .9, 600), s.pale("bodice", 2), s.cloth_mat("stock", (.5, .45, .38)), cuff=.60)
+
+    def dress_town_nonna(s):
+        s.gown(s.pale("blouse", 1), s.pale("skirt", 1), s.cloth_mat("apron", (.50, .45, .37), .9, 650, .05), s.cloth_mat("sash", (.38, .33, .26), .9, 650), s.pale("bodice", 1), s.cloth_mat("stock", (.12, .10, .09)),
+               split=0., cuff=.92, scoop=.2)
+        s.kerchief(s.pale("scarf", 2))
+        # her shawl: round the shoulders, down to a point behind
+        s.piece("shawl", "helper-tights", [lambda c: c.z - (s.chest - (.02 if c.y > 0 else -.04) - (.12 * (1 - min(1, abs(c.x) / .15)) if c.y > 0 else 0.)), lambda c: s.neck + .004 - c.z,
+                lambda c: abs(c.x) - .02 - .10 * max(0, s.neck - .02 - c.z) if c.y < 0 else 1.], s.pale("shawl", 2, 260, .6), .050, 900, fold=.006, soft=2, where=lambda c: s.torso(c))
+
+    def dress_town_vera(s):
+        s.gown(s.cloth_mat("linen", (.68, .62, .50), .9, 700, .05), s.pale("skirt", 1), s.cloth_mat("apron", (.72, .68, .60), .9, 650, .05, .25), s.cloth_mat("sash", (.60, .55, .47), .9, 650), s.pale("bodice", 1),
+               s.cloth_mat("stock", (.45, .40, .33)), cuff=.58)
+        s.kerchief(s.pale("scarf", 2))
+
+    def dress_town_dina(s):
+        s.gown(s.pale("blouse", 2), s.pale("skirt", 1), None, s.pale("sash", 2), s.pale("bodice", 1), s.cloth_mat("stock", (.5, .45, .38)), split=0., cuff=.62, scoop=1.)
+        s.hat_of(s.cloth_mat("straw", (.50, .34, .13), .9, 160, .14, .8, 30, folds=.3), s.pale("band", 2))
+
+    def dress_town_beppe(s):
+        s.shirt(s.cloth_mat("shirt", (.66, .60, .50), .92, 650, .06), .92, .4)
+        s.trousers(s.cloth_mat("trousers", (.13, .105, .085), .95, 450, .15, .4))
+        s.waistcoat(s.pale("waistcoat", 1))
+        s.scarf(s.pale("scarf", 2))
+        s.flat_cap(s.pale("cap", 1, 260, .6))
+
+    def dress_town_nico(s):
+        s.shirt(s.pale("shirt", 2), .60, .8)
+        s.trousers(s.pale("trousers", 1), .15)
+        s.belt((.09, .05, .03), .024)
+        s.braces(s.cloth_mat("leather", (.13, .07, .036), .6, 90, .16, .35))
+
+    def dress_town_marco(s):
+        s.shirt(s.pale("shirt", 2), .60, .6)
+        s.trousers(s.cloth_mat("trousers", (.11, .095, .085), .95, 450, .15, .4))
+        s.long_apron(s.pale("apron", 1, 600))
+        s.belt((.40, .36, .30), .046)
+
+    def dress_town_tomas(s):
+        s.shirt(s.pale("shirt", 2), .90, .8)
+        s.trousers(s.cloth_mat("trousers", (.16, .12, .08), .95, 450, .15, .4))
+        s.waistcoat(s.pale("waistcoat", 1), .10)
+        s.belt((.08, .045, .025), .046)
+        s.hat_of(s.cloth_mat("straw", (.44, .30, .12), .9, 160, .14, .8, 30, folds=.3), s.pale("band", 1), 1.45)
+
     # --- head: hair, brows, lashes, eyes, beard
     def hair(s):
         p = s.p
@@ -820,7 +987,7 @@ class Person:
         face = [[v.index for v in f.verts] for f in bm.faces]
         bm.free()
         real = {b.name for b in s.rig.data.bones}
-        layers = 6 if long else 4
+        layers = 6 if long else 3 if s.town else 4
         V, Q, U, G = [], [], [], []
         for L in range(layers):
             f = (L + .4) / layers
@@ -879,6 +1046,8 @@ class Person:
             bpy.ops.object.modifier_move_up(modifier="thin")
         bpy.ops.object.modifier_apply(modifier="thin")
         body.vertex_groups.remove(body.vertex_groups["_thin"])
+        if s.town:  # (the crowd: seen from a few steps off)
+            s.thin(body, 9500)
         for p in body.data.polygons:
             p.use_smooth = True
         m = s.skin_mat()
@@ -1022,7 +1191,7 @@ class Person:
         shoe = s.asset("clothes/" + s.p["shoes"], "Clothes")
         shoe.data.materials.clear()
         shoe.data.materials.append(s.cloth_mat("boots", s.p["shoe_col"], .55, 60, .25, folds=.15))
-        s.shoe = s.thin(shoe, 1500)
+        s.shoe = s.thin(shoe, int(1500 * max(1., .65 / s.light)))
         s.cloth.append(shoe)
         s.mark_y = s.mark("head-2").y - .02
         s.skin()
@@ -1030,6 +1199,11 @@ class Person:
         s.unwrap()
         for o in s.cloth:
             assert len(o.data.uv_layers) == 2, o.name
+        if s.town:  # which colour each cloth takes in the game: red the first, green the second
+            for o in s.cloth:
+                z = s.zone.get(o.data.materials[0].name.split(".")[0], 0)
+                a = o.data.color_attributes.new("tint", "BYTE_COLOR", "CORNER")
+                a.data.foreach_set("color_srgb", [float(z == 1), float(z == 2), 0., 1.] * len(a.data))
         only(s.body, *[o for o in s.cloth if o is not s.body])
         bpy.ops.object.join()
         o = s.body
@@ -1053,6 +1227,10 @@ class Person:
         o.data.materials.append(s.final("pp_body", img["col"], img["nrm"], .82))
         for p in o.data.polygons:
             p.material_index = 0
+        if s.town:
+            o.data.color_attributes.active_color = o.data.color_attributes["tint"]
+            o.data.color_attributes.render_color_index = o.data.color_attributes.active_color_index
+            assert {round(c.color_srgb[2]) for c in o.data.color_attributes["tint"].data} == {0}, "tint lost"
         o = s.join([o], "Body")
         s.add_shapes(o, None)
         h = s.join(s.alpha, "Hair")
@@ -1079,10 +1257,11 @@ class Person:
 
     def bake(s, o):
         sc = bpy.context.scene
+        SIZE = 1024 if s.town else 2048
         sc.render.engine = "CYCLES"
         sc.cycles.device = "CPU"
         sc.cycles.use_denoising = False
-        sc.render.bake.margin = 8
+        sc.render.bake.margin = SIZE // 256
         sc.world = sc.world or bpy.data.worlds.new("w")
         sc.world.light_settings.distance = .22
         img = {}
@@ -1145,7 +1324,7 @@ class Person:
         only(s.rig, *s.meshes)
         path = f"{OUT}/{s.who}.glb"
         bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_animations=False, export_morph=True, export_morph_normal=False,
-                                  export_tangents=True, export_skins=True, export_image_format="AUTO", export_jpeg_quality=88, export_yup=True)
+                                  export_tangents=True, export_skins=True, export_image_format="AUTO", export_vertex_color="ACTIVE" if s.town else "NONE", export_jpeg_quality=88, export_yup=True)
         print("WROTE", path, os.path.getsize(path) // 1024, "KB")
 
 

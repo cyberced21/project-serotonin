@@ -120,6 +120,9 @@ func _ready() -> void:
 		var rows := MarketRows.new()
 		rows.name = "MarketRows"
 		add_child(rows)
+		var life := TownLife.new()
+		life.name = "TownLife"
+		add_child(life)
 
 
 func _process(delta: float) -> void:

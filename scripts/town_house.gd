@@ -18,6 +18,9 @@ const RIDGE := 0.18
 @export var box := Rect2(-3.5, -4.0, 7.0, 8.0)
 @export var eaves := 0.0
 
+## Where each house's front door is, along its front (the kit's HOUSES), and how far out you'd stop.
+const DOORS := {"house_a": -2.0, "house_b": 1.55, "house_c": 0.05, "house_d": 1.9, "house_e": -1.8, "house_f": 0.2}
+const DOORSTEP := 0.75
 
 func _ready() -> void:
 	add_to_group("fixture")
@@ -32,6 +35,14 @@ func _begin() -> void:
 	Village.tier_changed.connect(func(id: StringName, _t: int) -> void:
 		if id == follows:
 			_show(_wanted(), true))
+
+
+## The doorstep (for the townsfolk who live there: TownCrowd), or null: the market hall has none.
+func doorstep() -> Variant:
+	for h: String in DOORS:
+		if model and model.resource_path.contains(h):
+			return global_transform * Vector3(DOORS[h], 0.0, box.end.y + DOORSTEP)
+	return null
 
 
 func footprint_radius() -> float:

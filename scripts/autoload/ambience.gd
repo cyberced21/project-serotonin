@@ -159,7 +159,8 @@ func _process(delta: float) -> void:
 	_find_village()
 	var day: float = parts["day"] + parts["evening"] * 0.5
 	var has_village := _village != Vector3.INF
-	_chatter.level = lerpf(_chatter.level, (day if has_village else 0.0) * duck, k)
+	var crowd := get_tree().get_first_node_in_group("town_crowd") as TownCrowd  # (the old town's as loud as it's busy)
+	_chatter.level = lerpf(_chatter.level, (day * (0.15 + 0.85 * crowd.bustle() if crowd else 1.0) if has_village else 0.0) * duck, k)
 	_smithy.level = lerpf(_smithy.level, (day if _smithy_at != Vector3.INF else 0.0) * duck, k)
 	_fire.level = lerpf(_fire.level, (1.0 if _smithy_at != Vector3.INF else 0.0) * duck, k)
 	# one-shots
@@ -305,6 +306,9 @@ func _find_village() -> void:
 	_village = sum / buildings.size()
 	_village_from = buildings[0]
 	_chatter.global_position = _village + Vector3.UP * 2.0
+	if get_tree().get_first_node_in_group("town_crowd"):  # (the old town's market is in its square, not among the outlying cottages)
+		var middle := WorldMap.village_center()
+		_chatter.global_position = Vector3(middle.x, _village.y + 2.0, middle.y)
 	if _smithy_at != Vector3.INF:
 		_smithy.global_position = _smithy_at + Vector3.UP * 1.5
 		_fire.global_position = _smithy_at + Vector3.UP * 1.0

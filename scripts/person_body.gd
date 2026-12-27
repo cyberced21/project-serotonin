@@ -103,6 +103,19 @@ static func _load_shared() -> void:
 	_glow.albedo_color = Color(0.11, 0.09, 0.05)
 
 
+## From now on it only moves when its owner calls `step`: the crowd, where far ones move less often.
+func by_steps() -> void:
+	set_process(false)
+	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+
+
+## Moves on by `delta` seconds (by_steps); `heads`: whether the head turns too (not worth it far off).
+func step(delta: float, heads := true) -> void:
+	_turn.active = heads
+	_anim.advance(delta)
+	_process(delta)
+
+
 ## Goes over to `c` (nothing happens if it's already doing it), `speed` times as fast as it was made.
 func play(c: StringName, speed := 1.0, blend := 0.3) -> void:
 	_hold_at = -1.0

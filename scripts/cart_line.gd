@@ -13,7 +13,7 @@ extends Node3D
 
 const WAGON := preload("res://models/cart/wagon.glb")
 const DONKEY := preload("res://models/animals/donkey.glb")
-const CARTER := preload("res://models/village/villager_keeper.glb")
+const CARTER := preload("res://models/people/carter.glb")
 const HOOVES := preload("res://audio/cart/hooves.wav")
 const RATTLE := preload("res://audio/cart/rattle.wav")
 const BELL := preload("res://audio/cart/bell.wav")
@@ -23,7 +23,7 @@ const BELL := preload("res://audio/cart/bell.wav")
 const WAGON_AT := Vector3(0, 0, -2.3)
 const DONKEY_AT := Vector3(0, 0, -3.0)
 const DONKEY_SCALE := 0.33  # (Animal's: the models are made big)
-const CARTER_AT := Vector3(0.45, 0.72, -1.25)
+const CARTER_AT := Vector3(0.0, 0.35, -1.62)  # (sitting on the front of the bed, 0.82 up)
 const SEAT_AT := Vector3(-0.3, 0.82, 1.5)
 ## Loud at full tilt, quiet at a walk (dB), heard this far (m).
 const SOUND_DB := 0.0
@@ -251,9 +251,13 @@ func _make_cart() -> void:
 	var carter := CARTER.instantiate() as Node3D
 	carter.position = CARTER_AT
 	carter.rotation.y = PI  # (the villagers face +Z too: he looks ahead, the reins in hand)
-	for m in carter.find_children("*", "MeshInstance3D", true, false):
-		PaletteMaterial.apply((m as MeshInstance3D))
-	_cart.add_child(carter)
+	var seat := Node3D.new()  # (a sitting body moves over to its seat: from the seat's own mark)
+	seat.name = "Carter"
+	seat.transform = carter.transform
+	carter.transform = Transform3D.IDENTITY
+	seat.add_child(carter)
+	_cart.add_child(seat)
+	PersonBody.of(carter).play(&"sit")
 	_seat = Marker3D.new()
 	_seat.name = "Seat"
 	_seat.set_meta(&"cart", true)

@@ -26,10 +26,15 @@ func _ready() -> void:
 ## How many stalls are open: each two betterments of the eight buildings open one (a building counts
 ## up to its third tier).
 static func open_count() -> int:
-	var mended := 0
+	return mini(mended() / 2, STALLS.size())
+
+
+## The betterments of the eight buildings so far, 0 to 16.
+static func mended() -> int:
+	var n := 0
 	for id: StringName in [&"town_hall", &"tavern", &"baker_cottage", &"home", &"smithy", &"woodcutter", &"fisher", &"prospector_cottage"]:
-		mended += clampi(Village.tier(id) - 1, 0, 2)
-	return mini(mended / 2, STALLS.size())
+		n += clampi(Village.tier(id) - 1, 0, 2)
+	return n
 
 
 func stalls() -> Array[Prop]:
@@ -47,6 +52,7 @@ func _open(pop: bool) -> void:
 		stall.name = "Stall%d" % (_stalls.size() + 1)
 		stall.model = load("res://models/village/town_stall_%s.gltf" % s[0])
 		stall.snap_to_ground = true
+		stall.collision_from_mesh = true  # (its keeper stands in behind the counter)
 		stall.sink = -HALL_FLOOR if String(s[0]).ends_with("_in") else 0.0
 		var at := VillageDecor.spot("stalls/%d" % _stalls.size(), [s[1], s[2]])
 		stall.transform = decor.frame(at[0], at[1])

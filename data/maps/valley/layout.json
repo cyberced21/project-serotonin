@@ -3852,6 +3852,44 @@
 	"lines": [
 		{
 			"area": "village",
+			"id": "walk_hall",
+			"type": "walkway",
+			"points": [
+				[
+					90.7,
+					13.6
+				],
+				[
+					90.7,
+					9.2
+				],
+				[
+					90.7,
+					4.0
+				],
+				[
+					84.2,
+					4.0
+				]
+			]
+		},
+		{
+			"area": "village",
+			"id": "walk_hall_east",
+			"type": "walkway",
+			"points": [
+				[
+					90.7,
+					4.0
+				],
+				[
+					93.8,
+					4.0
+				]
+			]
+		},
+		{
+			"area": "village",
 			"id": "walk_green",
 			"type": "walkway",
 			"points": [
