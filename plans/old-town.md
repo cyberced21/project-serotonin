@@ -156,8 +156,8 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
    goes by the nearest upgradable building (faded, mended, loved), the clock tower by the town hall; the
    barn, granary and empty cottage by their project. The market hall is empty in a new world (agreed) and
    eight stalls open as the town is bettered, one for every two betterments (`scripts/market_rows.gd`);
-   you still trade at the market stall. The paving is the noticeboard's "The market place" and "The
-   village lanes", which cover the square and lanes. Checked by `tools/test_town_fixtures.gd`.
+   you still trade at the market stall. The paving is the noticeboard's "The market place" for the square,
+   and each lane's own project. Checked by `tools/test_town_fixtures.gd`.
    Seen in the game, off-white walls in the shade came out lime: the grass threw back green light. The
    ground shader now shows the indirect light a greyer grass (all maps; the grass you see is the same).
    Frame rate, whole town restored, 1080p: 70 fps on the square (73 in phase 6), 64 from the air, 70 from
@@ -179,6 +179,9 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
    `tools/test_town_crowd.gd`. The square on market day, 1080p: 73 fps; the crowd costs about half a millisecond.
    *Left for later:* chimney smoke looks beaded in strong wind; people under the hall's roof are dark at noon.
 9. **Checks.** The full test suite, `audit_world.gd`, frame and load times, in-game pictures.
+   *Done 2026-12-27* (`docs/images/oldtown/phase9_in_game.jpg`): all 79 tests pass, the audit finds nothing
+   new on either map, 20-21 s to load. 1080p, restored (as a new world): square 75 fps (81), from the air 64
+   (67), pass 71 (72), canyon rim 85 (91), pinewood's edge 58 (59). Hearthvale's green 69. Not played yet.
 
 ## Risks
 
