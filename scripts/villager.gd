@@ -1,6 +1,7 @@
 class_name Villager
 extends AnimatableBody3D
-## A toy villager living in the Building it's a child of. No rig and no navmesh: the model is
+## A villager living in the Building it's a child of. Greta, Rosa and Bram are real bodies moved by
+## clips (PersonBody, plans/old-town.md); the rest are still toys: no rig, the model is
 ## separate parts (Body, Head, ArmL/R, LegL/R — see tools/blender/make_village.py) posed in code,
 ## and it walks in straight lines between its building's spots:
 ##   Spots/Door, Spots/Work1..3 (the work spot moves up with the tier), and optionally
@@ -106,6 +107,9 @@ var _visit_left := -1.0  # seconds left at your door, once there
 var _said: Label3D
 ## A cutscene is posing this villager (script_pose): no walking, working or talking of its own.
 var scripted := false
+## A real body with a skeleton (plans/old-town.md), or null: a toy of separate parts.
+var _body: PersonBody
+var _look_at := Vector2.ZERO  # (yaw, pitch) of a real body's head, eased
 
 
 func _ready() -> void:
@@ -156,12 +160,18 @@ func interact() -> void:
 
 
 func set_highlighted(on: bool) -> void:
+	if _body:
+		_body.set_highlighted(on)
 	for s in _surfaces:
 		s.set_instance_shader_parameter("highlight", 1.0 if on else 0.0)
 
 
 ## A cutscene's pose for one part (see _pose); the part eases to it every frame.
 func script_pose(part: StringName, x: float, z := 0.0, offset := Vector3.ZERO) -> void:
+	if _body:  # (the hammer arm's height is how far into the swing it is)
+		if part == &"ArmR":
+			_body.hold(&"hammer", 0.55 * clampf((-x - 0.85) / 1.45, 0.0, 1.0))
+		return
 	_pose(part, x, z, 0.0, offset)
 
 
@@ -170,12 +180,14 @@ func script_place(at: Vector3, toward: Vector3) -> void:
 	global_position = _ground(at)
 	var d := toward - global_position
 	_yaw = atan2(d.x, d.z)
-	rotation.y = _yaw
+	global_rotation.y = _yaw  # (the way they face in the world, however their house is turned)
 	reset_physics_interpolation()
 
 
 ## The world position of a part (e.g. the hammer hand), or the villager's own.
 func part_position(part: StringName) -> Vector3:
+	if _body and (part == &"ArmR" or part == &"ArmL"):
+		return _body.hand(part == &"ArmL")
 	return _parts[part].global_position if _parts.has(part) else global_position
 
 
@@ -205,6 +217,9 @@ func _build_model() -> void:
 	inst.name = "Model"
 	add_child(inst)
 	_model = inst
+	_body = PersonBody.of(inst)
+	if _body:
+		return
 	for m in inst.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).material_override = PALETTE
 		_surfaces.append(m)
@@ -528,11 +543,18 @@ func _walk_inside(m: Marker3D) -> void:
 ## Lying in bed: the whole model tipped back along the bed (its marker sits at the foot of the
 ## mattress, +Z toward the pillow).
 func _set_lying(on: bool) -> void:
-	_model.rotation.x = PI / 2 if on else 0.0
-	_model.position.y = 0.12 if on else 0.0
+	if _body:  # on their back, the head to the pillow
+		_model.basis = Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP) if on else Basis.IDENTITY
+		_model.position = Vector3(0, 0.12, 0) if on else Vector3.ZERO
+	else:
+		_model.rotation.x = PI / 2 if on else 0.0
+		_model.position.y = 0.12 if on else 0.0
 
 
 func _animate_sleep() -> void:
+	if _body:
+		_body.play(&"sleep")
+		return
 	var breathe := sin(_phase * 1.1)
 	_pose(&"Body", 0.0, 0.0, 0.0, Vector3(0, breathe * 0.01, 0))
 	_pose(&"ArmL", 0.0, -0.05)
@@ -929,7 +951,7 @@ func _marker_yaw(m: Marker3D) -> float:
 
 func _face_marker(m: Marker3D) -> void:
 	_yaw = _marker_yaw(m)
-	rotation.y = _yaw
+	global_rotation.y = _yaw
 
 
 func _turn_toward(p: Vector3, delta: float, rate: float) -> void:
@@ -940,11 +962,14 @@ func _turn_toward(p: Vector3, delta: float, rate: float) -> void:
 
 func _turn_to_yaw(yaw: float, delta: float, rate: float) -> void:
 	_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-rate * delta))
-	rotation.y = _yaw
+	global_rotation.y = _yaw
 
 
 ## Head follows the player when they're near and roughly in front.
 func _look(delta: float) -> void:
+	if _body:
+		_body_look(delta)
+		return
 	if not _parts.has(&"Head"):
 		return
 	var yaw := 0.0
@@ -967,6 +992,11 @@ func _look(delta: float) -> void:
 # --- animation ------------------------------------------------------------------------------
 
 func _animate_idle() -> void:
+	if _body:
+		_body.talking = state == State.TALK or is_instance_valid(_said)
+		_body.joy = 0.35 if state == State.TALK else 0.0
+		_body.play(&"talk" if _body.talking else &"idle")
+		return
 	var breathe := sin(_phase * 2.2)
 	_pose(&"Body", 0.0, 0.0, 0.0, Vector3(0, breathe * 0.008, 0))
 	_pose(&"ArmL", 0.04 * breathe, -0.08)
@@ -981,6 +1011,9 @@ func _seated() -> bool:
 
 
 func _animate_sit() -> void:
+	if _body:
+		_body.play(&"sit")
+		return
 	var sway := sin(_phase * 0.8)
 	_pose(&"Body", -0.08, sway * 0.02, 0.0, Vector3(0, 0.02, -0.05))  # sat back a little
 	_pose(&"LegL", -1.45, -0.06)  # legs out in front over the edge of the seat
@@ -992,6 +1025,9 @@ func _animate_sit() -> void:
 ## At the tavern, settled in (sitting, or standing at the bar): chatting with their hands, a
 ## drink now and then, and the odd laugh. Each villager out of step with the others.
 func _animate_chat(seated: bool) -> void:
+	if _body:
+		_body_chat(seated)
+		return
 	var me := float(get_instance_id() % 97)
 	if seated:
 		_animate_sit()
@@ -1021,6 +1057,10 @@ func _animate_chat(seated: bool) -> void:
 
 ## On the stage: a fiddle under the chin, the bow sawing away, a foot tapping.
 func _animate_fiddle() -> void:
+	if _body:
+		_body.joy = 0.4
+		_body.play(&"fiddle")
+		return
 	var beat := _phase * 7.0
 	_pose(&"ArmL", -1.5, -0.55)  # holding the neck out to the left
 	_pose(&"ArmR", -1.25 + sin(beat * 0.5) * 0.28, 0.35 + cos(beat * 0.5) * 0.12)  # the bow
@@ -1031,6 +1071,10 @@ func _animate_fiddle() -> void:
 
 ## Dancing: hopping from foot to foot, arms up and swinging, a little sway.
 func _animate_dance() -> void:
+	if _body:
+		_body.joy = 0.7
+		_body.play(&"dance")
+		return
 	var beat := _phase * 6.5
 	var hop := absf(sin(beat * 0.5))
 	_pose(&"Body", 0.0, sin(beat * 0.25) * 0.15, 0.0, Vector3(0, hop * 0.07, 0))
@@ -1042,6 +1086,8 @@ func _animate_dance() -> void:
 
 ## A fiddle and bow in hand while they're playing on the stage.
 func _show_fiddle(on: bool) -> void:
+	if _body:
+		return
 	if not on and _fiddle == null:
 		return
 	if _fiddle == null:
@@ -1075,6 +1121,12 @@ func _show_fiddle(on: bool) -> void:
 
 ## A mug in the right hand while they're out at the tavern.
 func _show_mug(on: bool) -> void:
+	if _body:
+		var mug: Array[StringName] = []
+		if on:
+			mug.append(&"mug")
+		_body.also_hold(mug)
+		return
 	if not on and _mug == null:
 		return
 	if _mug == null:
@@ -1097,6 +1149,11 @@ func _show_mug(on: bool) -> void:
 
 
 func _animate_walk() -> void:
+	if _body:
+		_body.talking = false
+		_body.joy = 0.0
+		_body.walk(_speed, &"stroll" if building.def.id == &"town_hall" else &"walk")
+		return
 	var s := sin(_walk_cycle)
 	var a := clampf(_speed / walk_speed, 0.25, 1.3)  # small steps when slow, big when hurrying
 	_pose(&"LegL", s * 0.6 * a)
@@ -1107,6 +1164,11 @@ func _animate_walk() -> void:
 
 
 func _animate_cheer() -> void:
+	if _body:
+		_body.talking = true
+		_body.joy = 0.9
+		_body.play(&"cheer")
+		return
 	var t := _cheer_time
 	var hop := absf(sin(t * TAU / 0.8)) * 0.3 if t < 1.6 else 0.0
 	_pose(&"Body", 0.0, 0.0, 0.0, Vector3(0, hop, 0))
@@ -1118,6 +1180,9 @@ func _animate_cheer() -> void:
 
 
 func _animate_work() -> void:
+	if _body:
+		_body_work()
+		return
 	_pose(&"LegL", 0.0)
 	_pose(&"LegR", 0.0)
 	match _motion():
@@ -1226,6 +1291,69 @@ func _animate_work() -> void:
 			_pose(&"ArmR", lerpf(-1.05, -1.4, sin(t * PI)), 0.1 + toss * 0.6)
 			_pose(&"ArmL", -1.0, -0.12)
 			_pose(&"Body", -0.25, 0.0)
+
+
+# --- a real body -----------------------------------------------------------------------------
+
+## The clip for each trade, and when in it the blow lands (0..1; sounds go with it).
+const WORK_CLIPS := {Work.CHOP: &"chop", Work.HAMMER: &"hammer", Work.FISH: &"fish", Work.ORATE: &"orate", Work.TEND: &"tend",
+	Work.WIPE: &"wipe", Work.STOKE: &"stoke", Work.DUNK: &"dunk", Work.GRIND: &"grind", Work.SAW: &"saw", Work.KNEAD: &"knead",
+	Work.SWEEP: &"sweep", Work.SORT: &"sort"}
+const BLOWS := {&"chop": 0.65, &"hammer": 0.76}
+
+
+func _body_work() -> void:
+	var c: StringName = WORK_CLIPS[_motion()]
+	_body.talking = _motion() == Work.ORATE
+	_body.joy = 0.0
+	_body.play(c)
+	if not BLOWS.has(c):
+		return
+	var struck := _body.progress() >= float(BLOWS[c])
+	if struck and not _anim_hit:
+		if c == &"chop":
+			_play(CHOP_SFX, randf_range(0.9, 1.1))
+		else:
+			_play(CLANK_SFX, randf_range(1.8, 2.1))
+	_anim_hit = struck
+
+
+## At the tavern: talk, a drink now and then, the odd laugh, out of step with the others (the
+## timings of the toys' _animate_chat).
+func _body_chat(seated: bool) -> void:
+	var me := float(get_instance_id() % 97)
+	var laughing := sin(_phase * 0.19 + me * 0.6) > 0.916
+	var drinking := sin(_phase * 0.31 + me * 1.7) > 0.82
+	var telling := sin(_phase * 0.55 + me) > 0.0
+	if laughing and not _laughing:
+		_play(LAUGH_SFX, randf_range(0.9, 1.12))
+	if drinking and not _drinking and randf() < 0.5:
+		_play(CLINK_SFX, randf_range(0.92, 1.08))
+	_laughing = laughing
+	_drinking = drinking
+	_body.talking = laughing or (telling and not drinking)
+	_body.joy = 0.9 if laughing else 0.3
+	if seated and _phase - _throw_at < 0.85:
+		_body.play(&"throw", 1.0, 0.12)
+	elif drinking:
+		_body.play(&"sit_drink" if seated else &"drink")
+	elif telling:
+		_body.play(&"sit_talk" if seated else &"talk")
+	else:
+		_body.play(&"sit" if seated else &"idle")
+
+
+## The head follows you when you're near and roughly in front (not while they're asleep, or have
+## their eyes on their work).
+func _body_look(delta: float) -> void:
+	var want := Vector2.ZERO
+	if _player and state != State.WORK and global_position.distance_to(_player.global_position) < look_radius:
+		var local := global_basis.inverse() * (_player.global_position + Vector3.UP * 1.5 - _body.eyes())
+		var yaw := atan2(local.x, local.z)
+		if absf(yaw) < 2.0:
+			want = Vector2(clampf(yaw, -1.1, 1.1), clampf(-atan2(local.y, Vector2(local.x, local.z).length()), -0.4, 0.4))
+	_look_at = _look_at.lerp(want, 1.0 - exp(-6.0 * delta))
+	_body.look(_look_at.x, _look_at.y)
 
 
 func _play(stream: AudioStream, pitch: float) -> void:

@@ -115,6 +115,11 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
    stairs wait for phase 5, when the layout says where they go; rooms behind the doors for phase 6.
 4. **People's bodies.** The skeleton, clips and named cast in `Villager`, `Elder` and the forge scene.
    Can ship alone, in the old village.
+   *First three done 2026-12-26: Greta, Rosa and Bram (`tools/blender/people_kit.py`), on one library of
+   30 clips (`people_clips.py`), moved by `scripts/person_body.gd`; `docs/images/oldtown/people_in_game.jpg`.
+   The user looks at these before the rest (Hartwell, Ollie, Edda, Maud, Old Rowan). Found on the way: villagers
+   whose house is turned on the map faced the wrong way; fixed. Not yet seen in the game: sitting, the tavern,
+   the forge scene with the new Greta.*
 5. **The land and layout.** The square, lanes, bridge and filler rows in `tools/valley/make_layout.py`;
    terrain and walkways regenerated; `Player.WORLD_VERSION` raised so nobody loads inside a wall.
 6. **The eight upgradable buildings** in the new kit, with rooms, add-ons, work yards and new lines.

@@ -65,6 +65,8 @@ const YARDS := {
 		"stations": [[Vector3(4.6, 0, 9.9), PI, &"WIPE", 1], [Vector3(-1.0, 0, 6.4), 0.0, &"SWEEP", 1]],
 	},
 }
+## Props shown at another size: the pack's anvil stands chest high.
+const SIZE := {&"anvil_log": 0.8}
 ## Models kept in the palette (ours) rather than their own materials.
 const PALETTE_MODELS := [&"forge"]
 
@@ -103,6 +105,7 @@ static func build(b: Node3D, id: StringName) -> void:
 		var prop := Prop.new()
 		prop.name = String(p[0]).to_pascal_case()
 		prop.model = load("res://models/village/yard/%s.glb" % p[0])
+		prop.model_scale = Vector3.ONE * float(SIZE.get(p[0], 1.0))
 		prop.own_materials = not PALETTE_MODELS.has(p[0])
 		prop.collide = p[3]
 		prop.snap_to_ground = (p[1] as Vector3).y == 0.0 and p[0] != &"jetty_deck"  # (the jetty stands level over the water)

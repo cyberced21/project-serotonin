@@ -62,6 +62,7 @@ func _run() -> void:
 	print("  (no windows: %s)" % [windowless])
 	await _run_until(3.0)
 	_check(_all(func(v: Node) -> bool: return v.get("_inside")), "03:00: everyone's in bed")
+	_check(_all(func(v: Node) -> bool: return _abed(v)), "...lying straight in it, their head on the pillow")
 	_check(_lit() == _windowless(), "...all dark")
 	await _run_until(6.0, 4.5)
 	var ollie := _villager(&"fisher")
@@ -295,3 +296,15 @@ func _check(ok: bool, what: String) -> void:
 func _finish() -> void:
 	print("test_day: %s" % ("PASS" if _fails == 0 else "%d FAILED" % _fails))
 	quit(1 if _fails else 0)
+
+
+## Lying where their bed is, the way it points (their house may be turned any way on the map).
+func _abed(v: Node) -> bool:
+	var bed: Marker3D = v.get("building").call("bed")
+	if bed == null:
+		return true
+	var off: float = (v as Node3D).global_position.distance_to(bed.global_position)
+	var turned := absf(angle_difference((v as Node3D).global_rotation.y, bed.global_rotation.y))
+	if off > 0.4 or turned > 0.1:
+		print("  %s: %.2f m from bed, turned %.2f" % [v.get("building").get("def").get("id"), off, turned])
+	return off <= 0.4 and turned <= 0.1
