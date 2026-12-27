@@ -166,7 +166,8 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
    lamps, watermill, cider press and shepherd's hut keep the old look; the timber yard stands on a slope,
    one corner dug into the bank.
 8. **Life.** Townsfolk, cafe tables, market day, washing lines, pigeons, street sounds.
-   *Built 2026-12-27, not yet seen or heard in the game.* `scripts/town_life.gd` keeps it all, on old-town
+   *Built 2026-12-27 and seen in the game the same day (`docs/images/oldtown/phase8_in_game.jpg`,
+   `tools/crowd_shots.gd`), not heard, not played.* `scripts/town_life.gd` keeps it all, on old-town
    maps only. `town_crowd.gd` and `townsperson.gd`: eight light people (`models/people/town_*.glb`, clothes
    coloured by `shaders/townsfolk.gdshader`) shop, chat, stroll, sit and look about; 6 are out in the faded
    town, 18 in the restored one, 25 on market day, none at night. Each open stall has its keeper. They say
@@ -174,7 +175,9 @@ Each is its own commit. Phases marked **pick** stop for the user's choice on a p
    (tier 3); six washing lines, two at first; two flocks of pigeons that fly up from you.
    The trader comes to the valley over the pass, the day after the market stall is built; her days are
    market days, with flags out. She, the stallkeeper and the carter are people of the kit (on Hearthvale too).
-   Sounds are the game's own (chatter, the tavern's murmur). Checked by `tools/test_town_crowd.gd`.
+   Her horse is the fields' one. Sounds are the game's own (chatter, the tavern's murmur). Checked by
+   `tools/test_town_crowd.gd`. The square on market day, 1080p: 73 fps; the crowd costs about half a millisecond.
+   *Left for later:* chimney smoke looks beaded in strong wind; people under the hall's roof are dark at noon.
 9. **Checks.** The full test suite, `audit_world.gd`, frame and load times, in-game pictures.
 
 ## Risks

@@ -20,8 +20,8 @@ const TOWN_WAY: Array[Vector2] = [Vector2(186, 126), Vector2(170, 125.5)]
 ## In the old town (offsets on the green): over the pass, up the farm lane and in by the south side,
 ## to stand just along from the stall. There's no landslide there: the stall itself brings her.
 const TOWN_ROADS: Array[StringName] = [&"pass_road", &"lane_south"]
-const TOWN_IN: Array[Vector2] = [Vector2(1.2, 16.4), Vector2(2.6, 14.9)]
-const TOWN_PARK := Vector2(5.4, 14.5)
+const TOWN_IN: Array[Vector2] = [Vector2(1.0, 15.6), Vector2(2.4, 13.2)]
+const TOWN_PARK := Vector2(5.6, 12.7)
 const CART := preload("res://models/village/props/trader_cart.glb")
 ## Sounds (audio/trader/SOURCES.md): hooves and wheels while she drives (looped from the cart), the
 ## horse snorting now and then while parked.
@@ -31,6 +31,9 @@ const CART_DB := -6.0
 const SNORT_DB := -8.0
 const SNORT_GAP := Vector2(9.0, 20.0)
 const PERSON := preload("res://models/people/trader.glb")
+const HORSE := preload("res://models/animals/horse.glb")
+const HORSE_SCALE := 0.36  # (Animal's: the models are made big)
+const HORSE_AT := Vector3(0, 0, 2.7)
 ## What she brings: [id, kind (dog / decoration / lantern), title, blurb, cost]. One of each kind
 ## per visit, in turn.
 const SPECIALS := [
@@ -56,6 +59,8 @@ var _path := PackedVector2Array()  # the road east's end down to the parking spo
 var _parts: Dictionary[StringName, Node3D] = {}
 var _rest: Dictionary[StringName, Transform3D] = {}
 var _was_moving := 0.0
+var _shown := false
+var _horse: AnimationPlayer
 var _rolling: AudioStreamPlayer3D
 var _snort: AudioStreamPlayer3D
 var _snort_in := 5.0
@@ -79,11 +84,23 @@ func _ready() -> void:
 	_body = PersonBody.of(model)
 	for m in _cart.find_children("*", "MeshInstance3D", true, false):
 		PaletteMaterial.apply((m as MeshInstance3D))
-	for part: StringName in [&"WheelL", &"WheelR", &"Horse", &"Head", &"LegFL", &"LegFR", &"LegBL", &"LegBR"]:
+	for part: StringName in [&"WheelL", &"WheelR"]:
 		var n := _cart.find_child(String(part), true, false) as Node3D
 		if n:
 			_parts[part] = n
 			_rest[part] = n.transform
+	var toy := _cart.find_child("Horse", true, false) as Node3D
+	if toy:
+		toy.visible = false
+	var horse := HORSE.instantiate() as Node3D  # (the fields' own, between the shafts)
+	horse.scale *= HORSE_SCALE
+	horse.position = HORSE_AT
+	_cart.add_child(horse)
+	var players := horse.find_children("*", "AnimationPlayer", true, false)
+	_horse = players[0] as AnimationPlayer if not players.is_empty() else null
+	if _horse:
+		for clip: StringName in [&"Walk", &"Idle"]:
+			_horse.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	_rolling = _player(CART_SOUND, CART_DB, 50.0)
 	_rolling.finished.connect(func() -> void:
 		if _was_moving > 0.5 and _cart.visible:
@@ -211,6 +228,7 @@ func _process(delta: float) -> void:
 	_cart.visible = show
 	_person.visible = show
 	if not show:
+		_shown = false
 		if _rolling.playing:
 			_rolling.stop()
 		return
@@ -225,8 +243,13 @@ func _process(delta: float) -> void:
 	var at := _along(k)
 	var ahead := _along(clampf(k + (-0.01 if leaving else 0.01), 0.0, 1.0))
 	var dir := (ahead - at).normalized() if ahead.distance_to(at) > 0.001 else Vector2(0, 1)
+	if not moving and Maps.old_town():  # (as she drew up, along the houses: the horse needs the room)
+		dir = (_path[_path.size() - 1] - _path[_path.size() - 2]).normalized()
 	var pos := Vector3(at.x, _ground(at), at.y)
 	var yaw := atan2(dir.x, dir.y)  # (the horse is on the cart's +Z)
+	if _shown and _cart.global_position.distance_to(pos) < 3.0:  # (she turns round; no snapping about)
+		yaw = rotate_toward(_cart.global_rotation.y, yaw, delta * 0.9)
+	_shown = true
 	_cart.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos)
 	if moving:  # she rides on the cart's front
 		_person.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos + Basis(Vector3.UP, yaw) * Vector3(0.25, 0.34, 0.95))
@@ -257,12 +280,10 @@ func _process(delta: float) -> void:
 func _animate(delta: float, moving: bool) -> void:
 	_was_moving = move_toward(_was_moving, 1.0 if moving else 0.0, delta * 2.0)
 	var phase := Time.get_ticks_msec() / 1000.0 * 6.0
-	var swing := sin(phase) * 0.5 * _was_moving
-	for leg in [&"LegFL", &"LegBR"]:
-		_pose_part(leg, Basis.from_euler(Vector3(swing, 0, 0)))
-	for leg in [&"LegFR", &"LegBL"]:
-		_pose_part(leg, Basis.from_euler(Vector3(-swing, 0, 0)))
-	_pose_part(&"Head", Basis.from_euler(Vector3(sin(phase * 0.5) * 0.08 * _was_moving + (1.0 - _was_moving) * 0.35 * (0.5 + 0.5 * sin(phase * 0.1)), 0, 0)))
+	if _horse:
+		var clip := &"Walk" if moving else &"Idle"
+		if _horse.current_animation != clip:
+			_horse.play(clip, 0.4)
 	var roll := phase * 0.6 * _was_moving
 	for w in [&"WheelL", &"WheelR"]:
 		_pose_part(w, Basis.from_euler(Vector3(roll, 0, 0)))

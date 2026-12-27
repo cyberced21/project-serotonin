@@ -519,10 +519,14 @@ class Person:
             if c.z < knee:
                 c.z -= .03 * (knee - c.z) / (knee - ank)
         hang = s.skirt_weights(.93, .11)
-        s.piece("skirt", "helper-skirt", [], wool, .012, 2600, shape=pleat, fold=.005, soft=2, weights=hang)
-        s.piece("yoke", "helper-tights", [lambda c: c.z - (stop - (.04 if white is not None else .09)), lambda c: waist + .03 - c.z], wool, .022 if white is not None else .034, 350, fold=.003, soft=2, where=s.torso)
+        aw = lambda c: min(width + .12 * max(0, waist - c.z) - abs(c.x), -.02 - c.y)
+        # (under the crowd's aprons no skirt but a hand's breadth in from the edge: it'd come through on a lap)
+        open_ = s.town and white is not None
+        skirt = [lambda c: max(.035 - aw(c), knee - .09 - c.z)] if open_ else []
+        yoke = [lambda c: .035 - aw(c)] if open_ else []
+        s.piece("skirt", "helper-skirt", skirt, wool, .012, 2600, shape=pleat, fold=.005, soft=2, weights=hang)
+        s.piece("yoke", "helper-tights", [lambda c: c.z - (stop - (.04 if white is not None else .09)), lambda c: waist + .03 - c.z] + yoke, wool, .022 if white is not None else .034, 350, fold=.003, soft=2, where=s.torso)
         if white is not None:
-          aw = lambda c: min(width + .12 * max(0, waist - c.z) - abs(c.x), -.02 - c.y)
           s.piece("apron", "helper-skirt", [aw, lambda c: c.z - (knee - .13)], white, .036, 1100, shape=pleat, fold=.004, soft=2, weights=hang)
           s.piece("apron_yoke", "helper-tights", [aw, lambda c: c.z - (stop - .08), lambda c: waist + .03 - c.z], white, .050, 260, fold=.002, soft=3, where=s.torso)
         s.piece("sash", "helper-tights", [lambda c: c.z - (waist - .01), lambda c: waist + .032 - c.z], sash,
@@ -1216,7 +1220,7 @@ class Person:
         bpy.ops.object.mode_set(mode="OBJECT")
         others = [x for x in bpy.data.objects if x != o and x.type == "MESH" and not x.hide_render]
         for x in others:  # (a grey or white beard's own shade would show dark between its hairs)
-            x.hide_render = s.p.get("beard") in ("long", "moustache")
+            x.hide_render = s.p.get("beard") in ("long", "moustache") or s.town  # (nor under a fringe)
         img = s.bake(o)
         for x in others:
             x.hide_render = False
@@ -1286,7 +1290,8 @@ class Person:
         img["col"].pixels.foreach_get(a)
         img["ao"].pixels.foreach_get(b)
         a, b = a.reshape(-1, 4), b.reshape(-1, 4)
-        a[:, :3] *= (.42 + .58 * np.clip(b[:, :1] * 1.12, 0, 1)) ** .8
+        low = .74 if s.town else .42  # (the crowd's thinned cloth parts a little as it moves: no black under it)
+        a[:, :3] *= (low + (1 - low) * np.clip(b[:, :1] * 1.12, 0, 1)) ** .8
         img["col"].pixels.foreach_set(a.ravel())
         for k in ("col", "nrm"):
             img[k].file_format = "JPEG"

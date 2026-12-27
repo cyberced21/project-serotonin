@@ -170,7 +170,8 @@ func _market() -> void:
 	var cart := trader.get("_cart") as Node3D
 	var d := cart.global_position.distance_to(stall.global_position)
 	_check(cart.visible and d > 4.0 and d < 12.0, "the trader's cart stands by the stall (%.1f m)" % d)
-	_check(not _in_wall(cart.global_position), "with room round it")
+	var room := range(0, 9).all(func(i: int) -> bool: return not _in_wall(cart.global_position + cart.global_basis.z * (i * 0.4 - 0.2)))
+	_check(room, "with room round it and for the horse in front")
 	var pos: Array[Vector3] = []
 	for at in [0.262, 0.287]:  # driving in: the horse in front
 		_day.set("time", at)

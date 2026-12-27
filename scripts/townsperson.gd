@@ -168,6 +168,8 @@ func _leave() -> void:
 	var seat: Variant = spot.get("seat")
 	if is_instance_valid(seat) and (seat as Node).has_meta(&"taken_by") and (seat as Node).get_meta(&"taken_by") == self:
 		(seat as Node).remove_meta(&"taken_by")
+	if _body:
+		_body.also_hold([] as Array[StringName])  # (the mug stays on the table)
 	if state == State.STAY and spot.get("kind") == &"shop" and _rng.randf() < 0.75:
 		_carry(true)
 	spot = {}
