@@ -80,6 +80,18 @@ var hints_seen: Dictionary[StringName, bool] = {}
 var _played := 0.0
 var _card_queue: Array[String] = []
 var _card: CanvasLayer
+## No cards for now (a scene is on: BellScene); the one on show and any new ones wait till it's over.
+var hold_cards := false:
+	set(on):
+		if on == hold_cards:
+			return
+		hold_cards = on
+		if on and is_instance_valid(_card):
+			_card_queue.push_front((_card.find_child("Text", true, false) as Label).text)
+			_card.queue_free()
+			_card = null
+		elif not on and not is_instance_valid(_card):
+			_next_card()
 
 
 func _ready() -> void:
@@ -274,6 +286,8 @@ func _watch_for_hints(delta: float) -> void:
 ## A small calm card at the bottom of the screen: fades in, stays a while, fades out; the next
 ## waiting one follows.
 func _next_card() -> void:
+	if hold_cards:
+		return
 	var scene := get_tree().current_scene
 	if _card_queue.is_empty() or scene == null:
 		_card_queue.clear()
@@ -333,6 +347,7 @@ func from_dict(d: Dictionary) -> void:
 	done.clear()
 	hints_seen.clear()
 	_card_queue.clear()
+	hold_cards = false
 	_played = 0.0
 	_walked = 0.0
 	_last_pos = Vector3.INF

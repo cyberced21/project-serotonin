@@ -179,10 +179,14 @@ func _scene_over(what: String, most: float) -> void:
 	var scene: Node = get_first_node_in_group("bell_scene")
 	while get_first_node_in_group("bell_scene") != null and took < most * 60:
 		took += 1
+		if is_instance_valid(scene) and get_first_node_in_group("hint_card") != null and took > 2:
+			_check(false, "a tip over the scene")
+			took += 60
 		if took % 90 == 0 and scene and (scene.get("_look") as Vector3).is_finite():
 			_sees(scene, took / 60.0)
 		await process_frame
 	_check(get_first_node_in_group("bell_scene") == null, "%s is over (%.1f s)" % [what, took / 60.0])
+	_check(_player.get("cutscene_zoom") == 0.0 and not root.get_node("Tutorial").get("hold_cards"), "your eyes and the tips are back as they were")
 	_check(not _player.get("cutscene"), "you have your hands back")
 	var held := root.find_children("*", "AnimatableBody3D", true, false).filter(func(v: Node) -> bool: return v.get("scripted") == true)
 	_check(held.is_empty(), "and everyone their evening %s" % [held])

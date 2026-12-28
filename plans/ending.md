@@ -1,6 +1,6 @@
 # The ending: the bell, the festival, Rowan's walk
 
-Status: approved 2026-12-27. **Phases 1 to 3 are built** (branch `old-town`); 1 and 2 seen in pictures from the game, none of it played or released.
+Status: approved 2026-12-27. **Phases 1 to 3 are built** (branch `old-town`); all seen in pictures from the game, none of it played or released.
 
 The user's goals: about **20 hours** to the ending; an ending that pays off the work; a world people
 want to stay in and come back to. Order agreed: this plan first, then daily requests from villagers, then
@@ -124,13 +124,16 @@ Each phase is tested and committed on its own. Nothing is merged or released wit
      Crystal Forge are there (`bell_gantry.gd`). E opens the choice of words (`bell_panel.gd`): AND HOME THEY CAME, NO ROAD IS
      TOO LONG or THE LAMPS ARE LIT. The old words stay on the back.
    - **The scenes** (`bell_scene.gd`): the casting (21 s, that evening: the pour, the wait, three blows, there she is, one tap of
-     Greta's) and the hanging (17 s: four on the rope, up the tower, in over the parapet, one soft note). E skips ahead. Both are
+     Greta's) and the hanging (19 s: four on the rope, up the tower, in over the parapet seen from beside the belfry, one soft note). E skips ahead. Both are
      paid and saved before they start.
    - **The bell** (`great_bell.gd`): swings and tolls as often as asked; heard over the whole valley, softer, duller and a little
      late from afar. Nothing rings it yet: the first ringing is the festival's. The debug menu can.
    - `tools/test_bell.gd` plays both scenes and checks that nothing stands between you and them.
    - **The sound** was picked by ear: A, the deep one (https://claude.ai/artifact/TX15vi4CrRGfqMy1Md2M3b)
-   *Left:* a look in the game (`tools/bell_shots.gd --scenes`), a play.
+   - **Fixed after seeing it in the game:** the view draws in on the bell, tip cards wait till a scene is over
+     (`Tutorial.hold_cards`), the new bell is lit and shines, and the last of the hoist is seen from up beside the belfry
+     (from the square the battlements hide the bell).
+   *Left:* a play.
 4. **Preparations.** The three days, the square changing, the three small jobs.
 5. **The festival night.** Lanterns, music, dancing, the thanks, the speech, the rope, the river.
    *Done when* it runs through at 55 fps or better at 1080p on the square, and a night slept through moves it on.

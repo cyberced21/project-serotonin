@@ -24,7 +24,7 @@ const OUT := 3.9  # how far out from the tower's middle she goes up (m)
 const HOIST_FROM := 2.2
 const HOIST_TIME := 9.0
 const HANG_SWING_IN := 11.2
-const HANG_END := 17.5
+const HANG_END := 19.5
 const CHEERS: Array[String] = ["There she is!", "Look at her shine!", "Oh, she's lovely!", "Well poured, Greta!", "After all these years!"]
 const HAULS: Array[String] = ["Heave!", "And again!", "Mind the parapet!", "Heave!"]
 
@@ -46,6 +46,8 @@ var _cast_of: Array[Villager] = []  # everyone in the scene
 var _greta: Villager
 var _look := Vector3.INF  # what your eyes follow
 var _light: OmniLight3D
+var _high: Camera3D  # up beside the belfry
+var _lamp: SpotLight3D  # follows her up the tower
 var _glow: Array[StandardMaterial3D] = []
 var _melt: MeshInstance3D
 var _stream: MeshInstance3D
@@ -102,6 +104,7 @@ func _ready() -> void:
 	if _hud:
 		_hud.visible = false
 	Biome.hide_card()
+	Tutorial.hold_cards = true
 	_fade(_black, 1.0, 0.6)
 	var hush := create_tween().set_parallel()
 	hush.tween_property(Biome, "ambience_duck", 0.3, 0.8)
@@ -337,7 +340,8 @@ func _break_mould() -> void:
 	var yaw := atan2(to_you.x, to_you.z)
 	_gantry.bell.rotation.y = yaw - 1.4
 	create_tween().tween_property(_gantry.bell, "rotation:y", yaw, 3.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_look = _spot(Vector3(0, 1.35, 0))
+	_look = _spot(Vector3(0, 1.3, 0))
+	_zoom(24.0, 3.6)
 	_sound("reveal", -6.0)
 	var shine := SpotLight3D.new()  # low sun on new bronze
 	shine.light_color = Color("ffcf8a")
@@ -348,8 +352,8 @@ func _break_mould() -> void:
 	shine.global_position = _spot(Vector3(-2.6, 2.6, 3.0))
 	shine.look_at(_spot(Vector3(0, 1.2, 0)))
 	var glow := create_tween()
-	glow.tween_property(shine, "light_energy", 7.0, 1.4)
-	glow.tween_interval(4.6)
+	glow.tween_property(shine, "light_energy", 26.0, 1.4)
+	glow.tween_interval(4.8)
 	glow.tween_property(shine, "light_energy", 0.0, 1.4)
 
 
@@ -358,6 +362,7 @@ func _tap() -> void:
 	if _greta:
 		_place(_greta, _spot(Vector3(1.0, 0, 0.75)), _gantry.global_position)
 	_gantry.bell.toll(-15.0)
+	_zoom(0.0, 1.6)
 	_greta_says("Hear that? She remembers.")
 
 
@@ -373,8 +378,9 @@ func _plan_hang() -> void:
 	_at(HANG_SWING_IN, _swing_in)
 	_at(HANG_SWING_IN + 2.6, _settle)
 	_at(HANG_SWING_IN + 3.0, _show_title.bind("HOME AGAIN", "The great bell hangs in the clock tower"))
-	_at(HANG_SWING_IN + 3.4, _cheer.bind(["There she hangs!", "Up she went!", "Who's ringing her first?", "Not yet! Not till the lanterns!"]))
-	_at(HANG_END - 1.0, _hide_title)
+	_at(HANG_SWING_IN + 5.0, _look_down)
+	_at(HANG_SWING_IN + 5.6, _cheer.bind(["There she hangs!", "Up she went!", "Who's ringing her first?", "Not yet! Not till the lanterns!"]))
+	_at(HANG_SWING_IN + 5.0, _hide_title)
 	_at(HANG_END, _end)
 
 
@@ -391,6 +397,15 @@ func _set_up_hang() -> void:
 	_reach(_jib, _on_tower(Vector3(0, 17.45, 0)), _on_tower(Vector3(0, 17.45, OUT + 0.3)))
 	_rope = _bar(Color("9c7f55"), 0.022)
 	_haul = _bar(Color("9c7f55"), 0.022)
+	_lamp = SpotLight3D.new()  # (somebody's brought a big lamp to see her up by)
+	_lamp.light_color = Color("ffd39a")
+	_lamp.light_energy = 7.0
+	_lamp.spot_range = 34.0
+	_lamp.spot_angle = 11.0
+	_lamp.spot_attenuation = 0.8
+	_lamp.spot_angle_attenuation = 2.0
+	add_child(_lamp)
+	_lamp.global_position = _on_tower(Vector3(-3.0, 1.4, 17.0))
 	_lift(0.0)
 	_look = _bell.global_position + Vector3.DOWN * 0.5
 	_turn_to(_look, 1.0)
@@ -436,11 +451,13 @@ func _lift(k: float) -> void:
 	_reach(_rope, _bell.global_position, _on_tower(Vector3(0, 17.45, OUT)))
 	_reach(_haul, _on_tower(Vector3(0, 17.45, OUT)), _on_tower(Vector3(1.9, 1.25, 6.0)))
 	_look = _bell.global_position + Vector3.DOWN * 0.5
+	_lamp.look_at(_look)
 	for i in _pullers.size():
 		_pullers[i].script_pose(&"ArmR", -0.9 - 0.9 * absf(sin(step * PI)))
 
 
 func _hoist() -> void:
+	_zoom(44.0, HOIST_TIME)
 	_sound("drone", -14.0)
 	create_tween().tween_method(_lift, 0.0, 1.0, HOIST_TIME)
 
@@ -449,6 +466,7 @@ func _swing_in() -> void:
 	if _bell == null:
 		return
 	_lift(1.0)
+	_up_there()
 	_bell.global_rotation = _tower.global_rotation
 	var from := _bell.global_position
 	var to := _on_tower(Fixture.BELL_AT)
@@ -456,7 +474,7 @@ func _swing_in() -> void:
 	create_tween().tween_method(func(k: float) -> void:
 		_bell.global_position = from.lerp(to, k)
 		_reach(_rope, _bell.global_position, _bell.global_position + Vector3.UP * 0.35)
-		_look = _bell.global_position + Vector3.DOWN * 0.4, 0.0, 1.0, 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_high.look_at(_bell.global_position + Vector3.DOWN * 0.3), 0.0, 1.0, 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## In her place: the tower's own bell from here on, and one soft note as the clapper brushes her.
@@ -467,6 +485,32 @@ func _settle() -> void:
 		n.visible = false
 	_tower.great_bell.toll(-13.0)
 	_sound("settle", -8.0, 0.7)
+
+
+## From here on you see it from beside the belfry: down on the square its battlements hide her. Your own
+## eyes meanwhile come down to the people.
+func _up_there() -> void:
+	_high = Camera3D.new()
+	_high.fov = 36.0
+	_high.near = 0.1
+	_high.far = (_player.get("camera") as Camera3D).far
+	add_child(_high)
+	_high.global_position = _on_tower(Vector3(4.6, 17.6, 9.6))
+	_high.look_at(_bell.global_position + Vector3.DOWN * 0.3)
+	_high.make_current()
+	create_tween().tween_property(_high, "global_position", _on_tower(Vector3(2.6, 17.0, 8.4)), 5.0).set_trans(Tween.TRANS_SINE)
+	_lamp.global_position = _on_tower(Vector3(3.6, 15.2, 8.0))
+	_lamp.look_at(_on_tower(Fixture.BELL_AT + Vector3.DOWN * 0.5))
+	_look = _on_tower(Vector3(2.6, 3.2, 6.0))
+	_zoom(26.0, 0.5)
+
+
+## Back down on the square.
+func _look_down() -> void:
+	if is_instance_valid(_high):
+		(_player.get("camera") as Camera3D).make_current()
+		_high.queue_free()
+	create_tween().tween_property(_lamp, "light_energy", 0.0, 1.0)
 
 
 # --- the two scenes' shared parts -----------------------------------------------------------
@@ -504,6 +548,10 @@ func _turn_to(p: Vector3, k: float) -> void:
 	_player.set("_pitch", lerpf(_player.get("_pitch"), atan2(d.y, Vector2(d.x, d.z).length()), k))
 
 
+func _zoom(degrees: float, time: float) -> void:
+	create_tween().tween_property(_player, "cutscene_zoom", degrees, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
 func _greta_says(text: String) -> void:
 	if _greta:
 		_greta.say(text)
@@ -526,6 +574,7 @@ func _cheer(lines: Array) -> void:
 
 
 func _end() -> void:
+	(_player.get("camera") as Camera3D).make_current()
 	if Bell.going_up:
 		_settle()
 	if _gantry:
@@ -538,6 +587,7 @@ func _end() -> void:
 	_player.call("set_cutscene", false)
 	if _hud:
 		_hud.visible = true
+	Tutorial.hold_cards = false
 	Biome.ambience_duck = 1.0
 	Music.duck = 1.0
 	queue_free()

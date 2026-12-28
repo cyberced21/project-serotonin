@@ -37,7 +37,7 @@ static func make(beam := false) -> GreatBell:
 		m.visibility_range_end = 260.0 if m.name == &"Bell" else 60.0
 		for i in m.mesh.get_surface_count():
 			var mat := m.mesh.surface_get_material(i) as BaseMaterial3D
-			mat.metallic = minf(mat.metallic, BellPiece.METAL + 0.2)
+			mat.metallic = minf(mat.metallic, BellPiece.METAL)
 		if String(m.name).begins_with("Words"):
 			b._words.append(m)
 		elif m.name == &"Clapper":

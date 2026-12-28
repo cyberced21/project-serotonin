@@ -305,6 +305,11 @@ var _pitch := 0.0
 ## A cutscene (ForgeCutscene) has the camera: no looking, moving, swinging or talking, and the
 ## held tool is put away (set_cutscene).
 var cutscene := false
+## How much closer a cutscene looks (degrees off the view's angle).
+var cutscene_zoom := 0.0:
+	set(v):  # (you stand still in one: nothing else sets it)
+		cutscene_zoom = v
+		camera.base_fov = _base_fov - v
 var _lean := 0.0  # strafe lean
 var _eye := STAND_EYE
 var _move_input := Vector2.ZERO
@@ -727,7 +732,7 @@ func _move(delta: float) -> void:
 	if is_on_floor() and not was_on_floor:
 		_on_land(fall_speed)
 	footsteps.tick(delta, horizontal.length(), is_on_floor(), _crouch > 0.5, walk_speed, sprint_speed)
-	camera.base_fov = _base_fov - spearfishing.zoom()  # (+ impact kicks)
+	camera.base_fov = _base_fov - spearfishing.zoom() - cutscene_zoom  # (+ impact kicks)
 
 
 ## Swimming in deep water. At the surface: paddle where you face (yaw only), the water easing you
@@ -770,7 +775,7 @@ func _swim(delta: float, water: WaterBody, input: Vector2, wish: Vector2) -> voi
 		velocity.x = horizontal.x
 		velocity.z = horizontal.y
 	move_and_slide()
-	camera.base_fov = _base_fov - spearfishing.zoom()
+	camera.base_fov = _base_fov - spearfishing.zoom() - cutscene_zoom
 
 
 ## Where the feet would stand on the bed just ahead, paddling `wish`, if it rises there out of the
@@ -1380,6 +1385,7 @@ func face_point(point: Vector3, duration: float) -> Tween:
 ## A cutscene takes (or gives back) the camera and the hands.
 func set_cutscene(on: bool) -> void:
 	cutscene = on
+	cutscene_zoom = 0.0
 	$Viewmodel.visible = not on  # (every held thing: tools, the rod)
 	$Head/Camera3D/SpearHold.visible = not on  # (and the spear, held in the world)
 	$Reticle.visible = not on
