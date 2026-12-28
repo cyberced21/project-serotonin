@@ -123,6 +123,9 @@ func _ready() -> void:
 		var life := TownLife.new()
 		life.name = "TownLife"
 		add_child(life)
+		var bell := BellQuest.new()
+		bell.name = "BellQuest"
+		add_child(bell)
 
 
 func _process(delta: float) -> void:

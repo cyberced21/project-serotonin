@@ -50,6 +50,9 @@ const SPOTS := [
 	[&"canyon_cave_frames", "Frames and lamps in the cave", "Timber frames and hanging lamps through the cave under the middle mesa.", {&"pine": 20, &"wood": 10, &"iron": 4}, 1, &"canyon:cave"],
 	[&"canyon_bench", "A bench on the rim", "A bench and a short rail at the ramp's top, looking out over the canyon. Mostly for sunsets.", {&"wood": 10, &"stone": 12}, 1],
 	[&"canyon_cairns", "Cairns on the floor", "Waymarker cairns of your own dug stone across the canyon floor, pointing back to the ramp, so you can find your way out in the fog.", {&"stone": 40}, 1],
+	# the great bell (plans/ending.md): Bell says when each can start
+	[&"bell_cast", "Cast the great bell", "Greta melts the three pieces down with good new metal and pours her whole again, with the town looking on.", {&"ore": 40, &"gold": 10, &"crystal": 4, &"coal": 20}, 2, &"bell:cast"],
+	[&"bell_hang", "Hang the great bell", "An oak frame, iron straps and a long rope, and the whole town pulling: up she goes into the clock tower.", {&"oak": 20, &"iron": 15}, 2, &"bell:hang"],
 ]
 ## Road lamps: a stretch near the village (one that keeps within NEAR_VILLAGE m of the green on
 ## average: PathLamps) is cheaper and opens at once; the far roads wait for the town hall's second tier.
@@ -59,8 +62,9 @@ const ROAD_FAR := {&"wood": 15, &"iron": 8, &"coal": 5}
 const ROAD_PREFIX := "lamps:"
 const BETTER_PREFIX := "road:"
 const CANYON_PREFIX := "canyon_"
+const BELL_PREFIX := "bell_"
 ## The board's categories (plans/noticeboard.md), in order: [id, name].
-const CATEGORIES := [[&"green", "The green"], [&"mending", "Mending"], [&"roads", "Roads"], [&"canyon", "The canyon"], [&"dog", "Your dog"]]
+const CATEGORIES := [[&"bell", "The great bell"], [&"green", "The green"], [&"mending", "Mending"], [&"roads", "Roads"], [&"canyon", "The canyon"], [&"dog", "Your dog"]]
 ## The decorations that go on the green (the rest of SPOTS is mending, but the canyon's and the dog's).
 const GREEN := [&"benches", &"flower_boxes", &"well", &"bunting", &"fountain", &"terrace", &"market"]
 ## A better road's card: [title verb, what it does].
@@ -147,6 +151,8 @@ static func _category(id: StringName, for_dog: bool) -> StringName:
 		return &"dog"
 	if String(id).begins_with(CANYON_PREFIX):
 		return &"canyon"
+	if String(id).begins_with(BELL_PREFIX):
+		return &"bell"
 	return &"green" if id in GREEN else &"mending"
 
 
@@ -155,11 +161,15 @@ static func _category(id: StringName, for_dog: bool) -> StringName:
 func categories() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for c in CATEGORIES:
+		if c[0] == &"bell" and not Bell.is_open():  # (its page comes with the mayor's word of it)
+			continue
 		out.append({"id": c[0], "name": c[1], "projects": all().filter(func(p: Dictionary) -> bool: return p["cat"] == c[0])})
 	return out
 
 
 func _needs_met(need: StringName) -> bool:
+	if String(need).begins_with("bell:"):
+		return Bell.need_met(need)
 	if String(need).begins_with("canyon:"):
 		return QuarryBasin.live != null and QuarryBasin.live.need_met(need)
 	if need == &"dog":

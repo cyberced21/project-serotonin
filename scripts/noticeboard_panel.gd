@@ -170,7 +170,7 @@ func _build() -> void:
 func _refresh() -> void:
 	if _list == null or board == null:
 		return
-	var cats := Projects.categories().filter(func(c: Dictionary) -> bool: return not (c["projects"] as Array).is_empty())
+	var cats := Projects.categories().filter(func(c: Dictionary) -> bool: return c["id"] == &"bell" or not (c["projects"] as Array).is_empty())
 	if cats.is_empty():
 		return
 	if not cats.any(func(c: Dictionary) -> bool: return c["id"] == last_category):
@@ -238,6 +238,9 @@ func _fill(c: Dictionary) -> void:
 	var projects: Array = c["projects"]
 	var later: Array[Dictionary] = []
 	var done: Array[Dictionary] = []
+	if c["id"] == &"bell":
+		_fill_bell(projects)
+		return
 	if c["id"] == &"roads":
 		for road in _by_road(projects):
 			var steps: Array = road["steps"]
@@ -271,6 +274,34 @@ func _fill(c: Dictionary) -> void:
 		_list.add_child(line)
 	if not done.is_empty():
 		_list.add_child(_done_fold(done))
+
+
+## The great bell's page (Bell, plans/ending.md): what it waits for, what there is to pay for, then
+## a note per piece: the clue to it, or once it's found what it tells.
+func _fill_bell(projects: Array) -> void:
+	var next := Bell.next_text()
+	if next != "":
+		var line := _label(next, 17, LATER)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_list.add_child(line)
+	for p in projects:
+		if p["done"]:
+			finished.append(p["id"])
+		elif _locked(p):
+			waiting.append(p["id"])
+		else:
+			_list.add_child(_strip(p))
+			shown.append(p["id"])
+	for piece in Bell.page():
+		var note := _paper()
+		var words := VBoxContainer.new()
+		words.add_theme_constant_override("separation", 2)
+		note.add_child(words)
+		words.add_child(_label(("✓  " if piece[2] else "") + String(piece[0]), 19, HAVE if piece[2] else INK, true))
+		var text := _label(piece[1], 15, Color(INK, 0.85))
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.add_child(text)
+		_list.add_child(note)
 
 
 ## Projects not done whose town hall tier you have.

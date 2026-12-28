@@ -484,7 +484,7 @@ def clock_tower(tag, t):
                     continue
                 s.barrel(R, lambda x, y, zz, cx=cx: v(cx + x, (y - .06) / L, zz), .36, lambda q: q, tuple(b * k for b, k in zip(base, s.tone(.2))), uo=(s.rnd.uniform(0, 2), s.rnd.uniform(0, 2)), n=4)
         W.poly([(-e, e, z0 - .02), (e, e, z0 - .02), (e, -e, z0 - .02), (-e, -e, z0 - .02)], (.36, .25, .17))
-        s.lathe("Bell", "ot_paint", 0, 0, zt - .15, [(.10, 0), (.12, .2), (.30, .38), (.36, .6), (.28, .84), (.1, .98), (0, 1.0)], GOLD if t > 1 else RUST, 16)
+        s.lathe("Knob", "ot_paint", 0, 0, zt - .15, [(.10, 0), (.12, .2), (.30, .38), (.36, .6), (.28, .84), (.1, .98), (0, 1.0)], GOLD if t > 1 else RUST, 16)
         I = s.m("Iron", "ot_paint")
         I.box(-.025, -.025, zt + .8, .025, .025, zt + 2.0, IRON), I.box(-.5, -.012, zt + 1.4, .55, .012, zt + 1.46, IRON)
         I.poly([(.5, -.01, zt + 1.28), (.85, -.01, zt + 1.43), (.5, -.01, zt + 1.58)], IRON), I.poly([(.5, .01, zt + 1.58), (.85, .01, zt + 1.43), (.5, .01, zt + 1.28)], IRON)

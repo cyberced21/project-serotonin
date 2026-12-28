@@ -1,6 +1,6 @@
 # The ending: the bell, the festival, Rowan's walk
 
-Status: **a plan, waiting for approval** (2026-12-27). Nothing is built.
+Status: approved 2026-12-27. **Phase 1 is built** (branch `old-town`), in plain shapes; not played, not released.
 
 The user's goals: about **20 hours** to the ending; an ending that pays off the work; a world people
 want to stay in and come back to. Order agreed: this plan first, then daily requests from villagers, then
@@ -92,6 +92,17 @@ Each phase is tested and committed on its own. Nothing is merged or released wit
 1. **The spine.** The bell's state and its save, the board's page, the empty belfry, the mayor's line; stand-in
    pieces at the three places. Playable from start to hanging in plain shapes.
    *Done when* a test runs the whole quest, and a save made at every step loads back to it.
+   *Built 2026-12-27.* `scripts/autoload/bell.gd` keeps the state (pieces found, the mayor's word), `bell_quest.gd`
+   puts the pieces out, `bell_piece.gd` is one (bronze stand-in shapes; the dog finds them too). The board has a page,
+   **The great bell**, from the hall's second tier: a clue per piece, and what it tells once found. Casting (40 copper,
+   10 gold, 4 crystal, 20 coal) and hanging (20 oak, 15 iron) are projects on that page for now; phase 3 moves the
+   casting to Greta's forge. The clock tower's bell shows only once it's hung (the gold knob on its roof is a piece of
+   its own now). The mayor's lines no longer brag of a golden bell in the hall; the small bell heard at a
+   forging is still the hall's. Pieces can be found before the hall is mended: that opens the page too.
+   `tools/test_bell.gd` plays it through, with a save and a load at every step and the world loaded again half way.
+   *For phase 2:* the crown can be walked to with any tools (the cave is open); the table says a copper pickaxe.
+   *Found on the way:* coming back to a world without restarting the game emptied the map's list of rivers, so the
+   foam and leaves stopped (and errors followed). Fixed in `flecks.gd`.
 2. **The three pieces.** Their models, places, clues, lines and the show at Greta's yard. The haven gives something
    to find; the canyon's cave and the Frost Vault each get a spot worth the walk.
    *Done when* each can be reached on foot with only the tools it asks for.

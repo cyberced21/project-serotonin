@@ -122,6 +122,9 @@ func _process(_delta: float) -> void:
 
 func _pick_line() -> String:
 	var def := _building().def
+	var bell := Bell.line_for(def.id)  # (the great bell: said once, whatever else is on their mind)
+	if bell != "":
+		return bell
 	if Village.is_capped(def.id):
 		return def.capped_line
 	if DayNight.is_night() and not def.night_lines.is_empty():

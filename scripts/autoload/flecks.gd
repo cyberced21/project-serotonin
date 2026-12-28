@@ -49,7 +49,9 @@ func _process(delta: float) -> void:
 	if player == null:
 		foam.visible = false
 		leaves.visible = false
-		_rivers.clear()
+		_rivers = []  # (a new list: clearing this one would empty LayoutWater's own)
+		_near = []
+		_look_in = 0.0
 		return
 	if _rivers.is_empty():
 		_rivers = LayoutWater.rivers()
