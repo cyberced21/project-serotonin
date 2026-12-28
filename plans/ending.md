@@ -1,6 +1,6 @@
 # The ending: the bell, the festival, Rowan's walk
 
-Status: approved 2026-12-27. **Phases 1 to 4 are built** (branch `old-town`); 1 to 3 seen in pictures from the game, none of it played or released.
+Status: approved 2026-12-27. **Phases 1 to 4 are built** (branch `old-town`); all seen in pictures from the game, none of it played or released.
 
 The user's goals: about **20 hours** to the ending; an ending that pays off the work; a world people
 want to stay in and come back to. Order agreed: this plan first, then daily requests from villagers, then
@@ -147,7 +147,10 @@ Each phase is tested and committed on its own. Nothing is merged or released wit
    - **The lanterns** were picked on a page (https://claude.ai/artifact/91N9nM4KJgdSodX9pdWNQ1): A, round paper, with paper cups for
      the river (`tools/blender/fest_lanterns.py`, `lantern_string.gd`; `lit` is ready for phase 5).
    - `tools/test_festival.gd` plays the three days, and checks that nothing stands in a walkway or in anything else.
-   *Left:* a look in the game (`tools/bell_shots.gd --festival`), a play. Nothing happens on the third evening until phase 5.
+   - **Fixed after seeing it in the game** (`tools/bell_shots.gd --festival`): the unlit lanterns were white dots from afar, the fish looked
+     like wooden spoons, the loaves' cuts were black.
+   *Left:* a play. For phase 5: lit, the lanterns' ribs burn out to plain discs (`festival_lantern.gdshader`), and they light nothing
+   round them yet. Nothing happens on the third evening until phase 5.
 5. **The festival night.** Lanterns, music, dancing, the thanks, the speech, the rope, the river.
    *Done when* it runs through at 55 fps or better at 1080p on the square, and a night slept through moves it on.
 6. **Rowan's walk.** The route, the drawings, the bench, the crook, the credits.

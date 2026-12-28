@@ -1075,7 +1075,7 @@ def fest_table(s, k):
     for e in (-1, 1):
         q = [(e * 1.215, -.17, .746), (e * 1.215, .17, .746), (e * 1.225, .17, .50), (e * 1.225, -.17, .50)]
         C.poly(q[::-1] if e > 0 else q, LINEN), C.poly([(p[0] - e * .006, p[1], p[2]) for p in (q if e > 0 else q[::-1])], tuple(v * .8 for v in LINEN))
-    for x, y in ((-.78, -.26), (-.05, -.27), (.72, -.26), (-.72, .26), (.03, .27), (.78, .25)):
+    for x, y in ((-.78, -.235), (-.05, -.24), (.72, -.235), (-.72, .235), (.03, .24), (.78, .23)):
         s.lathe("Pot", "ot_paint", x, y, .742, [(0, .004), (.07, .004), (.105, .018), (.10, .020), (0, .010)], (.58, .50, .40), 14)
         s.lathe("Pot", "ot_paint", x + .15, y * .92, .742, [(.034, 0), (.038, .09), (.032, .09), (.03, .02), (0, .02)], (.34, .17, .09), 10)
     for x in (-.4, .42):
@@ -1083,16 +1083,33 @@ def fest_table(s, k):
     s.lathe("Pot", "ot_paint", 0, 0, .748, [(.05, 0), (.07, .09), (.06, .09)], ok.POT, 10), s.plant(Vector((0, 0, .90)), .13, RED, 3)
 
 
-def a_fish(s, piece, x, y, z, L, col, along="y"):
-    """A fish lying down, L long, its head to -y (or -x)."""
-    M, n, e = s.m(piece, "ot_paint"), 9, L / .5
-    pr = [(-.25, .010), (-.20, .046), (-.08, .064), (.05, .048), (.16, .014), (.25, .055)]
-    turn = (lambda a, b: (x + a, y + b)) if along == "y" else (lambda a, b: (x + b, y - a))
-    for (y0, r0), (y1, r1) in zip(pr, pr[1:]):
-        for j in range(n):
-            a, b = math.tau * j / n, math.tau * (j + 1) / n
-            f = lambda q, r, t: (*turn(r * e * math.cos(t), q * e), z + r * e * .5 * math.sin(t))
-            M.poly([f(y0, r0, a), f(y1, r1, a), f(y1, r1, b), f(y0, r0, b)], tuple(v * (1.2 if math.sin(a + .3) < 0 else .8) for v in col))
+def a_fish(s, piece, x, y, z, L, col):
+    """A grilled fish lying on its side, L long, its head to -y: a dark back, a pale belly, the grate's bars across it."""
+    M, n, e = s.m(piece, "ot_paint"), 12, L / .5
+    prof = [(-.250, .004, .0), (-.235, .020, .0), (-.205, .036, .0), (-.165, .050, .0), (-.10, .060, .0), (-.02, .058, .0), (.05, .046, .0), (.11, .030, .0), (.155, .016, .0), (.175, .014, .0)]
+    rows = []
+    for (y0, r0, _), (y1, r1, _) in zip(prof, prof[1:]):  # (finer along it, for the bars)
+        k = max(1, round((y1 - y0) / .013))
+        rows += [(y0 + (y1 - y0) * q / k, r0 + (r1 - r0) * q / k) for q in range(k)]
+    rows.append(prof[-1][:2])
+    f = lambda q, r, t: (x + r * e * math.cos(t), y + q * e, z + r * e * .46 * math.sin(t))
+    N = lambda t: Vector((math.cos(t) * .46, 0, math.sin(t))).normalized()[:]
+    for (y0, r0), (y1, r1) in zip(rows, rows[1:]):
+        bar = -.17 < y0 < .12 and round((y0 + .17) / .013) % 4 == 0
+        for i in range(n):
+            a, b = math.tau * i / n, math.tau * (i + 1) / n
+            c = math.cos((a + b) / 2)  # (1 at its back, -1 at its belly)
+            tone = tuple(v * (.45 if c > .55 else 1. if c > -.45 else 1.7) for v in col)
+            if y0 < -.19:
+                tone = tuple(v * .6 for v in col)
+            if bar and c > -.8:
+                tone = (.035, .020, .012)
+            M.poly([f(y0, r0, a), f(y1, r1, a), f(y1, r1, b), f(y0, r0, b)], tone, n=[N(a), N(a), N(b), N(b)])
+    flat = lambda pts, c: (M.poly([(x + a * e, y + b * e, z + .004) for a, b in pts], c, n=[(0, 0, 1)] * len(pts)), M.poly([(x + a * e, y + b * e, z - .004) for a, b in pts[::-1]], c, n=[(0, 0, -1)] * len(pts)))
+    dark = tuple(v * .5 for v in col)
+    flat([(-.013, .172), (.013, .172), (.0, .215)], dark), flat([(.013, .172), (.062, .262), (.0, .215)], dark), flat([(-.013, .172), (.0, .215), (-.062, .262)], dark)
+    flat([(.050, -.07), (.085, -.0), (.050, .04)], dark), flat([(-.052, -.02), (-.036, .05), (-.072, .045)], dark)
+    s.lathe(piece, "ot_paint", x + .008 * e, y - .212 * e, z + .0115 * e, [(.0075 * e, 0), (.005 * e, .005 * e), (0, .006 * e)], (.62, .58, .48), 7)
 
 
 def fest_grill(s, k):
@@ -1109,9 +1126,9 @@ def fest_grill(s, k):
         s.log((x, -.30, .785), (x, .30, .785), .007, IRON, IRON, 5, "Iron")
     for y in (-.27, .27):
         s.log((-.88, y, .775), (.48, y, .775), .011, IRON, IRON, 6, "Iron")
-    cs = ((.42, .25, .11), (.36, .20, .09), (.46, .30, .15))
+    cs = ((.30, .24, .17), (.24, .22, .19), (.34, .23, .13))
     for i in range(9):
-        a_fish(s, "Fish%d" % (i // 3 + 1), -.70 + i * .137, 0 + .02 * (i % 2), .825, .42, cs[i % 3])
+        a_fish(s, "Fish%d" % (i // 3 + 1), -.72 + i * .138, .02 * (i % 2) - .01, .815, .47, cs[i % 3])
     for i in range(3):  # the side table, with a tub under it
         s.m("Table", "ot_wood").box(.72, -.30 + i * .2 + .002, .74, 1.42, -.10 + i * .2 - .002, .78, tuple(q * v for q, v in zip(OAK, s.tone())), jit=.003)
     for x in (.78, 1.36):
@@ -1126,8 +1143,14 @@ def fest_grill(s, k):
 def loaf(s, piece, x, y, z, r):
     c = tuple(v * k for v, k in zip((.46, .24, .07), s.tone(.2)))
     s.lathe(piece, "ot_paint", x, y, z, [(0, 0), (r * .85, r * .04), (r, r * .32), (r * .88, r * .68), (r * .52, r * .94), (0, r * 1.02)], c, 13, s.rnd.uniform(0, 6))
-    for e in (-.3, .3):  # its cuts, pale
-        s.log((x - r * .42, y + e * r, z + r * .96), (x + r * .42, y + e * r, z + r * .96), r * .06, (.68, .46, .20), (.68, .46, .20), 5, piece)
+    prof = [(0, 1.02), (.52, .94), (.88, .68), (1, .32)]  # (its crust, from the top out)
+    top = lambda d: next(h0 + (h1 - h0) * (d - r0) / (r1 - r0) for (r0, h0), (r1, h1) in zip(prof, prof[1:]) if d <= r1)
+    P = s.m(piece, "ot_paint")
+    for e in (-.34, 0, .34):  # three pale cuts across it, following the crust
+        w, xs = .060, [-.62 + 1.24 * i / 6 for i in range(7)]
+        for a, b in zip(xs, xs[1:]):
+            v = [(x + r * q, y + r * (e + o * w * (1 - abs(q) * 1.2)), z + r * (top(math.hypot(q, e)) + .025)) for q, o in ((a, -1), (b, -1), (b, 1), (a, 1))]
+            P.poly(v, (.70, .50, .24), n=[(0, 0, 1)] * 4)
 
 
 def fest_bread(s, k):

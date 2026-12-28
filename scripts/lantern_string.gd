@@ -7,6 +7,8 @@ extends Node3D
 const LOOK := "a"
 const GAP := 1.35
 const SAG := 0.065
+## No lantern this near either end (m): strings meet there.
+const CLEAR := 0.9
 
 var from := Vector3.ZERO
 var to := Vector3.ZERO
@@ -21,7 +23,8 @@ var _lamps: MultiMeshInstance3D
 func _ready() -> void:
 	add_to_group("lantern_string")
 	var span := from.distance_to(to)
-	var n := maxi(2, roundi(span / GAP))
+	var n := maxi(2, roundi((span - CLEAR * 2.0) / GAP))
+	var end := CLEAR / span
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = lantern_mesh("hung")
@@ -29,7 +32,7 @@ func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(from)
 	for i in n:
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at((i + 0.5) / n) - global_position))
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at(lerpf(end, 1.0 - end, (i + 0.5) / n)) - global_position))
 	_lamps = MultiMeshInstance3D.new()
 	_lamps.multimesh = mm
 	_lamps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
