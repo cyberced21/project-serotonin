@@ -18,6 +18,7 @@ const KINDS := {
 	&"stick": "The dog's stick",
 	&"fossil": "Fossil",
 	&"flower": "Haven flower",
+	&"crook": "Rowan's crook",  # (on pegs of its own over the wall: TrophyPlaque.PEGS)
 }
 ## The small ones (they fit the Homestead's mantel as well as the wall).
 const SMALL: Array[StringName] = [&"geode", &"feather", &"shell", &"fossil", &"flower"]
@@ -124,9 +125,19 @@ static func model(r: Dictionary) -> String:
 static func fitting(small_only: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for r in carried:
+		if r.get("kind") == "crook":
+			continue
 		if not small_only or StringName(r.get("kind", "")) in SMALL:
 			out.append(r)
 	return out
+
+
+## Rowan's crook, if you're carrying it ({} if not).
+static func crook() -> Dictionary:
+	for r in carried:
+		if r.get("kind") == "crook":
+			return r
+	return {}
 
 
 ## Hang `r` at `place` ({} to clear it).

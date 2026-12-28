@@ -155,7 +155,7 @@ func waits_text() -> String:
 	if day > 0 or not Bell.is_hung():
 		return ""
 	if held > 0:
-		return HELD
+		return HELD + (" Old Rowan is back, and waiting by your door." if RowanWalk.is_on() else "")
 	var left := to_mend()
 	if left.is_empty():
 		return "The mayor has been seen counting lanterns. He'll have news in the morning."

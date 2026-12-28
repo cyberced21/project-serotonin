@@ -49,6 +49,7 @@ ForestLife="*res://scripts/autoload/forest_life.gd"
 Bell="*res://scripts/autoload/bell.gd"
 Festival="*res://scripts/autoload/festival.gd"
 Tutorial="*res://scripts/autoload/tutorial.gd"
+RowanWalk="*res://scripts/autoload/rowan_walk.gd"
 
 [display]
 

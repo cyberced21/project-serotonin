@@ -19,9 +19,9 @@ page can replace them if higher quality is wanted.
 | just_you.ogg | Just you and me | Pro Sensory (Alex McCulloch) | main menu | https://opengameart.org/content/just-you-and-me-guitar |
 | tower_inn.ogg | Medieval: The Old Tower Inn | RandomMind | (none: passed over for the tavern, 2026-10-29) | https://opengameart.org/content/medieval-the-old-tower-inn |
 | rejoicing.mp3 | Medieval: Rejoicing | RandomMind | tavern (the band, plans/tavern.md) | https://opengameart.org/content/medieval-rejoicing |
-| minstrel_dance.mp3 | Medieval: Minstrel Dance | RandomMind | festival (the fiddlers, in turn; picked 2026-12-28, plans/ending.md; original file) | https://opengameart.org/content/medieval-minstrel-dance |
-| kings_feast.mp3 | Medieval: King's Feast | RandomMind | festival (the fiddlers, in turn; picked 2026-12-28, plans/ending.md; original file) | https://opengameart.org/content/medieval-kings-feast |
-| market_day.mp3 | Medieval: Market Day (the looping cut) | RandomMind | festival (the fiddlers, in turn; picked 2026-12-28, plans/ending.md; original file) | https://opengameart.org/content/medieval-market-day |
+| minstrel_dance.mp3 | Medieval: Minstrel Dance | RandomMind | festival (the fiddlers, in turn; picked 2026-12-27, plans/ending.md; original file) | https://opengameart.org/content/medieval-minstrel-dance |
+| kings_feast.mp3 | Medieval: King's Feast | RandomMind | festival (the fiddlers, in turn; picked 2026-12-27, plans/ending.md; original file) | https://opengameart.org/content/medieval-kings-feast |
+| market_day.mp3 | Medieval: Market Day (the looping cut) | RandomMind | festival (the fiddlers, in turn; picked 2026-12-27, plans/ending.md; original file) | https://opengameart.org/content/medieval-market-day |
 
 cynicmusic asks for a credit to The Cynic Project and Alex McCulloch appreciates one; neither is
 required by the licence, but a credits line would be a kind touch.

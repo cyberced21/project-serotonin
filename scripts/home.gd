@@ -334,6 +334,10 @@ func _use_mark(t: int, m: Marker3D) -> void:
 			if not _looks.has(t):
 				_looks[t] = []
 			_looks[t].append(p)  # (its collision follows the tier's, like the look-at things)
+			if n == "TrophySlot5":  # (the top row's middle one: Rowan's crook goes over it)
+				var pegs := TrophyPlaque.make(m.transform.translated_local(TrophyPlaque.PEGS_AT), TrophyPlaque.PEGS)
+				_tiers[t].add_child(pegs)
+				_looks[t].append(pegs)
 		_:
 			super(t, m)
 
@@ -558,7 +562,7 @@ func _trophy_errands() -> void:
 func _unseen_trophy(id: String) -> Dictionary:
 	for place in Trophies.hung:
 		var r: Dictionary = Trophies.hung[place]
-		if not _seen.has(id + "#" + _key(r)):
+		if r.get("kind") != "crook" and not _seen.has(id + "#" + _key(r)):  # (they know whose that is)
 			return r
 	return {}
 

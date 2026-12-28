@@ -129,6 +129,9 @@ func _ready() -> void:
 		var festival := FestivalSquare.new()
 		festival.name = "FestivalSquare"
 		add_child(festival)
+		var rowan := RowanPlace.new()
+		rowan.name = "RowanPlace"
+		add_child(rowan)
 
 
 func _process(delta: float) -> void:

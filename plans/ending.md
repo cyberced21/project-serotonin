@@ -1,6 +1,6 @@
 # The ending: the bell, the festival, Rowan's walk
 
-Status: approved 2026-12-27. **Phases 1 to 5 are built** (branch `old-town`); all seen in pictures from the game, none of it played or released.
+Status: approved 2026-12-27. **Phases 1 to 6 are built** (branch `old-town`); all seen in pictures from the game, none of it played or released.
 
 The user's goals: about **20 hours** to the ending; an ending that pays off the work; a world people
 want to stay in and come back to. Order agreed: this plan first, then daily requests from villagers, then
@@ -170,6 +170,20 @@ Each phase is tested and committed on its own. Nothing is merged or released wit
      https://claude.ai/artifact/SAPKEPKkAtRNouCBJvjsTc.
    *Left:* a play.
 6. **Rowan's walk.** The route, the drawings, the bench, the crook, the credits.
+
+   **Built 2026-12-28**, seen in pictures from the game, not yet played by hand. `scripts/autoload/rowan_walk.gd` keeps
+   how far it has got (saved, so you can stop part way), `rowan_place.gd` sets the scene, `rowan_walker.gd` walks him.
+   He's at your door the morning after the festival, and every day after, till you say yes; "Later" costs nothing.
+   - *The order* is one loop from west to east, not the tour's: grove, canyon rim, smithy, noticeboard, market, river,
+     lookout. The rocks stop is the canyon rim, where the first ones were.
+   - *The drawings* are ink and wash (picked on a page: https://claude.ai/artifact/CV3curtQyDuTYakbjwBThF), made by
+     `tools/then_drawings.py` from pictures of the faded town (`tools/rowan_shots.gd -- --then`), in `art/then/`.
+   - *The lookout* had a padded stool with its back to the pines and no view. It now has the town's wooden bench, on
+     the rim, facing the town, and 15 trees in front of it are gone. The path up is as it was.
+   - *The crook* leans on the bench when he's done talking. Taken, it hangs on pegs of its own over the trophy wall.
+   - *The credits* come only if you stay seated, over whatever music is playing. They name the makers of the music,
+     models and sounds; no name is given for the game's own maker until the user says which.
+   - Checked by `tools/test_rowan_walk.gd`; pictures by `tools/rowan_shots.gd` (`--walk`, or `--short` for two minutes).
 7. **The day after, and the length.** Bells by the hour, the new families, the smaller festivals. Then the length:
    the second level of the roads gets cheaper (1,550 stone of the 2,330 are in it), and the bot is taught to play on
    past the first hour, to see where the 20 hours really go.

@@ -116,7 +116,7 @@ func _run() -> void:
 func _places(home: Node, t: int) -> Array:
 	var out := []
 	for c in home.get_node("Tier%d" % t).get_children():
-		if c.get("place") != null and String(c.get("place")) != "":
+		if c.get("place") != null and not String(c.get("place")) in ["", "CrookPegs"]:  # (the crook's: test_rowan_walk)
 			out.append(c)
 	return out
 

@@ -550,6 +550,9 @@ func _build_village() -> Control:
 	festival_row.add_child(_button("Festival: tonight", func() -> void:
 		Festival.set_day(Festival.DAYS)
 		DayNight.time = VillagerDay.time_at(Festival.FROM)))
+	festival_row.add_child(_button("Rowan's walk", func() -> void:
+		Festival.held = maxi(Festival.held, 1)
+		RowanWalk.again()))
 	festival_row.add_child(_button("Festival: off", func() -> void: Festival.set_day(0)))
 	box.add_child(festival_row)
 	_lamps_box = VBoxContainer.new()
