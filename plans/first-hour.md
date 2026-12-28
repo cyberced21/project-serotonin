@@ -174,6 +174,168 @@ stone                          12.0     13.9      7.1      6.4
 wood                            3.4      3.3      3.7      3.6
 ```
 
-Still open: the last ten minutes are thinner than before (4 rewards, was 7); the town hall is
-the next wall (22-25 min). The bot's "stuck" is mostly it walking straight at the backs of the town's houses,
-and it can't find its way round inside the cave (it gave up on coal there after a swing or none).
+## The town hall and the last ten minutes (2026-12-27, v0.50)
+
+What was behind them: the outcrops' coal and iron were drawn by chance, and the chance had left one coal rock
+and no iron above ground in the whole valley; perch (44 s each at worst) were wanted by the spear, the hall
+and the fisher's hut at once. Part of the thin ending was the bot itself, walking at the cave's rocks, which it
+can't find its way to.
+
+- **Coal and iron for sure:** `VEINS` in tools/valley/make_layout.py: 4 coal (the ridge, east of town), 5 iron
+  (the river's bend, the pass). Greta's lines and the satchel say where.
+- **Perch** in every other stretch of the river by the town (was every third).
+- **Prices:** town hall 12 logs, 6 copper, 2 perch (was 20/10/5); the forge's first mending 8 logs, 10 copper
+  (10/20); fisher's hut 6 perch (10); iron pickaxe 10 iron, 6 coal, 6 oak (15/10/10); iron axe 8 iron, 6 coal (12/8).
+- **The bot** keeps out of the cave and tires of buying the same sort of project (25% a time). v0.49 was replayed
+  with the same bot to compare, so its numbers here differ from those above.
+
+Two tries before this one failed: the hall cheap but the forge not (first tool slipped to 19 min), then
+both cheaper but still 4 perch (hall at 22-31 min, once never). Watch both when touching these prices.
+
+v0.49, this bot:
+
+```
+                               new1     new2     new3    neat1
+-- share of the time, %
+walk                             47       47       43       46
+gather                           27       28       26       28
+fish                              6        7       13       10
+menu                              6        6        6        6
+loot                              5        5        5        5
+wait                              4        2        3        1
+look                              2        3        2        2
+read                              2        2        2        2
+sleep                             0        0        0        0
+-- minute of the first ...
+tree felled / log               0.9      0.9      0.9      0.9
+ore                             1.9      1.9      2.0      1.9
+fish                            2.1      2.1      2.2      2.1
+project paid                    5.0      4.9      4.9      4.7
+building upgraded               9.8     10.0     10.4      9.6
+smithy upgraded                 9.8     10.0     10.4      9.6
+town hall upgraded             38.3     33.9     25.1     54.8
+tool forged                    14.5     15.7     13.8     12.0
+sleep                          12.4     12.4     12.1     12.4
+level 5 in anything            11.9     10.7     11.4     13.1
+talent picked                  12.1     11.0     11.9     13.3
+fall through the world            -        -        -        -
+-- counts in the hour
+tool                              3        3        3        3
+talent                            2        2        2        2
+build                             6        7        7        5
+project                          12       14       12       13
+level                            15       17       17       16
+new                               7        8        8        8
+snag                              0        0        0        0
+stuck                            23       21       21       22
+fell                              0        0        0        0
+level: woodcutting                9        9        8        9
+level: mining                     7        8        8        8
+level: fishing                    2        3        4        2
+km walked                       7.5      7.5      6.9      7.4
+swings                         1108     1173     1161     1148
+-- minutes between rewards (level, tool, building, project, new find, tour step)
+longest                         7.0      3.8      4.5      4.4
+...from minute                   23       54       40       34
+gaps over 3 min                   2        3        2        2
+longest without buying          7.0      4.9      8.4      6.3
+-- rewards in each ten minutes
+0-10                             20       20       19       21
+10-20                            11       11       13       11
+20-30                             3        6       10        6
+30-40                             9        9        6        4
+40-50                             7        5        3        7
+50-60                             3        7        6        6
+-- a tree or rock: median swings / seconds, and how many
+birch                          7/6s x17     8/7s x12     7/6s x13     7/6s x11
+coal                          23/24s x3    20/20s x5    20/20s x5    22/22s x6
+oak                           28/26s x4    32/30s x2    26/24s x1    33/31s x5
+ore                            3/2s x59     3/2s x45     3/2s x65     3/2s x54
+stone                           3/2s x8     3/2s x35      3/2s x4      6/6s x6
+wood                           8/7s x53     8/7s x58     8/7s x53     6/5s x61
+-- seconds for one, walking and all
+birch                           5.7      7.2      7.0     18.2
+coal                           28.8     24.9     44.1     39.6
+iron                              -        -        -        -
+oak                            21.4        -        -        -
+ore                             5.7      5.8      5.6      5.1
+perch                          28.8     16.6     25.2     47.9
+stone                           9.7      3.9     16.1      8.5
+wood                            4.2      3.8      3.4      3.7
+```
+
+v0.50, this bot:
+
+```
+                               new1     new2     new3    neat1
+-- share of the time, %
+walk                             51       53       48       50
+gather                           30       30       29       30
+menu                              7        7        7        7
+loot                              5        5        5        6
+look                              3        3        3        3
+fish                              1        1        6        2
+read                              2        2        2        2
+sleep                             0        0        0        0
+wait                              0        0        1        0
+-- minute of the first ...
+tree felled / log               0.9      0.8      0.9      0.9
+ore                             1.9      1.9      2.0      1.9
+fish                            2.1      2.1      2.2      2.1
+project paid                    6.7      7.5      5.5      6.6
+building upgraded               6.0      5.9      8.1      6.2
+smithy upgraded                 6.0      5.9     11.8      6.2
+town hall upgraded             15.8      9.2      8.1     14.1
+tool forged                     9.5     15.1     14.9      9.6
+sleep                          12.0     12.1     12.2     12.6
+level 5 in anything            12.8     10.7     13.7     11.0
+talent picked                  13.0     10.8     14.3     11.4
+fall through the world            -        -        -        -
+-- counts in the hour
+tool                              3        3        3        3
+talent                            2        2        2        2
+build                             7        7        7        7
+project                          18       15       15       18
+level                            18       17       17       18
+new                               8        8        6        8
+snag                              1        0        1        0
+stuck                            24       26       21       19
+fell                              0        0        0        0
+level: woodcutting                9        9        9        9
+level: mining                    10        9        9       10
+level: fishing                    2        2        2        2
+km walked                       8.1      8.3      7.8      8.2
+swings                         1202     1187     1151     1228
+-- minutes between rewards (level, tool, building, project, new find, tour step)
+longest                         4.3      2.8      4.3      3.0
+...from minute                   40       27       25        7
+gaps over 3 min                   2        0        2        1
+longest without buying          6.0      5.9      5.5      6.2
+-- rewards in each ten minutes
+0-10                             21       20       20       20
+10-20                            10        9       12       10
+20-30                            10        9        6       10
+30-40                             7        7        8        9
+40-50                             6        7        6        8
+50-60                             9        7        6        6
+-- a tree or rock: median swings / seconds, and how many
+birch                          8/7s x11     8/7s x16     9/8s x11     7/6s x15
+coal                          24/25s x4    16/16s x4    21/21s x6    22/22s x4
+iron                          16/16s x3    16/16s x2            -    17/17s x2
+oak                           35/33s x1    30/28s x2    25/23s x1    29/27s x5
+ore                            3/2s x61     3/2s x49     3/2s x71     3/2s x65
+stone                          3/2s x16     5/5s x10      6/6s x8     5/5s x13
+wood                           8/7s x62     8/7s x61     8/7s x60     6/5s x61
+-- seconds for one, walking and all
+birch                           6.3      6.7      7.9      4.7
+coal                           22.1     18.3     14.0     20.0
+iron                           13.9      8.7        -      8.8
+oak                               -     68.3        -     26.6
+ore                             6.0      6.1      6.9      5.5
+perch                           9.7     11.0     24.4      8.1
+stone                           8.5     13.7     10.0     10.8
+wood                            3.2      4.1      3.3      2.6
+```
+
+Still open: iron tools aren't reached within the hour; perch in the lake are out of a first spear's reach; the
+bot is "stuck" about 22 times an hour, mostly at the backs of the town's houses.

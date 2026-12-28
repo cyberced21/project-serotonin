@@ -1,7 +1,7 @@
 extends SceneTree
 ## The first hour's snags stay fixed (plans/first-hour.md), in a fresh world on the valley: the
 ## cave behind the falls has a floor all the way through its mouth, Rowan's fishing lesson is at
-## water with something a first spear can take, plain logs grow near the start, and the smithy can
+## water with something a first spear can take, plain logs grow near the start, coal and iron stand above ground, and the smithy can
 ## be mended before the town hall.
 ##   godot --headless --path . -s res://tools/test_first_hour.gd -- --map=valley --save-root=user://tmp
 ## (No game class names: an -s script compiles before the autoloads exist.)
@@ -41,6 +41,10 @@ func _wood_and_smithy(start: Vector3) -> void:
 		if n.get("item") == &"wood" and _flat(n.global_position, start) < 85.0:
 			near += 1
 	_check(near >= 6, "plain-log trees within 85 m of the start (%d)" % near)
+	for item: StringName in [&"coal", &"iron"]:
+		var rocks := get_nodes_in_group("gatherable").filter(func(n: Node) -> bool:
+			return n.get("item") == item and not String(n.get_path()).contains("/Caves/") and _flat(n.global_position, start) < 130.0)
+		_check(rocks.size() >= 2, "%s above ground within 130 m of the start (%d)" % [item, rocks.size()])
 	var village := root.get_node("Village")
 	_check(village.call("tier", &"town_hall") == 1 and not village.call("is_capped", &"smithy"),
 			"the smithy can be mended before the town hall")

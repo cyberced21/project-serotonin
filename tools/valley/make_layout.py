@@ -155,6 +155,14 @@ OUTCROPS = [  # id, centre, radius, items
     ("outcrop_ridge_east", (230, 300), 6, {"rock": 3, "coal": 1}),
     ("outcrop_river_bend", (174, 318), 5, {"rock": 3}),
 ]
+# coal and iron above ground, so many of each for sure: the outcrops' own are drawn by chance, and
+# the chance left one coal rock and no iron in the whole valley (plans/first-hour.md)
+VEINS = [  # id, centre, radius, count, item
+    ("vein_coal_ridge", (96, 150), 13, 2, "coal"),
+    ("vein_coal_east", (219, 262), 13, 2, "coal"),
+    ("vein_iron_river_bend", (174, 318), 12, 3, "iron"),
+    ("vein_iron_pass", (130, 418), 14, 2, "iron"),
+]
 # lone trees (picked 2026-12-19) along the river, either bank by turns, and at the lanes' outer
 # ends: (x, z, kind). The river's are worked out from it in lone_trees().
 LANE_END_TREES = [(135, 309, "oak"), (150, 303, "birch"),
@@ -445,9 +453,14 @@ def main():
     for i, (oid, c, r, items) in enumerate(OUTCROPS):
         patches.append({"biome": "country", "id": oid, "name": oid.replace("_", " ").capitalize(), "shape": "circle", "center": w(c),
                         "radius": r, "inner": 0, "count": 5, "spacing": 2.5, "ground": [], "items": items, "seed": 7200 + i})
+    veins = [{"biome": "country", "id": vid, "name": vid.replace("_", " ").capitalize(), "shape": "circle", "center": w(c),
+              "radius": r, "inner": 0, "count": n, "spacing": 2.5, "ground": [], "items": {kind: 1}, "seed": 7400 + i}
+             for i, (vid, c, r, n, kind) in enumerate(VEINS)]
     for i, (x, z, kind) in enumerate(lone_trees()):
         patches.append({"biome": "country", "id": "lone_tree_%02d" % i, "name": "Lone tree", "shape": "circle", "center": w((x, z)),
                         "radius": 1.5, "inner": 0, "count": 1, "spacing": 3, "ground": [], "items": {kind: 1}, "seed": 7300 + i})
+
+    patches += veins  # (last: what stood before them stays where it was)
 
     areas = [
         {"id": "village", "type": "village", "at": w(VILLAGE_AT), "pond": False},  # (a well on the green, no pond)

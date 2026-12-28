@@ -3943,6 +3943,82 @@
 				"birch": 1
 			},
 			"seed": 7314
+		},
+		{
+			"biome": "country",
+			"id": "vein_coal_ridge",
+			"name": "Vein coal ridge",
+			"shape": "circle",
+			"center": [
+				10.0,
+				-60.0
+			],
+			"radius": 13,
+			"inner": 0,
+			"count": 2,
+			"spacing": 2.5,
+			"ground": [],
+			"items": {
+				"coal": 1
+			},
+			"seed": 7400
+		},
+		{
+			"biome": "country",
+			"id": "vein_coal_east",
+			"name": "Vein coal east",
+			"shape": "circle",
+			"center": [
+				133.0,
+				52.0
+			],
+			"radius": 13,
+			"inner": 0,
+			"count": 2,
+			"spacing": 2.5,
+			"ground": [],
+			"items": {
+				"coal": 1
+			},
+			"seed": 7401
+		},
+		{
+			"biome": "country",
+			"id": "vein_iron_river_bend",
+			"name": "Vein iron river bend",
+			"shape": "circle",
+			"center": [
+				88.0,
+				108.0
+			],
+			"radius": 12,
+			"inner": 0,
+			"count": 3,
+			"spacing": 2.5,
+			"ground": [],
+			"items": {
+				"iron": 1
+			},
+			"seed": 7402
+		},
+		{
+			"biome": "country",
+			"id": "vein_iron_pass",
+			"name": "Vein iron pass",
+			"shape": "circle",
+			"center": [
+				44.0,
+				208.0
+			],
+			"radius": 14,
+			"inner": 0,
+			"count": 2,
+			"spacing": 2.5,
+			"ground": [],
+			"items": {
+				"iron": 1
+			},
+			"seed": 7403
 		}
 	],
 	"lines": [

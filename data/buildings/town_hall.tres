@@ -28,9 +28,9 @@ town_lines = PackedStringArray("Welcome, welcome! It was a fine town once. It st
 script = ExtResource("2_tier")
 name = "Town Hall"
 cost = Dictionary[StringName, int]({
-&"wood": 20,
-&"ore": 10,
-&"perch": 5
+&"wood": 12,
+&"ore": 6,
+&"perch": 2
 })
 lines = PackedStringArray("A red roof! The whole valley can see we mean business now.", "The others may build their second tier. And look, a new neighbour: Rosa the baker has moved in!", "One more push and we'll have a hall with a bell tower. Imagine it!", "A golden bell, I think. There's gold in the foothills of the peak, if you've the arm for it.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_2_0")])

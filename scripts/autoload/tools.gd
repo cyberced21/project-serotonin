@@ -22,12 +22,12 @@ const LADDER := {
 const RECIPES := {
 	&"pickaxe": [
 		{"cost": {&"ore": 15, &"wood": 10}, "opens": "Opens iron and coal"},
-		{"cost": {&"iron": 15, &"coal": 10, &"oak": 10}, "opens": "Opens gold and crystal"},
+		{"cost": {&"iron": 10, &"coal": 6, &"oak": 6}, "opens": "Opens gold and crystal"},
 		{"cost": {&"crystal": 8, &"gold": 8, &"pine": 10}, "opens": "The finest pick: hits hardest"},
 	],
 	&"axe": [
 		{"cost": {&"ore": 12, &"birch": 10}, "opens": "Opens oak"},
-		{"cost": {&"iron": 12, &"coal": 8}, "opens": "Opens pine"},
+		{"cost": {&"iron": 8, &"coal": 6}, "opens": "Opens pine"},
 		{"cost": {&"crystal": 6, &"gold": 6, &"pine": 12}, "opens": "The finest axe: hits hardest"},
 	],
 	&"sickle": [

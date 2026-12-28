@@ -282,6 +282,7 @@ func _next_thing() -> void:
 
 
 var _last_goal := ""
+var _bought := {}  # family -> how many
 
 
 func _short(cost: Dictionary) -> String:
@@ -324,10 +325,16 @@ func _pick_goal() -> Dictionary:
 			if short > 0:
 				t += short * (_seconds(i) if _can_get(i) else 1e9)
 		t *= float(g["pull"]) * (0.7 if g["id"] == _last_goal else 1.0)
+		t *= 1.0 + 0.25 * float(_bought.get(_family(g["id"]), 0))  # (the fifth lamp is less fun than the first)
 		if t < best_t:
 			best_t = t
 			best = g
 	return best if best_t < 1e7 else {}
+
+
+## What sort of thing a goal is: "project:lamps:lane_west" -> "project:lamps"; others are their own.
+static func _family(id: String) -> String:
+	return ":".join(id.split(":").slice(0, 2))
 
 
 func _can_get(item: StringName) -> bool:
@@ -373,6 +380,8 @@ func _buy(goal: Dictionary) -> void:
 		"project":
 			ok = root.get_node("Projects").call("pay", goal["what"])
 			await _wait(4.0, "look")
+	if ok and goal["kind"] == "project":
+		_bought[_family(goal["id"])] = int(_bought.get(_family(goal["id"]), 0)) + 1
 	_event(goal["kind"] if ok else "snag", String(goal["id"]) if ok else "couldn't buy " + String(goal["id"]))
 
 
@@ -396,6 +405,8 @@ func _find(item: StringName) -> Array:
 		if _dead.has(n.get_instance_id()) or not n.is_visible_in_tree() or not n.call("is_available") or not n.call("can_gather"):
 			continue
 		if _keep_off.any(func(k: Vector3) -> bool: return bot.flat(k, n.global_position) < 45.0):
+			continue
+		if String(n.get_path()).contains("/Caves/"):  # (it walks in straight lines: it can't find its way in there)
 			continue
 		if n.get("item") != item and not (item == &"stone" and n.get("skill") == &"mining"):
 			continue

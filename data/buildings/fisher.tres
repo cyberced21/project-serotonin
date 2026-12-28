@@ -41,7 +41,7 @@ script = ExtResource("2_tier")
 name = "Stilt Shack"
 cost = Dictionary[StringName, int]({
 &"wood": 10,
-&"perch": 10
+&"perch": 6
 })
 lines = PackedStringArray("Up on stilts, dry as a bone. Well. Drier.", "A rod lets you fish from the bank. Watch the float: little twitches are teasing. When it goes under, pull!", "Trout are clever. Pike are cleverer, and they only live in the pond over the hill.", "A dock, that's my dream. Fish right off the end of it.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_2_0")])

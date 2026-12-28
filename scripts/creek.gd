@@ -377,8 +377,8 @@ func _build_stretches(pts: PackedVector2Array) -> void:
 				schools.append(SALMON)
 		if fish and n % GRAYLING_EVERY == 2:
 			schools.append(GRAYLING)
-			if mid.distance_to(Vector2(perch_near.x, perch_near.y)) < perch_near.z:
-				schools.append(PERCH)
+		if fish and n % 2 == 0 and mid.distance_to(Vector2(perch_near.x, perch_near.y)) < perch_near.z:
+			schools.append(PERCH)  # (every other stretch: early on perch are wanted for half of everything)
 		if not schools.is_empty():
 			var fish := FishPond.new()
 			fish.name = "Fish"
