@@ -1,0 +1,146 @@
+# The ending: the bell, the festival, Rowan's walk
+
+Status: **a plan, waiting for approval** (2026-12-27). Nothing is built.
+
+The user's goals: about **20 hours** to the ending; an ending that pays off the work; a world people
+want to stay in and come back to. Order agreed: this plan first, then daily requests from villagers, then
+seasons. Each of those gets its own plan.
+
+## In short
+
+The great bell of the clock tower has been silent since the town emptied. You find its three
+lost pieces, Greta casts it anew at the Crystal Forge, and the town hangs it. Three days later the
+Lantern Festival fills the square, and you ring the bell for the first time. The next morning Old Rowan walks
+you round the places he showed you on your first day. Then you carry on, in a town that rings at noon and dusk.
+
+## Rules
+
+1. **Nothing ends.** No "the end" screen that throws you out. You wake up the next day and play on.
+2. **Nothing can be missed.** The festival waits for you. Each piece stays where it is until found.
+3. **It shows your town.** What people say and what stands on the square come from what you built.
+4. **It follows progress, not the calendar.** When seasons come, the festival takes on the season it falls in.
+5. **Old saves can do it.** Someone with the whole town restored can start the bell at once.
+6. **Valley only.** Hearthvale has no clock tower and stays as it is.
+
+## The story, hour by hour
+
+| About | What happens | What it needs |
+|---|---|---|
+| 2-3 h | The mayor points at the empty belfry: "She had a voice you could hear at the pass." The noticeboard gets a page of its own, **The bell**. | Town hall mended (tier 2) |
+| 4-6 h | **The clapper**, in the haven at the Pinewood's heart. | Finding the haven; any tools |
+| 7-10 h | **The crown** (the loop it hangs by), in the cave under the canyon's middle mesa. | A copper pickaxe |
+| 11-14 h | **The rim**, with the maker's words on it, in the Frost Vault behind Frostveil's falls. | An iron pickaxe |
+| 15-17 h | **The casting** at Greta's forge. | All three pieces, the Crystal Forge, the metal |
+| 17-18 h | **The hanging**: a frame and a rope for the belfry. | A noticeboard project |
+| 18-20 h | Three days of preparations, then **the Lantern Festival**. | All eight buildings mended |
+| The next morning | **Rowan's walk.** | |
+
+The hours are targets, not measurements. Phase 7 checks them.
+
+## 1. The bell
+
+- **The pieces** are big, old bronze things you see and pick up. They aren't satchel items to stack. A found
+  piece goes to Greta's yard, where it stands on show until the casting.
+- **Clues, not markers.** Each piece has a clue on the board's page and a villager who knows more: Bram about the
+  forest, Edda about the canyon, Ollie about the falls. After a while without finding
+  it, the clue gets plainer, and at last the map shows the area.
+- **Each find tells a bit of what happened** to the town, in two or three lines. Why it emptied is written once,
+  gently: the road over the pass closed, trade stopped, people left one by one. No villain.
+- **The casting** is a bigger cousin of the forge moment (`forge_cutscene.gd`): evening, the villagers
+  gathered, the pour, the mould broken open. Proposed cost: 40 copper, 10 gold, 4 crystal, 20 coal.
+- **The maker's words** get one new line. You pick it from three; it shows on the bell from then on.
+- **Afterwards** it hangs in the tower, moves when it rings, and carries over the whole valley, softer with
+  distance.
+
+## 2. The Lantern Festival
+
+- **Getting ready, three days.** The first morning the mayor announces it. Each day the square changes: lantern
+  strings, then tables and flags, then the stage. Three small jobs for you, each about ten minutes and
+  each optional: bring fish for the fisher's grill, wheat for Rosa's bread, logs for the bonfire.
+- **The evening.** It starts when you come to the square after dusk on the third day. If you sleep or stay away, it
+  is held the next evening instead. The clock holds at blue hour until you've rung the bell.
+  1. The lanterns are lit, street by street, towards the square.
+  2. Music, dancing, open stalls, dice. Walk about as long as you like.
+  3. Each of the villagers thanks you for something you really did (the first repair, the canyon hut, the dog).
+  4. The mayor's speech, short and slightly pompous. Then the rope is yours: **you ring the bell.**
+  5. As it rings, everyone sets a paper lantern on the river, and they drift down under the bridge.
+- **People:** about 40 on the square (25 on a market day now). The far ones move less often, as they do already.
+
+## 3. Rowan's walk
+
+- The next morning Rowan is at your door. He left after the tour on day one; the bell brought him back.
+- He walks the tour's stops again: the grove, the rocks, the river, the smithy, the board, the market.
+  About five minutes, at your pace, and you can say "later".
+- **Then and now.** At the smithy, the board and the market he holds up a drawing of how it looked when you came.
+  They are made once from the faded town, so old saves have them too.
+- It ends on the bench at the lookout, over the whole valley. He says the valley is in good hands, and leaves you
+  **his crook**, which hangs on your trophy wall. The credits can play here, quietly, over the view, and only
+  if you stay seated.
+
+## 4. The day after
+
+- The bell rings at noon and at dusk, every day.
+- Rowan stays, in a hut of his own on the hill, and has something to say each day.
+- Two new families move in, and the crowd grows a little.
+- The noticeboard's bell page becomes the festival's: another, smaller one, about every 16 days.
+- This is where the next plan (daily requests) starts.
+
+## Phases
+
+Each phase is tested and committed on its own. Nothing is merged or released without the user's word.
+
+1. **The spine.** The bell's state and its save, the board's page, the empty belfry, the mayor's line; stand-in
+   pieces at the three places. Playable from start to hanging in plain shapes.
+   *Done when* a test runs the whole quest, and a save made at every step loads back to it.
+2. **The three pieces.** Their models, places, clues, lines and the show at Greta's yard. The haven gives something
+   to find; the canyon's cave and the Frost Vault each get a spot worth the walk.
+   *Done when* each can be reached on foot with only the tools it asks for.
+3. **Casting and hanging.** The scene, the words you pick, the bell in the tower, its sound over the valley.
+4. **Preparations.** The three days, the square changing, the three small jobs.
+5. **The festival night.** Lanterns, music, dancing, the thanks, the speech, the rope, the river.
+   *Done when* it runs through at 55 fps or better at 1080p on the square, and a night slept through moves it on.
+6. **Rowan's walk.** The route, the drawings, the bench, the crook, the credits.
+7. **The day after, and the length.** Bells by the hour, the new families, the smaller festivals. Then the length:
+   the second level of the roads gets cheaper (1,550 stone of the 2,330 are in it), and the bot is taught to play on
+   past the first hour, to see where the 20 hours really go.
+
+## To pick on a page, before it's built
+
+- The bell: its look, and its sound (by ear, CC0 recordings first).
+- The lanterns, on their strings and on the river.
+- The festival's music: two or three CC0 tunes.
+
+## What the game already has
+
+- The clock tower on the square, its own building, 21 m high. A bell already hangs in its belfry from the first day,
+  as a part of its own (`KitBell`): it gets taken down until you've hung the new one.
+- The forge moment, with a bell sound and cheering villagers.
+- Villagers who dance and play music, in the tavern.
+- A crowd that grows with the town, market-day flags, market stalls, evening light and lamps.
+- Rowan's body, his walking and his stops (`elder.gd`, `tutorial.gd`).
+- The trophy wall, the map's undiscovered places, saving by system (`SaveGame.register`).
+
+## Risks
+
+- **The crowd on the night** is the frame rate's hardest moment yet, with lanterns on top. Lantern light is mostly
+  glow, with a few real lights. Measured in phase 5, in a game window, which needs the user's OK.
+- **The Pinewood's heart** already costs the most frames. The clapper adds one object there and nothing that moves.
+- **The Frost Vault** is behind two rock plugs. The cave's mouth was broken in the valley until v0.49, so the way in to the last
+  chamber has never been walked there. Phase 2 starts by walking it.
+- **Two bells too many.** The Grand Hall's upgrade brags of "a golden bell", and the clock tower has one now. The
+  hall's lines get rewritten (phase 1), so the great bell is the one that matters.
+- **Sentiment.** The speech and the walk must be short. If a line can go, it goes.
+- **Length.** The quest is estimated to add 3-4 hours of play. That's a guess until phase 7.
+
+## Seasons, kept in mind
+
+Not in this plan. A season would last about 16 days: roughly 4 hours if you sleep every night, a bit over 5 if you don't (a day
+is 20 minutes, about 15 with the night slept). To be ready for them, the festival's dressing is one list that a season can
+swap, and nothing in the story names a time of year.
+
+## Decisions for the user
+
+1. **What the festival needs.** Proposed: all eight buildings *mended* (tier 2), not fully restored. The Crystal
+   Forge already asks for the Grand Hall, so most of the town is well along by then.
+2. **Lanterns on the river, or into the sky.** Proposed: the river. It runs right past the square, and it's calmer.
+3. **The three jobs.** Proposed: optional, so the festival can't become a chore.
