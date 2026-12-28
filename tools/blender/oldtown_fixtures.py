@@ -1011,7 +1011,174 @@ def market_stall(s, k):
     s.pot(1.75, -.85, .2, RED)
 
 
-PROPS = {f.__name__: f for f in (bench, planter, well, fountain, lamp_post, noticeboard, flower_basket, barrel, crates, signpost, terrace, market_stall, cafe, basket, pigeon)}
+# --- the Lantern Festival's pieces (plans/ending.md, phase 4: FestivalSquare) ------------------------
+# Pieces ending in a number come in one by one as you bring the goods (Fish1.., Bread1.., Logs1..).
+
+WINE, LINEN = (.34, .035, .04), (.70, .64, .52)
+
+
+def fest_stage(s, k):
+    """A little stage, a step up at its front corner, a cloth hung behind."""
+    w, d, h, n = 1.8, 1.3, .46, 18
+    for i in range(n):
+        a = -w + 2 * w * i / n
+        s.m("Stage", "ot_wood").box(a + .003, -d, h - .05, a + 2 * w / n - .003, d, h + s.rnd.uniform(-.002, .002), tuple(q * v for q, v in zip(OAK, s.tone(.16))), jit=.002)
+    for x in (-w + .1, 0, w - .1):
+        for y in (-d + .1, 0, d - .1):
+            s.post(x, y, 0, h - .05, .055, DARK)
+    for y in (-d + .06, d - .06):
+        s.beam((-w, y, h - .11), (w, y, h - .11), .06, .12, DARK)
+    for i in range(24):  # a skirt of cloth along the front
+        a, b = -w + 2 * w * i / 24, -w + 2 * w * (i + 1) / 24
+        fa, fb, c = -.02 - .035 * (i % 2), -.02 - .035 * ((i + 1) % 2), tuple(q * (1. if i % 2 else .8) for q in WINE)
+        s.m("Cloth", "ot_paint").poly([(a, -d + fa, .05), (b, -d + fb, .05), (b, -d - .006, h - .04), (a, -d - .006, h - .04)], c)
+    s.m("Stage", "ot_wood").box(w - .95, -d - .36, .17, w - .15, -d - .06, .22, OAK)
+    for x in (w - .9, w - .2):
+        s.m("Stage", "ot_wood").box(x - .03, -d - .33, 0, x + .03, -d - .09, .17, DARK)
+    for x in (-w + .07, w - .07):
+        s.post(x, d - .07, 0, 2.95, .05, DARK), s.post(x, -d + .07, 0, 2.75, .045, DARK)
+        s.beam((x, d - .07, 2.55), (x, d - .55, 2.86), .045, .045, DARK), s.beam((x, -d, 2.72), (x, d, 2.92), .05, .06, DARK)
+    s.beam((-w - .12, d - .07, 2.95), (w + .12, d - .07, 2.95), .07, .09, DARK)
+    s.beam((-w - .12, -d + .07, 2.78), (w + .12, -d + .07, 2.78), .06, .07, DARK)
+    m, C = 26, s.m("Cloth", "ot_paint")
+    for i in range(m):  # the hanging: wine red, a linen band down each side
+        a, b = -w + .14 + (2 * w - .28) * i / m, -w + .14 + (2 * w - .28) * (i + 1) / m
+        fa, fb, c = .045 * math.sin(i * 1.7), .045 * math.sin((i + 1) * 1.7), LINEN if i in (2, 3, m - 4, m - 3) else WINE
+        s.sheet(C, [(a, d - .14 + fa, h + .06), (b, d - .14 + fb, h + .06), (b, d - .12, 2.9), (a, d - .12, 2.9)], tuple(q * (1. if i % 2 else .86) for q in c))
+    for x in (-.55, .5):  # two stools for the players
+        s.lathe("Wood", "ot_wood", x, .35, h + .40, [(.0, 0), (.17, 0), (.17, .04), (0, .04)], OAK, 12)
+        for q in range(3):
+            t = math.tau * q / 3 + x
+            s.log((x + .08 * math.cos(t), .35 + .08 * math.sin(t), h + .41), (x + .15 * math.cos(t), .35 + .15 * math.sin(t), h), .018, DARK, OAK, 6)
+    s.pot(-w + .3, -d + .28, .2, RED)
+
+
+def fest_table(s, k):
+    """A long table on trestles, a bench each side: six seats."""
+    for i in range(4):
+        s.m("Table", "ot_wood").box(-1.2, -.36 + i * .18 + .002, .70, 1.2, -.18 + i * .18 - .002, .74, tuple(q * v for q, v in zip(OAK, s.tone())), jit=.003)
+    for x in (-.85, .85):
+        for e in (-1, 1):
+            s.beam((x, e * .30, 0), (x, e * .06, .70), .06, .06, DARK)
+        s.beam((x, -.30, .66), (x, .30, .66), .06, .07, DARK), s.beam((x, -.22, .22), (x, .22, .22), .035, .06, DARK)
+    s.beam((-.85, 0, .40), (.85, 0, .40), .035, .07, DARK)
+    n = 0
+    for e in (-1, 1):
+        s.m("Wood", "ot_wood").box(-1.15, e * .74 - .13, .41, 1.15, e * .74 + .13, .455, tuple(q * v for q, v in zip(OAK, s.tone())), jit=.003)
+        for x in (-.9, .9):
+            s.beam((x, e * .74 - .10, 0), (x, e * .74 - .04, .41), .05, .05, DARK), s.beam((x, e * .74 + .10, 0), (x, e * .74 + .04, .41), .05, .05, DARK)
+        for x in (-.75, 0, .75):
+            n += 1
+            mv.mark("Seat%d" % n, (x, e * .74, 0), (0, -e))
+    C = s.m("Cloth", "ot_paint")
+    C.poly([(-1.215, -.17, .746), (1.215, -.17, .746), (1.215, .17, .746), (-1.215, .17, .746)], LINEN)  # a runner
+    for e in (-1, 1):
+        q = [(e * 1.215, -.17, .746), (e * 1.215, .17, .746), (e * 1.225, .17, .50), (e * 1.225, -.17, .50)]
+        C.poly(q[::-1] if e > 0 else q, LINEN), C.poly([(p[0] - e * .006, p[1], p[2]) for p in (q if e > 0 else q[::-1])], tuple(v * .8 for v in LINEN))
+    for x, y in ((-.78, -.26), (-.05, -.27), (.72, -.26), (-.72, .26), (.03, .27), (.78, .25)):
+        s.lathe("Pot", "ot_paint", x, y, .742, [(0, .004), (.07, .004), (.105, .018), (.10, .020), (0, .010)], (.58, .50, .40), 14)
+        s.lathe("Pot", "ot_paint", x + .15, y * .92, .742, [(.034, 0), (.038, .09), (.032, .09), (.03, .02), (0, .02)], (.34, .17, .09), 10)
+    for x in (-.4, .42):
+        s.lathe("Pot", "ot_paint", x, 0, .748, [(.05, 0), (.085, .08), (.08, .15), (.045, .20), (.055, .24), (.045, .24)], (.10, .20, .26), 12)
+    s.lathe("Pot", "ot_paint", 0, 0, .748, [(.05, 0), (.07, .09), (.06, .09)], ok.POT, 10), s.plant(Vector((0, 0, .90)), .13, RED, 3)
+
+
+def a_fish(s, piece, x, y, z, L, col, along="y"):
+    """A fish lying down, L long, its head to -y (or -x)."""
+    M, n, e = s.m(piece, "ot_paint"), 9, L / .5
+    pr = [(-.25, .010), (-.20, .046), (-.08, .064), (.05, .048), (.16, .014), (.25, .055)]
+    turn = (lambda a, b: (x + a, y + b)) if along == "y" else (lambda a, b: (x + b, y - a))
+    for (y0, r0), (y1, r1) in zip(pr, pr[1:]):
+        for j in range(n):
+            a, b = math.tau * j / n, math.tau * (j + 1) / n
+            f = lambda q, r, t: (*turn(r * e * math.cos(t), q * e), z + r * e * .5 * math.sin(t))
+            M.poly([f(y0, r0, a), f(y1, r1, a), f(y1, r1, b), f(y0, r0, b)], tuple(v * (1.2 if math.sin(a + .3) < 0 else .8) for v in col))
+
+
+def fest_grill(s, k):
+    """Ollie's grill: a stone hearth, a grate over the coals, a side table for the fish."""
+    s.masonry(-.95, -.34, 0, .55, .34, .62)
+    S = s.m("Stone", "ot_stone")
+    for q in ((-.95, -.34, .55, -.22), (-.95, .22, .55, .34), (-.95, -.22, -.83, .22), (.43, -.22, .55, .22)):
+        S.box(q[0], q[1], .60, q[2], q[3], .76, tuple(.95 * v for v in s.tone()), jit=.006)
+    for i in range(70):  # coals
+        r = s.rnd.uniform(.022, .04)
+        s.lathe("Coals", "ot_paint", s.rnd.uniform(-.79, .39), s.rnd.uniform(-.19, .19), .60 + s.rnd.uniform(0, .02), [(0, 0), (r, r * .6), (r * .7, r * 1.4), (0, r * 1.6)], s.rnd.choice(((.02, .018, .017), (.05, .045, .042), (.55, .09, .012))), 6, s.rnd.uniform(0, 6))
+    for i in range(15):
+        x = -.80 + i * .0857
+        s.log((x, -.30, .785), (x, .30, .785), .007, IRON, IRON, 5, "Iron")
+    for y in (-.27, .27):
+        s.log((-.88, y, .775), (.48, y, .775), .011, IRON, IRON, 6, "Iron")
+    cs = ((.42, .25, .11), (.36, .20, .09), (.46, .30, .15))
+    for i in range(9):
+        a_fish(s, "Fish%d" % (i // 3 + 1), -.70 + i * .137, 0 + .02 * (i % 2), .825, .42, cs[i % 3])
+    for i in range(3):  # the side table, with a tub under it
+        s.m("Table", "ot_wood").box(.72, -.30 + i * .2 + .002, .74, 1.42, -.10 + i * .2 - .002, .78, tuple(q * v for q, v in zip(OAK, s.tone())), jit=.003)
+    for x in (.78, 1.36):
+        for y in (-.25, .25):
+            s.post(x, y, 0, .74, .03, DARK)
+    s.lathe("Pot", "ot_paint", 1.25, .12, .78, [(.05, 0), (.08, .07), (.05, .16), (.06, .19), (.05, .19)], ok.POT, 12)
+    s.lathe("Pot", "ot_paint", 1.0, -.02, .78, [(0, .004), (.15, .004), (.19, .03), (.18, .03), (0, .012)], (.58, .50, .40), 16)
+    s.log((.80, -.24, .80), (1.15, -.27, .80), .012, OAK, OAK, 6)
+    s.tub(1.07, -.02, .23, .34)
+
+
+def loaf(s, piece, x, y, z, r):
+    c = tuple(v * k for v, k in zip((.46, .24, .07), s.tone(.2)))
+    s.lathe(piece, "ot_paint", x, y, z, [(0, 0), (r * .85, r * .04), (r, r * .32), (r * .88, r * .68), (r * .52, r * .94), (0, r * 1.02)], c, 13, s.rnd.uniform(0, 6))
+    for e in (-.3, .3):  # its cuts, pale
+        s.log((x - r * .42, y + e * r, z + r * .96), (x + r * .42, y + e * r, z + r * .96), r * .06, (.68, .46, .20), (.68, .46, .20), 5, piece)
+
+
+def fest_bread(s, k):
+    """Rosa's festival table: boards for the loaves on a linen cloth, flour and a sheaf by it."""
+    w = 1.9
+    counter(s, w, high=.82, y0=-.38, y1=.38), cloth_front(s, w, LINEN, high=.82, y=-.39)
+    s.m("Cloth", "ot_paint").poly([(-w / 2, -.12, .828), (w / 2, -.12, .828), (w / 2, .39, .828), (-w / 2, .39, .828)], LINEN)
+    for i, x in enumerate((-.62, 0, .62)):
+        s.m("Wood", "ot_wood").box(x - .27, -.27, .83, x + .27, .27, .85, tuple(q * v for q, v in zip(OAK, s.tone())), jit=.002)
+        for px, py, z in ((-.13, -.12, 0), (.13, -.12, 0), (-.13, .13, 0), (.13, .13, 0), (0, 0, .10)):
+            loaf(s, "Bread%d" % (i + 1), x + px, py, .85 + z, .115)
+    kb.prop(k, "Bag", w / 2 + .35, .1)
+    for i in range(26):  # the sheaf
+        a, r = s.rnd.uniform(0, math.tau), s.rnd.uniform(.0, .06)
+        q = Vector((-w / 2 - .32, .05, 0))
+        lo, tie, hi = q + Vector((r * 1.9 * math.cos(a), r * 1.9 * math.sin(a), 0)), q + Vector((r * .6 * math.cos(a), r * .6 * math.sin(a), .42)), q + Vector((r * 2.8 * math.cos(a), r * 2.8 * math.sin(a), .80))
+        s.log(lo, tie, .006, STRAWS[i % 3], STRAWS[0], 4, "Hay"), s.log(tie, hi, .005, STRAWS[i % 3], STRAWS[0], 4, "Hay"), s.log(hi, hi + (hi - tie) * .22, .013, (1.2, .85, .38), STRAWS[0], 5, "Hay")
+    s.lathe("Cloth", "ot_paint", -w / 2 - .32, .05, .39, [(.045, 0), (.045, .06)], WINE, 10)
+
+
+def fest_bonfire(s, k):
+    """The bonfire: a ring of stones and kindling, then the logs you bring, crossed and narrowing."""
+    for i in range(15):
+        a = math.tau * i / 15 + s.rnd.uniform(-.05, .05)
+        M = Matrix.Translation((1.22 * math.cos(a), 1.22 * math.sin(a), 0)) @ Matrix.Rotation(a, 4, "Z")
+        r, v = s.rnd.uniform(.13, .18), s.rnd.uniform(.55, .8)
+        s.m("Stone", "ot_stone").box(-r * .8, -r * 1.25, -.06, r * .8, r * 1.25, r * 1.25, (v, v * .96, v * .9), jit=.035, m=M)
+    s.lathe("Paint", "ot_paint", 0, 0, .0, [(1.1, 0), (.8, .025), (0, .04)], (.05, .042, .036), 20)
+    for i in range(34):  # kindling
+        a, b = s.rnd.uniform(0, math.tau), s.rnd.uniform(.05, .45)
+        p = Vector((b * math.cos(a), b * math.sin(a), s.rnd.uniform(.03, .10)))
+        t = s.rnd.uniform(0, math.tau)
+        s.log(p, p + Vector((.42 * math.cos(t), .42 * math.sin(t), s.rnd.uniform(-.0, .09))), s.rnd.uniform(.008, .018), DARK, (.8, .6, .4), 5)
+    z = .10
+    for i in range(9):
+        L, r = .82 - .035 * i, .088 - .002 * i
+        z += r
+        for e in ((-1, 1) if i > 1 else (-1, 0, 1)):
+            o, j = e * (L - .20), s.rnd.uniform(-.05, .05)
+            a, b = ((-L, o + j, z), (L, o - j, z)) if i % 2 == 0 else ((o + j, -L, z), (o - j, L, z))
+            s.log(a, b, r * s.rnd.uniform(.92, 1.06), tuple(q * v for q, v in zip(DARK, s.tone(.25))), n=10, piece="Logs%d" % (i // 3 + 1))
+        z += r * .86
+    for i in range(9):  # and split ones leaning up round it
+        a = math.tau * i / 9 + .2
+        s.log((.98 * math.cos(a), .98 * math.sin(a), .02), (.17 * math.cos(a + .3), .17 * math.sin(a + .3), 2.12 + s.rnd.uniform(-.1, .12)), .058, tuple(q * v for q, v in zip(OAK, s.tone(.25))), n=7, piece="Logs4")
+
+
+FEST = (fest_stage, fest_table, fest_grill, fest_bread, fest_bonfire)
+
+
+PROPS = {f.__name__: f for f in (bench, planter, well, fountain, lamp_post, noticeboard, flower_basket, barrel, crates, signpost, terrace, market_stall, cafe, basket, pigeon) + FEST}
 
 
 # --- out --------------------------------------------------------------------------------------------

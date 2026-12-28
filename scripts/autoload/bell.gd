@@ -164,7 +164,7 @@ func page() -> Array[Array]:
 ## What it waits for now, in a line ("" when there's a project to pay, or it's hung).
 func next_text() -> String:
 	if is_hung():
-		return "She hangs in the clock tower again."
+		return ("She hangs in the clock tower again. " + Festival.waits_text()).strip_edges()
 	var left := PIECES.size() - _found.size()
 	if left > 0:
 		return "The great bell of the clock tower, in three pieces. %s still to find." % ["", "One", "Two", "Three"][left]

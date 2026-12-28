@@ -125,6 +125,9 @@ func _pick_line() -> String:
 	var bell := Bell.line_for(def.id)  # (the great bell: said once, whatever else is on their mind)
 	if bell != "":
 		return bell
+	var festival := Festival.line_for(def.id)  # (once a day while the town gets ready for it)
+	if festival != "":
+		return festival
 	if Village.is_capped(def.id):
 		return def.capped_line
 	if DayNight.is_night() and not def.night_lines.is_empty():

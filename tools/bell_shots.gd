@@ -1,7 +1,8 @@
 extends "res://tools/crowd_shots.gd"
 ## Pictures of the great bell's quest (plans/ending.md): each piece where it lies, near and from a few
 ## steps off, the board's page, the map's rings, and Greta's yard; or with --scenes the casting and the
-## hanging, a picture every second or so:
+## hanging, a picture every second or so; or with --festival the square
+## on each of the festival's days:
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1600x900 -s res://tools/bell_shots.gd -- --map=valley --save-root=user://valley_shots --out=<folder>
 
 
@@ -27,6 +28,10 @@ func _run() -> void:
 	var bell := root.get_node("Bell")
 	root.get_node("Village").call("set_tier", &"town_hall", 2)
 	await _wait(1.0)
+	if "--festival" in OS.get_cmdline_user_args():
+		await _festival()
+		quit()
+		return
 	if "--scenes" in OS.get_cmdline_user_args():
 		await _scenes(bell)
 		quit()
@@ -76,6 +81,41 @@ func _run() -> void:
 	await _stand("yard_near", mid + Vector3(2.6, 0, 0.6), mid + Vector3.UP * 0.3)
 	await _stand("yard_words", (yard[&"rim"] as Node3D).global_position + Vector3(2.0, 0, 0.8), (yard[&"rim"] as Node3D).global_position + Vector3.UP * 0.4)
 	quit()
+
+
+## The square on each of the festival's three days, half the jobs done on the second, all on the third.
+func _festival() -> void:
+	var festival := root.get_node("Festival")
+	for id: StringName in festival.get("TOWN"):
+		root.get_node("Village").call("set_tier", id, 3)
+	for p: StringName in [&"bell_cast", &"bell_hang", &"benches", &"well", &"fountain", &"market", &"flower_boxes"]:
+		root.get_node("Projects").call("set_done", p, true)
+	var day := root.get_node("DayNight")
+	day.set("time", 0.42)
+	await _fly(Vector3(89, 8, 24))
+	for d in [1, 2, 3]:
+		festival.call("set_day", d)
+		if d > 1:
+			for g: Array in [[&"perch", 4], [&"wheat", 6], [&"wood", 15]]:
+				root.get_node("Inventory").call("add", g[0], g[1])
+			for j: StringName in [&"fish", &"wheat", &"logs"]:
+				festival.call("give", j)
+		await _wait(2.5)
+		var at := func(x: float, y: float, z: float) -> Vector3: return Vector3(89 + x, 3.0 + y, 4 + z)
+		await _stand("fest%d_a_south" % d, at.call(2.0, 0.0, 16.0), at.call(0.0, 2.6, 4.0))
+		await _stand("fest%d_b_north" % d, at.call(-3.5, 0.0, -6.5), at.call(2.4, 1.4, -13.0))
+		await _stand("fest%d_c_fire" % d, at.call(-8.6, 0.0, -5.6), at.call(-12.6, 0.9, -8.7))
+		await _stand("fest%d_d_grill" % d, at.call(10.6, 0.0, 12.0), at.call(12.4, 0.7, 14.4))
+		await _stand("fest%d_e_bread" % d, at.call(13.4, 0.0, -2.6), at.call(15.9, 0.7, -4.4))
+		await _stand("fest%d_f_table" % d, at.call(8.2, 0.0, 10.6), at.call(4.4, 0.8, 7.5))
+		await _stand("fest%d_g_up" % d, at.call(-12.0, 0.0, 6.0), at.call(-7.0, 3.6, 0.0))
+	day.set("time", 0.845)
+	await _wait(2.0)
+	await _stand("fest3_h_dusk", Vector3(80, 3, 14), Vector3(90, 6, 0))
+	for s in get_nodes_in_group("lantern_string"):  # (as on the night: phase 5)
+		s.set("lit", 1.0)
+	await _wait(1.0)
+	await _stand("fest3_i_lit", Vector3(80, 3, 14), Vector3(90, 6, 0))
 
 
 func _scenes(bell: Node) -> void:

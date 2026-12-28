@@ -126,6 +126,9 @@ func _ready() -> void:
 		var bell := BellQuest.new()
 		bell.name = "BellQuest"
 		add_child(bell)
+		var festival := FestivalSquare.new()
+		festival.name = "FestivalSquare"
+		add_child(festival)
 
 
 func _process(delta: float) -> void:

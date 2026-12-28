@@ -1,6 +1,6 @@
 # The ending: the bell, the festival, Rowan's walk
 
-Status: approved 2026-12-27. **Phases 1 to 3 are built** (branch `old-town`); all seen in pictures from the game, none of it played or released.
+Status: approved 2026-12-27. **Phases 1 to 4 are built** (branch `old-town`); 1 to 3 seen in pictures from the game, none of it played or released.
 
 The user's goals: about **20 hours** to the ending; an ending that pays off the work; a world people
 want to stay in and come back to. Order agreed: this plan first, then daily requests from villagers, then
@@ -135,6 +135,19 @@ Each phase is tested and committed on its own. Nothing is merged or released wit
      (from the square the battlements hide the bell).
    *Left:* a play.
 4. **Preparations.** The three days, the square changing, the three small jobs.
+   *Built 2026-12-27.*
+   - **When** (`festival.gd`): the morning after the bell hangs and all eight buildings are mended (tier 2). Until then the bell's
+     page says which are still to mend. Then a day at a time; the third waits for you, however long. Each morning has its news.
+   - **The square** (`festival_square.gd`): day 1 twelve strings of lanterns (115, dark till the night), Ollie's grill, Rosa's bread
+     table and the bonfire's ring; day 2 four long tables (24 seats the townsfolk use) and the market-day flags; day 3 the stage.
+     It's all in one list, for the seasons. `tools/square_plan.gd` draws the square from above, to find room for things.
+   - **The jobs** (`festival_place.gd`), each optional: 8 fish of any kind, 12 wheat, 30 logs of any kind. Bring some or all; the
+     plainest you carry go first, and you see it fill up.
+   - The board's bell page becomes the festival's. Seven villagers have a line for each day, and the townsfolk talk of nothing else.
+   - **The lanterns** were picked on a page (https://claude.ai/artifact/91N9nM4KJgdSodX9pdWNQ1): A, round paper, with paper cups for
+     the river (`tools/blender/fest_lanterns.py`, `lantern_string.gd`; `lit` is ready for phase 5).
+   - `tools/test_festival.gd` plays the three days, and checks that nothing stands in a walkway or in anything else.
+   *Left:* a look in the game (`tools/bell_shots.gd --festival`), a play. Nothing happens on the third evening until phase 5.
 5. **The festival night.** Lanterns, music, dancing, the thanks, the speech, the rope, the river.
    *Done when* it runs through at 55 fps or better at 1080p on the square, and a night slept through moves it on.
 6. **Rowan's walk.** The route, the drawings, the bench, the crook, the credits.

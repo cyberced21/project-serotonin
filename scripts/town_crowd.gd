@@ -152,6 +152,8 @@ func line_for(p: Townsperson) -> String:
 					pool.append(n[2])
 		if not mended:
 			pool.append_array(FADED_LINES)
+	if Festival.is_on():  # (it's all anyone talks about)
+		pool = Festival.folk_lines()
 	pool.erase(_said_last)
 	_said_last = pool[_rng.randi() % pool.size()]
 	return _said_last
@@ -413,6 +415,8 @@ func _find_spots() -> void:
 		var to: Vector2 = VillageDecor.spot(String(s[1]), [Vector2.ZERO, 0.0])[0] if s[1] != &"" else Vector2.ZERO
 		var at := decor.frame(to, 0.0).origin
 		_open_spot(&"look", t.origin, atan2(at.x - t.origin.x, at.z - t.origin.z))
+	for m: Node3D in get_tree().get_nodes_in_group("look_spot"):  # (the festival's sights)
+		_open_spot(&"look", m.global_position, m.global_rotation.y)
 	var tables := {}
 	for m: Node in get_tree().get_nodes_in_group("seat"):
 		var seat := m as Marker3D

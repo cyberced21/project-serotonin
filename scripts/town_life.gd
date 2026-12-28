@@ -192,9 +192,9 @@ func _process(delta: float) -> void:
 			_clink.play()
 
 
-## Flags from the hall's corners to the lamps on market day.
+## Flags from the hall's corners to the lamps on market day, and from the festival's second morning.
 func _market_day() -> void:
-	var on := TownCrowd.market_day(get_tree()) and not DayNight.is_night()
+	var on := Festival.is_on() and Festival.day >= 2 or TownCrowd.market_day(get_tree()) and not DayNight.is_night()
 	if on and _flags.is_empty() and crowd._hall:
 		var decor := get_parent() as VillageDecor
 		var b := crowd._hall.box

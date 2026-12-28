@@ -239,7 +239,10 @@ func _fill(c: Dictionary) -> void:
 	var later: Array[Dictionary] = []
 	var done: Array[Dictionary] = []
 	if c["id"] == &"bell":
-		_fill_bell(projects)
+		if Festival.is_on():
+			_fill_festival()
+		else:
+			_fill_bell(projects)
 		return
 	if c["id"] == &"roads":
 		for road in _by_road(projects):
@@ -276,6 +279,33 @@ func _fill(c: Dictionary) -> void:
 		_list.add_child(_done_fold(done))
 
 
+## The festival's page, in the bell's place once it's announced (Festival): the mayor's words, then a
+## note per job, how far along it is.
+func _fill_festival() -> void:
+	_list.add_child(_note("Day %d of %d" % [Festival.day, Festival.DAYS], Festival.page_text(), INK))
+	var line := _label("Three jobs, if you'd like to help. The festival is on either way.", 17, LATER)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_list.add_child(line)
+	for job: StringName in Festival.JOBS:
+		var j: Dictionary = Festival.JOBS[job]
+		if Festival.is_done(job):
+			_list.add_child(_note("✓  " + String(j["title"]), j["done"], HAVE))
+		else:
+			_list.add_child(_note("%s: %d of %d" % [j["title"], Festival.amount(job), j["need"]], j["note"], INK))
+
+
+func _note(title: String, text: String, color: Color) -> Control:
+	var note := _paper()
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 2)
+	note.add_child(words)
+	words.add_child(_label(title, 19, color, true))
+	var body := _label(text, 15, Color(INK, 0.85))
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.add_child(body)
+	return note
+
+
 ## The great bell's page (Bell, plans/ending.md): what it waits for, what there is to pay for, then
 ## a note per piece: the clue to it, or once it's found what it tells.
 func _fill_bell(projects: Array) -> void:
@@ -293,15 +323,7 @@ func _fill_bell(projects: Array) -> void:
 			_list.add_child(_strip(p))
 			shown.append(p["id"])
 	for piece in Bell.page():
-		var note := _paper()
-		var words := VBoxContainer.new()
-		words.add_theme_constant_override("separation", 2)
-		note.add_child(words)
-		words.add_child(_label(("✓  " if piece[2] else "") + String(piece[0]), 19, HAVE if piece[2] else INK, true))
-		var text := _label(piece[1], 15, Color(INK, 0.85))
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		words.add_child(text)
-		_list.add_child(note)
+		_list.add_child(_note(("✓  " if piece[2] else "") + String(piece[0]), piece[1], HAVE if piece[2] else INK))
 
 
 ## Projects not done whose town hall tier you have.
