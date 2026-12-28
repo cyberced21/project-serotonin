@@ -46,6 +46,13 @@ const GRETA := ["That's bell bronze. The town's bell! Leave it by my wall, I'll 
 		"Two of three. I've been tapping them when nobody's looking. She still has a voice in there.",
 		"All of her. I can cast her whole again, but not in this fire. It wants a Crystal Forge, and good new metal to go with the old."]
 
+## The line you choose for the new bell (great_bell.py's NEW_WORDS, in the same order).
+const LINES: Array[String] = ["AND HOME THEY CAME", "NO ROAD IS TOO LONG", "THE LAMPS ARE LIT"]
+
+## The line chosen, by its place in LINES.
+var line := 0
+## It's on its way up the tower (BellScene): not in the belfry yet, whatever is_hung says.
+var going_up := false
 var _found: Dictionary[StringName, bool] = {}
 ## The mayor has spoken of it.
 var told := false
@@ -90,6 +97,24 @@ func is_cast() -> bool:
 ## Up in the tower (always, on a map with no quest for it).
 func is_hung() -> bool:
 	return not here() or Projects.is_done(HANG)
+
+
+## Everything's there to cast it but the metal.
+func can_cast() -> bool:
+	return not is_cast() and need_met(&"bell:cast")
+
+
+## Hanging in the belfry, to be seen and rung.
+func in_tower() -> bool:
+	return is_hung() and not going_up
+
+
+## Pays for the casting, with the line LINES[i] on it. False if it can't be yet.
+func cast(i: int) -> bool:
+	if not can_cast() or not Projects.can_pay(CAST):
+		return false
+	line = clampi(i, 0, LINES.size() - 1)
+	return Projects.pay(CAST)
 
 
 func find(id: StringName) -> void:
@@ -143,6 +168,8 @@ func next_text() -> String:
 	var left := PIECES.size() - _found.size()
 	if left > 0:
 		return "The great bell of the clock tower, in three pieces. %s still to find." % ["", "One", "Two", "Three"][left]
+	if can_cast():
+		return "All three pieces are here, and the mould is ready in Greta's yard. She'll want 40 copper, 10 gold, 4 crystal and 20 coal."
 	if not is_cast() and Village.tier(FORGE) < FORGE_TIER:
 		return "All three pieces are here. Greta needs her Crystal Forge to melt them down and cast the bell again."
 	return ""
@@ -160,7 +187,7 @@ func line_for(building: StringName) -> String:
 		_greta = _found.size()
 		SaveGame.mark_dirty()
 		if _greta == PIECES.size() and Village.tier(FORGE) >= FORGE_TIER:
-			return "All of her, and a fire that can melt her. Say the word on the noticeboard, and bring the new metal."
+			return "All of her, and a fire that can melt her. The mould's out in the yard. Bring the new metal, and have a think about her words."
 		return GRETA[_greta - 1]
 	for k in KNOWS:
 		if k[1] == building and not _found.has(k[0]) and not _asked.has(k[0]):
@@ -234,7 +261,7 @@ func _on_projects() -> void:
 func to_dict() -> Dictionary:
 	return {"found": _found.keys().map(func(id: StringName) -> String: return String(id)), "told": told,
 			"asked": _asked.keys().map(func(id: StringName) -> String: return String(id)), "days": days,
-			"crown_free": crown_free, "greta": _greta}
+			"crown_free": crown_free, "greta": _greta, "line": line}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -248,4 +275,6 @@ func from_dict(d: Dictionary) -> void:
 	days = int(d.get("days", 0))
 	crown_free = bool(d.get("crown_free", false))
 	_greta = int(d.get("greta", 0))
+	line = clampi(int(d.get("line", 0)), 0, LINES.size() - 1)
+	going_up = false
 	changed.emit()

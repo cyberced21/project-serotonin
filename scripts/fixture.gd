@@ -38,7 +38,9 @@ var _states: Dictionary[int, Node3D] = {}
 var _bodies: Dictionary[int, StaticBody3D] = {}
 var _shown := 0
 var _wheels: Dictionary[int, Array] = {}  # state -> its Wheel pieces
-var _bells: Array[MeshInstance3D] = []  # the clock tower's bell, up once it's hung again (Bell)
+## The clock tower's bell, up once it's hung again (Bell); where it hangs in the tower's frame.
+var great_bell: GreatBell
+const BELL_AT := Vector3(0.0, 17.1, 0.0)
 var _has: Array[int] = []  # the states its model has
 var _in_town := false
 var _lights: Dictionary[int, Array] = {}  # state -> its room's lights
@@ -65,8 +67,11 @@ func _ready() -> void:
 	Projects.changed.connect(func() -> void: _show(_wanted(), false))
 	if model.resource_path.contains("clock_tower"):
 		Bell.changed.connect(func() -> void:
-			for b in _bells:
-				b.visible = Bell.is_hung())
+			great_bell.visible = Bell.in_tower())
+		great_bell = GreatBell.make(true)
+		great_bell.position = BELL_AT
+		great_bell.visible = Bell.in_tower()
+		add_child(great_bell)
 	Projects.completed.connect(func(id: StringName) -> void:
 		if id == project:
 			_show(2, true))
@@ -205,9 +210,9 @@ func _make_state(t: int) -> void:
 			if t > 1 or not OldTownLook.is_glass(m):  # (nobody's lit a lamp in a faded one)
 				Building._mark_night_glow(m)
 			if piece.begins_with("KitBell") and model.resource_path.contains("clock_tower"):
-				m.visible = Bell.is_hung()
-				_bells.append(m)
-				continue  # (no collision: nobody gets up there)
+				m.queue_free()  # (GreatBell hangs there)
+				_states[t].remove_child(m)
+				continue
 			if piece.begins_with("Wheel"):
 				if not _wheels.has(t):
 					_wheels[t] = []
@@ -245,7 +250,7 @@ func _make_state(t: int) -> void:
 	# the pieces that never change drawn as one mesh, what's in a town room apart (its light's layer)
 	var turning: Array = _wheels.get(t, [])
 	var key := "%s:%d:%s" % [model.resource_path, t, doors_open]
-	var still := func(m: MeshInstance3D) -> bool: return m.is_in_group("night_glow") or turning.has(m) or _bells.has(m) or m.material_override != null
+	var still := func(m: MeshInstance3D) -> bool: return m.is_in_group("night_glow") or turning.has(m) or m.material_override != null
 	var inside := StaticMerge.merge(group, key + ":in", func(m: MeshInstance3D) -> bool: return still.call(m) or m.layers & Building.ROOM_LAYER == 0) \
 			if room.has_volume() else null
 	StaticMerge.merge(group, key, func(m: MeshInstance3D) -> bool: return still.call(m) or m == inside or m.layers & Building.ROOM_LAYER != 0)

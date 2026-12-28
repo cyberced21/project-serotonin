@@ -541,6 +541,10 @@ func _build_village() -> Control:
 		Lamps.has_lantern = false
 		Lamps.set_lantern_lit(false)))
 	box.add_child(lantern_row)
+	box.add_child(_button("Ring the great bell (hung or not)", func() -> void:
+		for f in get_tree().get_nodes_in_group("fixture"):
+			if (f as Fixture).great_bell:
+				(f as Fixture).great_bell.ring(3)))
 	_lamps_box = VBoxContainer.new()
 	box.add_child(_lamps_box)
 	return box

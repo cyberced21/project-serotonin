@@ -14,6 +14,12 @@ const RIM_AT := Vector2(-3.2, 0.6)
 ## Where each stands by the smithy (its frame), and its turn.
 const YARD := {&"rim": [Vector3(6.0, 0.0, -5.6), 0.4], &"crown": [Vector3(5.9, 0.0, -4.0), 1.9], &"clapper": [Vector3(5.8, 0.0, -2.7), 0.1]}
 
+## Greta's gantry, by the smithy (its frame).
+const GANTRY_AT := Vector3(8.6, 0.0, 2.6)
+
+var gantry: BellGantry
+## A scene is melting them down: they stay till it says (BellScene).
+var hold_yard := false
 var _yard: Dictionary[StringName, BellPiece] = {}
 var _out: Dictionary[StringName, BellPiece] = {}
 
@@ -21,6 +27,9 @@ var _out: Dictionary[StringName, BellPiece] = {}
 func _ready() -> void:
 	add_to_group("bell_quest")
 	Bell.changed.connect(_sync)
+	Projects.completed.connect(func(id: StringName) -> void:
+		if id == Bell.HANG:
+			BellScene.hang(self))
 	_sync.call_deferred()  # (once the places are in the world)
 
 
@@ -57,9 +66,12 @@ func _sync() -> void:
 				if id == &"crown" and not Bell.crown_free:
 					b.pin()
 		_sync_yard(id)
+	_sync_gantry()
 
 
 func _sync_yard(id: StringName) -> void:
+	if hold_yard:
+		return
 	var wanted := Bell.has_piece(id) and not Bell.is_cast()
 	if wanted == _yard.has(id):
 		return
@@ -67,17 +79,40 @@ func _sync_yard(id: StringName) -> void:
 		_yard[id].queue_free()
 		_yard.erase(id)
 		return
+	var b := smithy()
+	if b == null:
+		return
+	var p := BellPiece.make(id)
+	p.name = "Yard_%s" % id
+	p.show_off()
+	p.position = _on_land(b.global_transform * (YARD[id][0] as Vector3))
+	p.rotation.y = b.global_rotation.y + float(YARD[id][1])
+	add_child(p)
+	_yard[id] = p
+
+
+func smithy() -> Building:
 	for b: Node3D in get_tree().get_nodes_in_group("building"):
 		if b.get("def") != null and (b.get("def") as BuildingDef).id == Bell.FORGE:
-			var at := b.global_transform * (YARD[id][0] as Vector3)
-			var p := BellPiece.make(id)
-			p.name = "Yard_%s" % id
-			p.show_off()
-			p.position = _on_land(at)
-			p.rotation.y = b.global_rotation.y + float(YARD[id][1])
-			add_child(p)
-			_yard[id] = p
-			return
+			return b as Building
+	return null
+
+
+## The gantry stands from when it can be cast till it's up in the tower.
+func _sync_gantry() -> void:
+	var wanted := Bell.can_cast() or (Bell.is_cast() and not Bell.is_hung())
+	if wanted == (gantry != null) or (gantry and gantry.staged):
+		return
+	if gantry:
+		gantry.queue_free()
+		gantry = null
+		return
+	var b := smithy()
+	if b:
+		gantry = BellGantry.make()
+		gantry.position = _on_land(b.global_transform * GANTRY_AT)
+		gantry.rotation.y = b.global_rotation.y
+		add_child(gantry)
 
 
 ## The ones in Greta's yard, by id.

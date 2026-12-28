@@ -432,7 +432,7 @@ func _done_fold(done: Array[Dictionary]) -> Control:
 	return col
 
 
-func _cost(cost: Dictionary) -> Control:
+static func _cost(cost: Dictionary) -> Control:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 12)
 	row.add_theme_constant_override("v_separation", 4)
@@ -491,7 +491,7 @@ func _pay(p: Dictionary) -> Button:
 
 
 ## A sheet of paper pinned to the cork.
-func _paper() -> PanelContainer:
+static func _paper() -> PanelContainer:
 	var note := PanelContainer.new()
 	var ps := _box(PAPER, Color(INK, 0.25), 1, 12)
 	ps.content_margin_top = 14
@@ -507,7 +507,7 @@ func _paper() -> PanelContainer:
 
 
 ## A flat box: fill, border (all sides, or [left, top, right, bottom]), content margin.
-func _box(fill: Color, border: Color, width: int, margin: int, sides := []) -> StyleBoxFlat:
+static func _box(fill: Color, border: Color, width: int, margin: int, sides := []) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = fill
 	s.border_color = border
@@ -522,7 +522,7 @@ func _box(fill: Color, border: Color, width: int, margin: int, sides := []) -> S
 	return s
 
 
-func _label(text: String, size: int, color: Color, bold := false) -> Label:
+static func _label(text: String, size: int, color: Color, bold := false) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", MapView.map_font(bold))

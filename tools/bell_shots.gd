@@ -1,6 +1,7 @@
 extends "res://tools/crowd_shots.gd"
 ## Pictures of the great bell's quest (plans/ending.md): each piece where it lies, near and from a few
-## steps off, the board's page, the map's rings, and Greta's yard:
+## steps off, the board's page, the map's rings, and Greta's yard; or with --scenes the casting and the
+## hanging, a picture every second or so:
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1600x900 -s res://tools/bell_shots.gd -- --map=valley --save-root=user://valley_shots --out=<folder>
 
 
@@ -26,6 +27,10 @@ func _run() -> void:
 	var bell := root.get_node("Bell")
 	root.get_node("Village").call("set_tier", &"town_hall", 2)
 	await _wait(1.0)
+	if "--scenes" in OS.get_cmdline_user_args():
+		await _scenes(bell)
+		quit()
+		return
 	var quest := get_first_node_in_group("bell_quest")
 	var board: Node3D = get_first_node_in_group("noticeboard")
 	var panel_script: GDScript = load("res://scripts/noticeboard_panel.gd")
@@ -71,6 +76,56 @@ func _run() -> void:
 	await _stand("yard_near", mid + Vector3(2.6, 0, 0.6), mid + Vector3.UP * 0.3)
 	await _stand("yard_words", (yard[&"rim"] as Node3D).global_position + Vector3(2.0, 0, 0.8), (yard[&"rim"] as Node3D).global_position + Vector3.UP * 0.4)
 	quit()
+
+
+func _scenes(bell: Node) -> void:
+	root.get_node("DayNight").set("frozen", false)
+	root.get_node("Village").call("set_tier", &"town_hall", 4)
+	root.get_node("Village").call("set_tier", &"smithy", 4)
+	for item in [&"ore", &"gold", &"crystal", &"coal", &"oak", &"iron"]:
+		root.get_node("Inventory").call("add", item, 100)
+	for id: StringName in [&"clapper", &"crown", &"rim"]:
+		bell.call("find", id)
+	await _wait(1.0)
+	var gantry: Node3D = get_first_node_in_group("bell_quest").get("gantry")
+	await _fly(gantry.global_transform * Vector3(0, 0.3, 4.2))
+	await _stand("gantry", gantry.global_transform * Vector3(-2.4, 0, 4.6), gantry.global_transform * Vector3(0, 1.3, 0))
+	player.global_position = gantry.global_transform * Vector3(0, 0.2, 3.5)
+	gantry.call("interact")
+	await _wait(0.4)
+	var panel := get_first_node_in_group("bell_panel")
+	if panel.call("is_open"):
+		panel.call("choose", 0)
+		await _wait(0.3)
+		await _shot_all("panel")
+	panel.call("cast")
+	player.set_physics_process(true)
+	await _film("cast")
+	await _stand("after", gantry.global_transform * Vector3(-1.6, 0, 3.2), gantry.global_transform * Vector3(0, 1.3, 0))
+	await _fly(Vector3(75, 4, -2))
+	root.get_node("Projects").call("pay", &"bell_hang")
+	await _film("hang")
+	for f in get_nodes_in_group("fixture"):
+		if f.get("great_bell"):
+			var b: Node3D = f.get("great_bell")
+			b.call("ring", 3)
+			await _wait(3.0)
+			player.set_physics_process(false)
+			player.global_position = (f as Node3D).global_transform * Vector3(1.0, 13.2, 9.0)
+			await _wait(1.0)
+			for i in 3:
+				player.look_at(Vector3(b.global_position.x, player.global_position.y, b.global_position.z))
+				player.set("_pitch", 0.15)
+				await _wait(0.8)
+				await _shot("ring_%d" % i)
+
+
+func _film(name: String) -> void:
+	await process_frame
+	while get_first_node_in_group("bell_scene") != null:
+		var t: float = get_first_node_in_group("bell_scene").get("_t")
+		await _shot_all("%s_%04.1f" % [name, t])
+		await _wait(1.0)
 
 
 ## With the menus in it.

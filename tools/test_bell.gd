@@ -7,6 +7,8 @@ extends SceneTree
 ##   - the clues get plainer: by asking the one who knows, or by themselves, at last with a ring on the map
 ##   - the crown's rock takes a copper pick; found pieces stand in Greta's yard, clear of everything
 ##   - from the path to the falls you walk in behind the water and on to the rim, once the ice is dug
+##   - at Greta's gantry you choose the words and pay; both scenes run (one skipped) and give all back
+##   - she tolls as often as asked and comes to rest
 ##   - the casting waits for all three and the Crystal Forge, the hanging for the casting
 ##   - hung, the bell is in the tower
 ##   - a save made at every step loads back to that step, and so does the world itself
@@ -78,20 +80,21 @@ func _run() -> void:
 	# the world left and come back to, half way
 	_save.call("save")
 	reload_current_scene()
-	await process_frame
+	while is_instance_valid(_player):  # (the old world goes a frame or two later)
+		await process_frame
 	await _in_world()
 	_check(_pieces().is_empty(), "found pieces stay found in the world")
 	_step("the world loaded again", true, 3, false, false)
 
 	_check(not _projects.call("pay", &"bell_hang"), "no hanging before it's cast")
-	_board(3, 1)
-	_check(_projects.call("pay", &"bell_cast"), "cast")
-	await process_frame
-	_check((get_first_node_in_group("bell_quest").call("in_yard") as Dictionary).is_empty(), "the pieces are gone from the yard")
+	_board(3, 0)  # (it's paid for at the mould)
+	await _casting()
 	_step("cast", true, 3, true, false)
 	_board(3, 1)
-	_check(_projects.call("pay", &"bell_hang"), "hung")
+	await _hanging()
 	_step("hung", true, 3, true, true)
+	_check(_bell.get("line") == 1, "her words are kept")
+	await _ringing()
 	_board(3, 0)
 	_check(_inventory.call("count", &"crystal") == 96, "it cost its crystals")
 	print("test_bell: %s" % ("PASS" if _fails == 0 else "FAIL (%d)" % _fails))
@@ -116,6 +119,112 @@ func _step(what: String, open: bool, found: int, cast: bool, hung: bool) -> void
 			_round_trip(what)
 
 
+## At the gantry in Greta's yard: the words, the price, the scene to its end.
+func _casting() -> void:
+	var g: Node3D = get_first_node_in_group("bell_quest").get("gantry")
+	_check(g != null, "the gantry stands in the yard")
+	if g == null:
+		return
+	_player.global_position = g.global_transform * Vector3(0, 0.5, 3.5)
+	for i in 5:
+		await physics_frame
+	var box := BoxShape3D.new()
+	box.size = Vector3(3.6, 1.8, 2.2)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = box
+	q.collision_mask = 1
+	q.exclude = [(g as CollisionObject3D).get_rid(), (_player as CollisionObject3D).get_rid()]
+	q.transform = g.global_transform.translated_local(Vector3.UP * 1.4)
+	var over := g.get_world_3d().direct_space_state.intersect_shape(q).map(func(h: Dictionary) -> String: return String((h["collider"] as Node).get_path()))
+	_check(over.is_empty(), "it stands clear %s" % [over])
+	_check((g.get("mould") as Node3D).visible and not (g.get("bell") as Node3D).visible, "the mould's under it, no bell yet")
+	g.call("interact")
+	var panel: Node = get_first_node_in_group("bell_panel")
+	_check(panel != null and panel.call("is_open"), "E opens the choice of words")
+	panel.call("choose", 1)
+	await process_frame
+	panel.call("cast")
+	_check(_bell.call("is_cast") and _bell.get("line") == 1, "paid for, with the second line")
+	_check((get_first_node_in_group("bell_quest").call("in_yard") as Dictionary).size() == 3, "the pieces lie there till the pour")
+	await _scene_over("the casting", 25.0)
+	_check(_inventory.call("count", &"crystal") == 96, "it cost its crystals")
+	_check((get_first_node_in_group("bell_quest").call("in_yard") as Dictionary).is_empty(), "the pieces are gone from the yard")
+	var bell: Node3D = g.get("bell")
+	_check(bell.visible and not (g.get("mould") as Node3D).visible, "the new bell hangs in the gantry")
+	var words: Array = bell.get("_words").map(func(w: Node3D) -> bool: return w.visible)
+	_check(words == [false, true, false], "her words are the ones chosen %s" % [words])
+	var time: float = root.get_node("DayNight").get("time")
+	_check(time > 0.8 and time < 0.9, "it was evening (%.2f)" % time)
+
+
+## Paid for on the board: up the tower, with E pressed on the way.
+func _hanging() -> void:
+	_check(_projects.call("pay", &"bell_hang"), "hung")
+	await process_frame
+	_check(not _belfry(), "not in the belfry before she's up there")
+	for i in 60 * 4:
+		await process_frame
+	var s: Node = get_first_node_in_group("bell_scene")
+	_check(s != null, "the hoist is on")
+	if s:
+		_sees(s, 4.0)
+		_check((s.get("_bell") as Node3D).global_position.y > 5.0, "she's on her way up (%.1f)" % (s.get("_bell") as Node3D).global_position.y)
+		s.call("_skip")
+	await _scene_over("the hanging", 10.0)
+	_check(get_first_node_in_group("bell_quest").get("gantry") == null, "the gantry's taken down")
+
+
+func _scene_over(what: String, most: float) -> void:
+	var took := 0
+	var scene: Node = get_first_node_in_group("bell_scene")
+	while get_first_node_in_group("bell_scene") != null and took < most * 60:
+		took += 1
+		if took % 90 == 0 and scene and (scene.get("_look") as Vector3).is_finite():
+			_sees(scene, took / 60.0)
+		await process_frame
+	_check(get_first_node_in_group("bell_scene") == null, "%s is over (%.1f s)" % [what, took / 60.0])
+	_check(not _player.get("cutscene"), "you have your hands back")
+	var held := root.find_children("*", "AnimatableBody3D", true, false).filter(func(v: Node) -> bool: return v.get("scripted") == true)
+	_check(held.is_empty(), "and everyone their evening %s" % [held])
+
+
+## Nothing solid between you and what the scene's about, nor between you and the people in it.
+func _sees(scene: Node, at: float) -> void:
+	var cam: Camera3D = _player.get("camera")
+	var skip: Array[RID] = [(_player as CollisionObject3D).get_rid()]
+	var gantry: Node = get_first_node_in_group("bell_quest").get("gantry")
+	if gantry:
+		skip.append((gantry as CollisionObject3D).get_rid())
+	var ray := func(to: Vector3) -> Dictionary:
+		var q := PhysicsRayQueryParameters3D.create(cam.global_position, to, 1)
+		q.exclude = skip
+		return cam.get_world_3d().direct_space_state.intersect_ray(q)
+	var hit: Dictionary = ray.call(scene.get("_look"))
+	var near := not hit.is_empty() and (hit["position"] as Vector3).distance_to(scene.get("_look")) < 2.6  # (a pier she's passing)
+	_check(hit.is_empty() or near, "%.1f s: a clear view of it %s" % [at, "" if hit.is_empty() else hit["collider"].get_path()])
+	var hidden := (scene.get("_cast_of") as Array).filter(func(v: Node3D) -> bool: return not (ray.call(v.global_position + Vector3.UP * 1.4) as Dictionary).is_empty())
+	for v: Node3D in hidden:
+		var h: Dictionary = ray.call(v.global_position + Vector3.UP * 1.4)
+		print("    %s behind %s" % [v.global_position, h["collider"].get_path()])
+	print("    %d of %d people in sight" % [(scene.get("_cast_of") as Array).size() - hidden.size(), (scene.get("_cast_of") as Array).size()])
+
+
+func _ringing() -> void:
+	for f in get_nodes_in_group("fixture"):
+		var bell: Node = f.get("great_bell")
+		if bell == null:
+			continue
+		var n := [0]
+		bell.connect("tolled", func() -> void: n[0] += 1)
+		bell.call("ring", 3)
+		for i in 60 * 16:
+			await process_frame
+		_check(n[0] == 3 and not bell.call("is_ringing"), "three tolls (%d)" % n[0])
+		for i in 60 * 6:
+			await process_frame
+		_check(not bell.is_processing(), "and she comes to rest")
+
+
 ## Through the file on disk: to another save and back.
 func _round_trip(what: String) -> void:
 	var path: String = _save.get("path")
@@ -128,10 +237,8 @@ func _round_trip(what: String) -> void:
 ## The clock tower's bell is on show (in the state on show).
 func _belfry() -> bool:
 	for f in get_nodes_in_group("fixture"):
-		if (f.get("model") as Resource).resource_path.contains("clock_tower"):
-			var bells: Array = f.get("_bells")
-			_check(not bells.is_empty(), "the tower has a bell to hide")
-			return bells.any(func(b: Node3D) -> bool: return b.is_visible_in_tree())
+		if f.get("great_bell"):
+			return (f.get("great_bell") as Node3D).is_visible_in_tree()
 	_check(false, "there's a clock tower")
 	return false
 

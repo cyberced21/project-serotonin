@@ -1,7 +1,8 @@
 """The great bell of the clock tower (plans/ending.md, phase 2): the whole bell and its three broken
 pieces (clapper, crown, rim), in three looks to pick from.
 
-    blender -b -P tools/blender/great_bell.py                      (the game's models)
+    blender -b -P tools/blender/great_bell.py                      (the pieces, for the game)
+    blender -b -P tools/blender/great_bell.py -- --new             (the new bell, and what it's cast and hung with)
     blender -b -P tools/blender/great_bell.py -- --shot OUT.png LOOK whole|pieces W H SAMPLES
 
 Everything is laid out on the bell's own skin: a profile (radius by height) spun round, and what's cast
@@ -216,10 +217,24 @@ def tube(pts, rad, n=14, closed=False, flat=1.):
     return link("tube", V, F)
 
 
-def dressing(k, keep):
+def lettering(k, text, mid):
+    """One line of words round the lip, its middle at the turn mid."""
+    z, size = k.k["words"][0]
+    s, out = k.s_of(z), []
+    r = k.along(s)[0]
+    glyphs = [(None, size * .55) if ch == " " else text_mesh(ch, size) for ch in text]
+    x = mid * r - sum(w + size * .22 for _, w in glyphs) / 2
+    for g, w in glyphs:
+        if g:
+            out.append(wrap(k, g, x / r, s))
+        x += w + size * .22
+    return out
+
+
+def dressing(k, keep, words=True):
     """What's cast on the skin, where keep(u, s) says there's skin: the words, wreath, stars, ropes."""
     out, K = [], k.k
-    for z, size in K["words"]:
+    for z, size in K["words"] if words else ():
         s, u = k.s_of(z), 0.
         r = k.along(s)[0]
         glyphs = [(None, size * .55) if ch == " " else text_mesh(ch, size) for ch in WORDS]
@@ -556,8 +571,11 @@ def bake(o, name, size):
     e = n.new("ShaderNodeEmission")
     orm = n.new("ShaderNodeCombineColor")
     orm.inputs[0].default_value = 1.
-    l.new(b.inputs["Roughness"].links[0].from_socket, orm.inputs[1])
-    l.new(b.inputs["Metallic"].links[0].from_socket, orm.inputs[2])
+    for what, to in (("Roughness", 1), ("Metallic", 2)):
+        if b.inputs[what].links:
+            l.new(b.inputs[what].links[0].from_socket, orm.inputs[to])
+        else:
+            orm.inputs[to].default_value = b.inputs[what].default_value
     done = {}
     for what, src in (("color", b.inputs["Base Color"].links[0].from_socket), ("orm", orm.outputs[0]), ("normal", None)):
         img = bpy.data.images.new("%s_%s" % (name, what), size, size)
@@ -616,9 +634,206 @@ def export(size=1024):
         print("BELL", name, "triangles", sum(len(p.vertices) - 2 for p in o.data.polygons), "size", [round(d, 2) for d in o.dimensions])
 
 
+# the line you choose for her (scripts/autoload/bell.gd LINES, in the same order)
+NEW_WORDS = ["AND HOME THEY CAME", "NO ROAD IS TOO LONG", "THE LAMPS ARE LIT"]
+
+
+def surface(name, a, b, scale, rough, metal=0., bump=.006):
+    """A plain rough stuff: two tones in clouds (scale per axis), a bump to match."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    n, l = m.node_tree.nodes, m.node_tree.links
+    p = next(x for x in n if x.type == "BSDF_PRINCIPLED")
+    c, mp, t, r, bu = (n.new("ShaderNode" + k) for k in ("TexCoord", "Mapping", "TexNoise", "ValToRGB", "Bump"))
+    mp.inputs["Scale"].default_value = scale
+    t.inputs["Scale"].default_value, t.inputs["Detail"].default_value = 1., 9.
+    l.new(c.outputs["Object"], mp.inputs[0]), l.new(mp.outputs[0], t.inputs["Vector"]), l.new(t.outputs[0], r.inputs[0])
+    e = r.color_ramp.elements
+    e[0].position, e[0].color, e[1].position, e[1].color = .32, (*a, 1), .68, (*b, 1)
+    l.new(r.outputs[0], p.inputs["Base Color"])
+    p.inputs["Roughness"].default_value, p.inputs["Metallic"].default_value = rough, metal
+    bu.inputs["Strength"].default_value, bu.inputs["Distance"].default_value = .6, bump
+    l.new(t.outputs[0], bu.inputs["Height"]), l.new(bu.outputs[0], p.inputs["Normal"])
+    return m
+
+
+def beam(a, b, w, h, mats, seed=0):
+    """A hewn timber from a to b, w wide and h deep, its grain along it, edges off."""
+    a, b = Vector(a), Vector(b)
+    bpy.ops.mesh.primitive_cube_add(size=1)
+    o = bpy.context.object
+    o.data.transform(Matrix.Diagonal((w, h, (b - a).length, 1)))
+    bm = o.modifiers.new("b", "BEVEL")
+    bm.width, bm.segments = .018, 1
+    bpy.ops.object.modifier_apply(modifier="b")
+    o.data.transform((b - a).to_track_quat("Z", "Y").to_matrix().to_4x4())
+    o.data.transform(Matrix.Translation((a + b) / 2))
+    d = b - a
+    o.data.materials.append(mats[max(range(3), key=lambda i: abs(d[i]))] if isinstance(mats, list) else mats)
+    return o
+
+
+def lathe(p, n, mats, wob=0.):
+    V, F = [], []
+    for r, z in p:
+        for j in range(n):
+            u = math.tau * j / n
+            q = r + (wob * noise.noise(Vector((math.cos(u) * 2.2, math.sin(u) * 2.2, z * 3))) if r > .01 else 0)
+            V.append((q * math.cos(u), q * math.sin(u), z))
+    for i in range(len(p) - 1):
+        F += [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for j in range(n)]
+    o = link("lathe", V, F)
+    o.data.materials.append(mats)
+    return o
+
+
+def joined(name, obs):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in obs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = obs[0]
+    if len(obs) > 1:
+        bpy.ops.object.join()
+    bpy.context.object.name = name
+    return bpy.context.object
+
+
+def bake_many(o, name, size):
+    """bake() for one made of several stuffs: each slot's own nodes, into the same images."""
+    s = bpy.context.scene
+    s.render.engine, s.cycles.device, s.cycles.samples, s.cycles.use_denoising = "CYCLES", "CPU", 16, False
+    joined(name, [o])
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.004)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    done = {}
+    for what in ("color", "orm", "normal"):
+        img = bpy.data.images.new("%s_%s" % (name, what), size, size)
+        img.colorspace_settings.name = "sRGB" if what == "color" else "Non-Color"
+        done[what] = img
+        for m in {sl.material for sl in o.material_slots}:
+            n, l = m.node_tree.nodes, m.node_tree.links
+            b = next(x for x in n if x.type == "BSDF_PRINCIPLED")
+            end = next(x for x in n if x.type == "OUTPUT_MATERIAL").inputs[0]
+            t = n.new("ShaderNodeTexImage")
+            t.image = img
+            n.active = t
+            if what == "normal":
+                l.new(b.outputs[0], end)
+                continue
+            e = n.new("ShaderNodeEmission")
+            if what == "color":
+                l.new(b.inputs["Base Color"].links[0].from_socket, e.inputs[0])
+            else:
+                e.inputs[0].default_value = (1, b.inputs["Roughness"].default_value, b.inputs["Metallic"].default_value, 1)
+            l.new(e.outputs[0], end)
+        bpy.ops.object.bake(type="NORMAL" if what == "normal" else "EMIT", margin=6)
+    g = bpy.data.materials.new(name)
+    g.use_nodes = True
+    n, l = g.node_tree.nodes, g.node_tree.links
+    b = next(x for x in n if x.type == "BSDF_PRINCIPLED")
+    def tex(what):
+        t = n.new("ShaderNodeTexImage")
+        t.image = done[what]
+        return t.outputs[0]
+    sp, nm = n.new("ShaderNodeSeparateColor"), n.new("ShaderNodeNormalMap")
+    l.new(tex("color"), b.inputs["Base Color"]), l.new(tex("orm"), sp.inputs[0])
+    l.new(sp.outputs[1], b.inputs["Roughness"]), l.new(sp.outputs[2], b.inputs["Metallic"])
+    l.new(tex("normal"), nm.inputs[1]), l.new(nm.outputs[0], b.inputs["Normal"])
+    o.data.materials.clear()
+    o.data.materials.append(g)
+
+
+def clear():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+
+
+def save(name):
+    bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, "models", "bell", name + ".glb"), export_format="GLB", export_image_format="JPEG",
+                              export_jpeg_quality=88, export_tangents=False, export_animations=False)
+    print("BELL", name, [(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), [round(d, 2) for d in o.dimensions]) for o in bpy.data.objects])
+
+
+def new_bell():
+    """models/bell/great_bell.glb: the bell as Greta pours it, hung from its top (the origin): the
+    Bell with the old words behind, Words0-2 (one shows: the line you chose) in front, the Clapper on
+    its own pin (it swings later than she does)."""
+    global FINE
+    FINE = .5
+    clear()
+    k = Skin(PICKED)
+    top = k.H + LOOP["loops"]
+    b = one("Bell", [shell(k, lambda u: 0., lambda u: k.L, m=200)] + dressing(k, lambda u, s: True, False) + lettering(k, WORDS, math.pi / 2) + crown(k))
+    b.data.materials.append(bronze(PICKED, False))
+    bake(b, "great_bell", 2048)
+    g = plain("words_bronze", tuple(v * 1.5 for v in LOOKS[PICKED]["metal"]), .34, 1.)
+    for i, w in enumerate(NEW_WORDS):
+        o = one("Words%d" % i, lettering(k, w, -math.pi / 2))
+        o.data.materials.append(g)
+    c = one("Clapper", clapper(k))
+    c.data.materials.append(plain("clapper_bronze", (.10, .06, .035), .5, 1.))
+    for o in bpy.data.objects:
+        o.data.transform(Matrix.Translation((0, 0, -top * SIZE)))
+    pin = (1.10 + .06 - top) * SIZE  # (the clapper's eye)
+    c.data.transform(Matrix.Translation((0, 0, .06 * SIZE - pin)))
+    c.location.z = pin
+    save("great_bell")
+
+
+def workings():
+    """models/bell/{gantry,mould,crucible,headstock}.glb: Greta's timber frame, the clay mould under
+    it, the pot she pours from, and the oak beam the bell hangs by in the tower."""
+    oak = lambda: [surface("oak%d" % a, (.085, .048, .024), (.23, .145, .078), tuple(1.2 if i == a else 14 for i in range(3)), .82) for a in range(3)]  # (its grain along x, y or z)
+    ironed = lambda: surface("iron", (.035, .032, .03), (.09, .075, .06), (9, 9, 9), .55, .7, .003)
+    clear()
+    o, i = oak(), ironed()
+    P = [beam((-1.75, 0, 2.86), (1.75, 0, 2.86), .24, .22, o)]
+    for x in (-1.35, 1.35):
+        P += [beam((x, -.95, 0), (x, -.06, 2.78), .17, .17, o), beam((x, .95, 0), (x, .06, 2.78), .17, .17, o), beam((x, -.72, .62), (x, .72, .62), .12, .14, o)]
+        P += [beam((x, 0, 2.15), (x * .55, 0, 2.78), .11, .11, o)]
+        bpy.ops.mesh.primitive_cube_add(size=1)
+        s = bpy.context.object
+        s.data.transform(Matrix.Translation((x, 0, 2.80)) @ Matrix.Diagonal((.22, .30, .07, 1)))
+        s.data.materials.append(i)
+        P.append(s)
+    bake_many(joined("Gantry", P), "gantry", 1024)
+    save("gantry")
+    clear()
+    clay, i = surface("clay", (.20, .115, .065), (.37, .235, .145), (4, 4, 4), .95, 0., .02), ironed()
+    P = [lathe([(.98, 0), (.96, .12), (.90, .3), (.80, .62), (.74, .95), (.68, 1.2), (.52, 1.38), (.26, 1.46), (.20, 1.56), (.13, 1.56), (.10, 1.46), (0, 1.44)], 40, clay, .05)]
+    for z, r in ((.26, .955), (.78, .80), (1.16, .725)):
+        P.append(lathe([(r, z), (r + .03, z + .005), (r + .03, z + .065), (r - .01, z + .07)], 40, i, .05))
+    bake_many(joined("Mould", P), "mould", 1024)
+    save("mould")
+    clear()
+    clay, i = surface("pot", (.045, .036, .032), (.13, .09, .07), (8, 8, 8), .9), ironed()
+    P = [lathe([(0, -.30), (.17, -.29), (.235, -.18), (.27, .02), (.285, .16), (.24, .16), (.225, .02), (.19, -.16), (0, -.20)], 28, clay),
+         lathe([(.27, -.03), (.30, -.02), (.305, .05), (.275, .06)], 28, i)]
+    bail = tube([(0, .30 * math.cos(math.pi * q / 20), .02 + .46 * math.sin(math.pi * q / 20)) for q in range(21)], .017, 8)
+    bail.data.materials.append(i)
+    bake_many(joined("Crucible", P + [bail]), "crucible", 512)
+    save("crucible")
+    clear()
+    o, i = oak(), ironed()
+    P = [beam((-1.5, 0, .13), (1.5, 0, .13), .24, .26, o)]
+    for x in (-.115, .115):
+        bpy.ops.mesh.primitive_cube_add(size=1)
+        s = bpy.context.object
+        s.data.transform(Matrix.Translation((x, 0, .10)) @ Matrix.Diagonal((.05, .28, .36, 1)))
+        s.data.materials.append(i)
+        P.append(s)
+    bake_many(joined("Headstock", P), "headstock", 512)
+    save("headstock")
+
+
 if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if a[:1] == ["--shot"]:
         shot(a[1], a[2], a[3], *(int(v) for v in a[4:7]))
+    elif a[:1] == ["--new"]:
+        workings()
+        new_bell()
     else:
         export()

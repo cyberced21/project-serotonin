@@ -163,8 +163,13 @@ func categories() -> Array[Dictionary]:
 	for c in CATEGORIES:
 		if c[0] == &"bell" and not Bell.is_open():  # (its page comes with the mayor's word of it)
 			continue
-		out.append({"id": c[0], "name": c[1], "projects": all().filter(func(p: Dictionary) -> bool: return p["cat"] == c[0])})
+		out.append({"id": c[0], "name": c[1], "projects": all().filter(func(p: Dictionary) -> bool: return p["cat"] == c[0] and not _elsewhere(p))})
 	return out
+
+
+## Paid for somewhere else than the board: the bell's casting, at Greta's mould (BellPanel).
+static func _elsewhere(p: Dictionary) -> bool:
+	return p["id"] == Bell.CAST and not p["done"]
 
 
 func _needs_met(need: StringName) -> bool:
@@ -208,7 +213,7 @@ func open_count() -> int:
 	var hall := Village.tier(Village.TOWN_HALL)
 	var n := 0
 	for p in all():
-		if not p["done"] and hall >= int(p["hall"]):
+		if not p["done"] and hall >= int(p["hall"]) and not _elsewhere(p):
 			n += 1
 	return n
 
