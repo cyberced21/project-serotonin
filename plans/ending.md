@@ -129,8 +129,8 @@ Each phase is tested and committed on its own. Nothing is merged or released wit
    - **The bell** (`great_bell.gd`): swings and tolls as often as asked; heard over the whole valley, softer, duller and a little
      late from afar. Nothing rings it yet: the first ringing is the festival's. The debug menu can.
    - `tools/test_bell.gd` plays both scenes and checks that nothing stands between you and them.
-   - **The sound** is a stand-in till it's picked: https://claude.ai/artifact/TX15vi4CrRGfqMy1Md2M3b
-   *Left:* the sound pick, a look in the game (`tools/bell_shots.gd --scenes`), a play.
+   - **The sound** was picked by ear: A, the deep one (https://claude.ai/artifact/TX15vi4CrRGfqMy1Md2M3b)
+   *Left:* a look in the game (`tools/bell_shots.gd --scenes`), a play.
 4. **Preparations.** The three days, the square changing, the three small jobs.
 5. **The festival night.** Lanterns, music, dancing, the thanks, the speech, the rope, the river.
    *Done when* it runs through at 55 fps or better at 1080p on the square, and a night slept through moves it on.
