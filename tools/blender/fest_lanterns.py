@@ -226,7 +226,7 @@ def export():
             draw(look, s)
             o = s.done([material("Paper"), material("Frame")])
             path = os.path.join(OUT, f"{kind}_{look}.glb")
-            bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=True, export_vertex_color="ACTIVE", export_animations=False)
+            bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_animations=False)
             print("LANTERN", path, sum(len(p.vertices) - 2 for p in o.data.polygons))
 
 

@@ -3,13 +3,28 @@ extends Node
 ## of the town's buildings are mended, the mayor announces it the next morning. Three days of getting
 ## ready follow: the square changes each morning (FestivalSquare), and there are three small jobs, none
 ## of them needed: fish for Ollie's grill, wheat for Rosa's bread, logs for the bonfire (FestivalPlace). The
-## third day is the festival's own, and it waits for you. Old-town maps only. Saved: the day, what's been given
-## and who has had their say.
+## third day is the festival's own, and it waits for you. Its night (phase 5) starts when you come to the
+## square after dark (FestivalNight, FestivalScene): the lanterns, the party, the mayor's speech, and you
+## ring the bell. Time stands still from the first lantern till then; sleep through it and it's held the next
+## evening instead. The morning after, the square is itself again.
+## Old-town maps only. Saved: the day, how far the night has come, what's been given and who has had their say.
 
 signal changed
 ## A morning of it has come (1, 2, 3).
 signal day_came(day: int)
 signal given(job: StringName, amount: int)
+## The night's gone on a step (Night).
+signal night_changed
+
+## How far the festival's night has come: not begun, everyone out on the square, the speech done and the
+## rope yours, the bell rung.
+enum Night { NONE, PARTY, ROPE, RUNG }
+
+## The hour its night can begin from (VillagerDay.evening_hours), and when everyone's off home; and the
+## time of day it stands still at till the bell's rung.
+const FROM := 20.4
+const TILL := 25.0
+const BLUE_HOUR := 0.873
 
 const DAYS := 3
 ## Every one of these, mended (this tier or better).
@@ -39,6 +54,9 @@ const JOBS := {
 const NEWS := [["The Lantern Festival", "Three days from now the town lights its lanterns again. There's a notice on the board."],
 	["Two days to go", "Tables and flags are out on the square."],
 	["Festival day", "The stage is up. Come to the square when the sun goes down."]]
+const WAITED := ["They waited for you", "Nobody would light a lantern without you. Come to the square tonight."]
+const MORNING_AFTER := ["The morning after", "The square's swept, and somebody is still humming."]
+const HELD := "You rang her on the night of the Lantern Festival, and the whole valley heard."
 const PAGE := ["\"The bell is home, and so are we. In three days we light the lanterns, as we did when I was a boy. All are welcome. Bring an appetite.\" (Mayor Hartwell)",
 	"Two days to go. The strings are up, the tables are out, and the mayor is practising his speech on the pigeons.",
 	"Today! Everything's ready. The lanterns are lit when the sun goes down."]
@@ -64,11 +82,51 @@ const FOLK := [["Three days! What do I wear?", "Have you seen the lanterns going
 	["You can already smell Rosa's oven from the pass.", "I'm sitting at the end of that table there. I've told everyone.", "They say the mayor's written a speech. Bring a cushion."],
 	["Tonight! Have you ever seen so many lanterns?", "The children won't sit still, and neither can I.", "I've got my river lantern ready. It took me three goes."]]
 
+const NIGHT_FOLK: Array[String] = ["I'd forgotten what this square sounds like full.", "My lantern's got my grandmother's name on it.", "Dance with somebody! It's the rule.",
+	"Look up. No, go on, look up.", "I came back for this. I think I'm staying.", "Have you tried the bread? Have you tried the fish? Have you tried them together?"]
+const RUNG_FOLK: Array[String] = ["They'll have heard her on the other side of the pass!", "I cried. I'm not ashamed. Everybody cried.", "Mine went under the bridge first. I was watching."]
+
+## What each of them thanks you for on the night: the first of theirs that's true ([what you did, the
+## words]; see _did). "%s" is your dog's name.
+const THANKS := {
+	&"town_hall": [["bell", "You found her, all three pieces of her. I'd looked at that empty belfry for so long I'd stopped seeing it. Thank you, my friend."]],
+	&"fisher": [["job:fish", "Every fish on this grill is one of yours! I only turned them over. Thank you."],
+		["project:fountain", "I listen to that fountain of yours when I can't sleep. Best sound on dry land."],
+		["", "You mended my roof before you'd mended your own. I haven't forgotten."]],
+	&"baker_cottage": [["job:wheat", "That's your wheat they're all eating, love. Look at their faces. That was you."],
+		["project:terrace", "You built me a terrace, and now I have people to bake for. Thank you, love."],
+		["", "This oven was cold for years. You came by with an armful of wood, and look at us now."]],
+	&"woodcutter": [["job:logs", "Thirty logs, all of them yours, and it burns like a story. Thank you."],
+		["project:benches", "I sat on your bench this morning and did nothing at all. Been years. Thank you."],
+		["", "First time you picked up an axe, I looked away. Now half this town stands on what you cut."]],
+	&"smithy": [["bell", "You carried her home to me in pieces, and trusted me with the fire. Nobody ever gave me better work."]],
+	&"tavern": [["addons:tavern", "You built my tavern up better than it ever was. Your cup's never empty here, you hear me?"],
+		["", "I had the key to a ruin. Now there's a queue at my bar. That's your doing."]],
+	&"prospector_cottage": [["project:canyon_hut", "That hut you built down in the canyon? I slept there on Tuesday. Slept like a girl. Thank you."],
+		["dog", "I've seen you and %s come up that road in all weathers. Made an old woman feel less alone out there."],
+		["project:canyon_bridge", "A bridge across the sky! I went over it twice, just because I could. Thank you."],
+		["", "Everyone told me the canyon was finished. You went down there and proved them wrong. Thank you."]],
+}
+## ...and after that.
+const AGAIN := {
+	&"town_hall": "Tell me when you're ready, and I'll say my few words.",
+	&"fisher": "Take one! Mind the bones.", &"baker_cottage": "Eat something, love.", &"woodcutter": "Stand on this side. Smoke's going the other way.",
+	&"smithy": "Soon, now. She's waiting for you up there.", &"tavern": "There's dice on the table there, if you fancy your luck.",
+	&"prospector_cottage": "I told you I'd dance on this square again. Mind your toes!",
+}
+const AGAIN_ROPE := {&"town_hall": "Well, go on! The rope's by the tower door. She's yours to ring."}
+const AGAIN_RUNG := {&"town_hall": "I had a fourth sentence. I've decided to keep it.", &"smithy": "It was the smoke. I told you it'd be the smoke.",
+	&"prospector_cottage": "One each, all the way down under the bridge. Just as it was."}
+
 ## 0 till it's announced, then 1 to DAYS; it stays at the last till the festival's been held.
 var day := 0
 var _given: Dictionary[StringName, int] = {}
 var _said: Dictionary[StringName, int] = {}  # building -> the last day they spoke of it
-var _news := 0  # a morning's news not told yet: you're still in bed
+## How far its night has come, and how many festivals there have been.
+var night := Night.NONE
+var held := 0
+var _thanked: Dictionary[StringName, bool] = {}  # who's thanked you tonight
+var _news: Array = []  # [title, line] not told yet: you're still in bed
 
 
 func _ready() -> void:
@@ -84,7 +142,7 @@ func is_on() -> bool:
 
 ## The bell's up and the town's mended: it's announced the next morning.
 func can_start() -> bool:
-	return Bell.here() and Bell.is_hung() and to_mend().is_empty()
+	return Bell.here() and held == 0 and Bell.is_hung() and to_mend().is_empty()
 
 
 ## The buildings still to be mended for it.
@@ -96,6 +154,8 @@ func to_mend() -> Array[StringName]:
 func waits_text() -> String:
 	if day > 0 or not Bell.is_hung():
 		return ""
+	if held > 0:
+		return HELD
 	var left := to_mend()
 	if left.is_empty():
 		return "The mayor has been seen counting lanterns. He'll have news in the morning."
@@ -150,7 +210,7 @@ func give(job: StringName) -> int:
 
 ## What `building`'s villager says of it today, once ("" for nothing). One whose job is done says so.
 func line_for(building: StringName) -> String:
-	if not is_on() or not LINES.has(building) or _said.get(building, 0) >= day:
+	if not is_on() or is_night() or not LINES.has(building) or _said.get(building, 0) >= day:
 		return ""
 	_said[building] = day
 	SaveGame.mark_dirty()
@@ -160,7 +220,9 @@ func line_for(building: StringName) -> String:
 ## What the townsfolk have to say of it today.
 func folk_lines() -> Array[String]:
 	var out: Array[String] = []
-	if is_on():
+	if is_night():
+		out.assign(RUNG_FOLK if night == Night.RUNG else NIGHT_FOLK)
+	elif is_on():
 		out.assign(FOLK[day - 1])
 	return out
 
@@ -168,6 +230,17 @@ func folk_lines() -> Array[String]:
 # --- the days ---------------------------------------------------------------------------------------
 
 func _on_day() -> void:
+	if night == Night.RUNG:  # (it's been held: the square is itself again)
+		held += 1
+		_given.clear()
+		_said.clear()
+		set_day(0)
+		_tell(MORNING_AFTER)
+		return
+	if night != Night.NONE:  # (slept through: this evening, then)
+		set_night(Night.NONE)
+		_tell(WAITED)
+		return
 	if day == 0 and not can_start() or day >= DAYS:
 		return
 	set_day(day + 1)
@@ -175,12 +248,78 @@ func _on_day() -> void:
 
 func set_day(d: int) -> void:
 	day = clampi(d, 0, DAYS)
+	set_night(Night.NONE)
 	SaveGame.mark_dirty()
 	changed.emit()
 	if day > 0:
 		day_came.emit(day)
-		_news = day
-		set_process(true)
+		_tell(NEWS[day - 1])
+
+
+## `news` ([title, line]) for you, once you're up and about.
+func _tell(news: Array) -> void:
+	_news = news
+	set_process(true)
+
+
+# --- the night --------------------------------------------------------------------------------------
+
+## Its evening has come and it hasn't begun: it does when you come to the square.
+func can_begin() -> bool:
+	var h := VillagerDay.evening_hours(DayNight.time)
+	return is_on() and day == DAYS and night == Night.NONE and h >= FROM and h < TILL
+
+
+## Everyone's out on the square for it.
+func is_night() -> bool:
+	if night == Night.NONE or not is_on():
+		return false
+	var h := VillagerDay.evening_hours(DayNight.time)
+	return h >= 18.0 and h < TILL
+
+
+func set_night(n: Night) -> void:
+	if n == night:
+		return
+	if night == Night.NONE or n == Night.NONE:
+		_thanked.clear()
+	night = n
+	if n in [Night.PARTY, Night.ROPE]:
+		DayNight.time = BLUE_HOUR
+	DayNight.hold = n in [Night.PARTY, Night.ROPE]
+	SaveGame.mark_dirty()
+	night_changed.emit()
+
+
+## What `building`'s villager says to you tonight: their thanks first.
+func night_line(building: StringName) -> String:
+	if not _thanked.has(building):
+		_thanked[building] = true
+		SaveGame.mark_dirty()
+		for t: Array in THANKS.get(building, []):
+			if _did(t[0]):
+				return String(t[1]) % Companion.dog_name if String(t[1]).contains("%s") else String(t[1])
+	var more: Dictionary = AGAIN_ROPE if night == Night.ROPE else AGAIN_RUNG if night == Night.RUNG else {}
+	return more.get(building, AGAIN.get(building, ""))
+
+
+func has_thanked(building: StringName) -> bool:
+	return _thanked.has(building)
+
+
+## Whether you've done `what` ("" is always so): "bell", "dog", "job:<job>", "project:<id>", "addons:<building>".
+func _did(what: String) -> bool:
+	var of := StringName(what.get_slice(":", 1)) if what.contains(":") else &""
+	match what.get_slice(":", 0):
+		"dog":
+			return Companion.has_dog and Companion.dog_name != ""
+		"job":
+			return is_done(of)
+		"project":
+			return Projects.is_done(of)
+		"addons":
+			return Village.tier(of) >= 4
+	return true
 
 
 ## The morning's news, once you're up and about.
@@ -189,8 +328,8 @@ func _process(_delta: float) -> void:
 	var hud := get_tree().get_first_node_in_group("hud")
 	if player == null or hud == null or player.get("cutscene"):
 		return
-	hud.call("announce", NEWS[_news - 1][0], NEWS[_news - 1][1], Color("ffd98f"))
-	_news = 0
+	hud.call("announce", _news[0], _news[1], Color("ffd98f"))
+	_news = []
 	set_process(false)
 
 
@@ -201,7 +340,8 @@ func to_dict() -> Dictionary:
 	var s := {}
 	for k in _said:
 		s[String(k)] = _said[k]
-	return {"day": day, "given": g, "said": s}
+	return {"day": day, "given": g, "said": s, "night": int(night), "held": held,
+			"thanked": _thanked.keys().map(func(id: StringName) -> String: return String(id))}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -213,6 +353,13 @@ func from_dict(d: Dictionary) -> void:
 	_said.clear()
 	for k: String in d.get("said", {}):
 		_said[StringName(k)] = int(d["said"][k])
-	_news = 0
+	held = int(d.get("held", 0))
+	night = (clampi(int(d.get("night", 0)), 0, Night.RUNG) if day == DAYS else Night.NONE) as Night
+	_thanked.clear()
+	for id in d.get("thanked", []):
+		_thanked[StringName(id)] = true
+	DayNight.hold = night in [Night.PARTY, Night.ROPE]
+	_news = []
 	set_process(false)
 	changed.emit()
+	night_changed.emit()

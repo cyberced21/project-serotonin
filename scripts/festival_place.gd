@@ -30,11 +30,15 @@ func _ready() -> void:
 		s.position.y = 0.85
 		add_child(s)
 	Festival.changed.connect(func() -> void: _fill(true))
+	Festival.night_changed.connect(func() -> void: _fill(false))
 	_fill(false)
 
 
 ## How many of its pieces are in: all once the job's done, one from the first gift.
+## On the night it's full whatever you brought: the town saw to the rest.
 func filled() -> int:
+	if Festival.night != Festival.Night.NONE:
+		return _pieces.size()
 	var n := Festival.amount(job)
 	return clampi(int(float(n) / int(Festival.JOBS[job]["need"]) * _pieces.size()), 1 if n > 0 else 0, _pieces.size())
 
@@ -51,7 +55,7 @@ func _fill(pop: bool) -> void:
 
 func prompt() -> String:
 	var j: Dictionary = Festival.JOBS[job]
-	if Festival.is_done(job):
+	if Festival.is_done(job) or Festival.night != Festival.Night.NONE:
 		return j["place"]
 	var so_far := "%d of %d" % [Festival.amount(job), j["need"]]
 	if Festival.have(job) == 0:
@@ -61,7 +65,7 @@ func prompt() -> String:
 
 func interact() -> void:
 	var j: Dictionary = Festival.JOBS[job]
-	if Festival.is_done(job):
+	if Festival.is_done(job) or Festival.night != Festival.Night.NONE:
 		return
 	if Festival.give(job) == 0:
 		_say("%d %s still wanted." % [int(j["need"]) - Festival.amount(job), j["what"]])

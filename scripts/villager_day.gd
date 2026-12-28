@@ -8,9 +8,10 @@ extends RefCounted
 ##   WORK       at their work spots
 ##   DUSK       out on the square: a bench, their own spot, a stroll
 ##   TAVERN     at the tavern once it's open (P5); without one they go home at dark
+##   FESTIVAL   out on the square on the festival's night (Festival.is_night: Villager asks that first)
 ## Villager asks part() every tick and acts on a change.
 
-enum Part { SLEEP, BREAKFAST, WORK, DUSK, TAVERN }
+enum Part { SLEEP, BREAKFAST, WORK, DUSK, TAVERN, FESTIVAL }
 
 ## The shared day, in clock hours.
 const WAKE := 6.0

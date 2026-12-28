@@ -547,6 +547,9 @@ func _build_village() -> Control:
 				(f as Fixture).great_bell.ring(3)))
 	var festival_row := HBoxContainer.new()
 	festival_row.add_child(_button("Festival: next morning", func() -> void: Festival.set_day(Festival.day + 1)))
+	festival_row.add_child(_button("Festival: tonight", func() -> void:
+		Festival.set_day(Festival.DAYS)
+		DayNight.time = VillagerDay.time_at(Festival.FROM)))
 	festival_row.add_child(_button("Festival: off", func() -> void: Festival.set_day(0)))
 	box.add_child(festival_row)
 	_lamps_box = VBoxContainer.new()

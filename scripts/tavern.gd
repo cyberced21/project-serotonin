@@ -206,7 +206,7 @@ func _band(delta: float) -> void:
 	var near := 0.0
 	if player and band.playing:
 		near = 1.0 - smoothstep(BAND_NEAR, BAND_FAR, player.global_position.distance_to(band.global_position))
-	Music.band = near * _band_level
+	Music.band = maxf(near * _band_level, FestivalNight.band)
 
 
 ## The tunes it plays: the music library's "tavern" slot.

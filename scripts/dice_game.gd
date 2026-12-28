@@ -164,7 +164,7 @@ func _sit_down(player: Node) -> void:
 			if is_instance_valid(player) and player.get("seat") == _seat1:
 				player.face_point(global_position, 0.6))
 	var tavern := get_tree().get_first_node_in_group("tavern")
-	if tavern == null or not tavern.call("is_open"):
+	if (tavern == null or not tavern.call("is_open")) and not Festival.is_night():
 		_say.text = "Nobody about to play with. Come back of an evening."
 		_waiting = false
 		return
@@ -423,7 +423,7 @@ func _free_villager() -> Villager:
 	var best_d := INF
 	for b in get_tree().get_nodes_in_group("building"):
 		var v := b.get_node_or_null("Villager") as Villager
-		if v == null or b is Tavern or not v.free_for_dice():
+		if v == null or (b is Tavern and not Festival.is_night()) or not v.free_for_dice():
 			continue
 		var d := v.global_position.distance_to(global_position) + (100.0 if v.is_dancing() else 0.0)  # (a dancer if nobody's sat)
 		if d < best_d:

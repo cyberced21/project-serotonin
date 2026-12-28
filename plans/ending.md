@@ -1,6 +1,6 @@
 # The ending: the bell, the festival, Rowan's walk
 
-Status: approved 2026-12-27. **Phases 1 to 4 are built** (branch `old-town`); all seen in pictures from the game, none of it played or released.
+Status: approved 2026-12-27. **Phases 1 to 5 are built** (branch `old-town`); all seen in pictures from the game, none of it played or released.
 
 The user's goals: about **20 hours** to the ending; an ending that pays off the work; a world people
 want to stay in and come back to. Order agreed: this plan first, then daily requests from villagers, then
@@ -149,10 +149,26 @@ Each phase is tested and committed on its own. Nothing is merged or released wit
    - `tools/test_festival.gd` plays the three days, and checks that nothing stands in a walkway or in anything else.
    - **Fixed after seeing it in the game** (`tools/bell_shots.gd --festival`): the unlit lanterns were white dots from afar, the fish looked
      like wooden spoons, the loaves' cuts were black.
-   *Left:* a play. For phase 5: lit, the lanterns' ribs burn out to plain discs (`festival_lantern.gdshader`), and they light nothing
-   round them yet. Nothing happens on the third evening until phase 5.
+   *Left:* a play.
 5. **The festival night.** Lanterns, music, dancing, the thanks, the speech, the rope, the river.
    *Done when* it runs through at 55 fps or better at 1080p on the square, and a night slept through moves it on.
+   **Built 2026-12-27**, seen in pictures from the game, not yet played by hand. `scripts/autoload/festival.gd` keeps how far the night has
+   come (none, party, rope, rung; saved), `festival_night.gd` runs the square, `festival_scene.gd` plays its three moments:
+   - *It begins* when you come to the square after dark on the third day. They send for you if you're elsewhere. The clock stands
+     still at blue hour (`DayNight.hold`) until you've rung the bell. Slept through or stayed away: held the next evening.
+   - *The party:* about 40 people, couples dancing, two fiddlers, the fire, the stalls, dice on one of the long tables. Each of the
+     seven thanks you once for something you did (`Festival.THANKS`). What you didn't bring, the town did.
+   - *The speech* (tell the mayor you're ready), then *the rope* by the tower door, then *the river*: yours is for you to set down
+     (E). Each is saved as it ends, so quitting in the middle plays that one again.
+   - The lanterns light one by one from the walls in, with one real light a string. Their painted colours had been lost on export.
+   - The morning after, the square is itself again and the board remembers. It isn't announced twice.
+   - **Frame rate** at 1080p on High, measured from four places: 68 to 93. It was 33 to 52 until the lamps' and the sun's shadows
+     were rested while everyone's out; that's what 40 moving people cost, and it can't be seen among the lanterns.
+   - `tools/test_festival_night.gd` plays it all, none of the jobs done, saving and loading at each step. Pictures:
+     `tools/bell_shots.gd --night` (`--costs`: what each thing costs).
+   - The fiddlers play Minstrel Dance, King's Feast and Market Day in turn (RandomMind, CC0), picked by ear on
+     https://claude.ai/artifact/SAPKEPKkAtRNouCBJvjsTc.
+   *Left:* a play.
 6. **Rowan's walk.** The route, the drawings, the bench, the crook, the credits.
 7. **The day after, and the length.** Bells by the hour, the new families, the smaller festivals. Then the length:
    the second level of the roads gets cheaper (1,550 stone of the 2,330 are in it), and the bot is taught to play on

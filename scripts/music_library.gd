@@ -19,6 +19,8 @@ extends Resource
 @export_group("Later")
 ## Heard from the tavern at night (cozy chunk 8); not picked by the Music autoload yet.
 @export var tavern: Array[AudioStream] = []
+## Played in turn from the stage on the night of the Lantern Festival (plans/ending.md: FestivalNight).
+@export var festival: Array[AudioStream] = []
 @export_group("Moment cues")
 ## Short cues played over the music by Music.play_cue(id): level_up, discovery, return, upgrade
 ## (CC0 recordings: audio/cues/SOURCES.md).

@@ -150,10 +150,16 @@ func role() -> String:
 
 ## Shown under the crosshair while the player looks at this villager.
 func prompt() -> String:
+	if at_festival():
+		var night := FestivalNight.here(get_tree())
+		return night.prompt_for(self)
 	return "E  Talk to %s (%s)" % [display_name(), role()]
 
 
 func interact() -> void:
+	if at_festival():  # (a word over their head, no plans for their house tonight)
+		FestivalNight.here(get_tree()).talk_to(self)
+		return
 	var panel := get_tree().get_first_node_in_group("upgrade_panel") as UpgradePanel
 	if panel:
 		panel.open(self)
@@ -287,6 +293,8 @@ func _start() -> void:
 		else:
 			_model.visible = false
 			_shape.set_deferred("disabled", true)
+	elif _part == VillagerDay.Part.FESTIVAL:
+		festival_now()
 	elif _part != VillagerDay.Part.WORK:
 		_walk_to.call_deferred(_next_spot())
 
@@ -370,8 +378,13 @@ func _tick(delta: float) -> void:
 				_animate_dance()
 			elif settled and _part == VillagerDay.Part.TAVERN:
 				_animate_chat(seated)
+			elif _part == VillagerDay.Part.FESTIVAL and seated:
+				_animate_chat(true)
 			elif seated:
 				_animate_sit()
+			elif _at_post():
+				_turn_to_yaw(_marker_yaw(_target), delta, 6.0)
+				_animate_post()
 			else:
 				_animate_idle()
 			if _watching:
@@ -394,6 +407,8 @@ func _tick(delta: float) -> void:
 
 ## What their day has them doing now (VillagerDay).
 func _day_part() -> VillagerDay.Part:
+	if Festival.is_night() and _festival_post():
+		return VillagerDay.Part.FESTIVAL
 	if _skip_tonight and DayNight.time > VillagerDay.time_at(12.0) and DayNight.time < VillagerDay.time_at(VillagerDay.DUSK_FROM):
 		_skip_tonight = false  # a new day
 	return VillagerDay.part(building.def.id, VillagerDay.hours(DayNight.time), _tavern_open(), _skip_tonight)
@@ -587,6 +602,8 @@ func _come_out(door: Marker3D) -> void:
 ## Where to go next for this part of the day.
 func _next_spot() -> Marker3D:
 	match _part:
+		VillagerDay.Part.FESTIVAL:
+			return _seat if _seat else _festival_post()
 		VillagerDay.Part.BREAKFAST:
 			if VillagerDay.has_quirk(building.def.id, "serves"):  # Rosa, doing the rounds
 				var rounds: Array[Marker3D] = []
@@ -713,9 +730,13 @@ func _at_visit(delta: float, talking: bool) -> bool:
 
 ## A few words above their head for a while (a visit's greeting).
 func say(text: String) -> void:
+	hush()
+	_said = speech(self, text)
+
+
+func hush() -> void:
 	if is_instance_valid(_said):
 		_said.queue_free()
-	_said = speech(self, text)
 
 
 ## `text` above `who`'s head for a while.
@@ -740,8 +761,60 @@ static func speech(who: Node3D, text: String) -> Label3D:
 	return l
 
 
+# --- the festival's night (plans/ending.md, phase 5) -----------------------------------------------
+
+## Their place on the square that night (FestivalNight), or null.
+func _festival_post() -> Marker3D:
+	var night := FestivalNight.here(get_tree())
+	return night.post_of(building.def.id) if night else null
+
+
+## Out on the square for it.
+func at_festival() -> bool:
+	return _part == VillagerDay.Part.FESTIVAL and not _inside and not scripted
+
+
+func _at_post() -> bool:
+	return _part == VillagerDay.Part.FESTIVAL and _target != null and _target.has_meta(&"clip")
+
+
+## Straight to their place, with no walk there.
+func festival_now() -> void:
+	var post := _festival_post()
+	if post == null or _away:
+		return
+	_leave_seat()
+	_home_visit = null
+	_visiting = false
+	_watching = false
+	_part = VillagerDay.Part.FESTIVAL
+	_inside = false
+	_set_lying(false)
+	_model.visible = true
+	_model.scale = Vector3.ONE
+	_shape.set_deferred("disabled", false)
+	_route.clear()
+	_target = post
+	global_position = _ground(post.global_position)
+	_face_marker(post)
+	reset_physics_interpolation()
+	_enter(State.IDLE)
+
+
+func _animate_post() -> void:
+	var clip: StringName = _target.get_meta(&"clip")
+	if _body == null:
+		_animate_idle()
+		return
+	_body.joy = 0.6
+	# (now and then they stop and look round at it all)
+	_body.play(clip if sin(_phase * 0.23 + float(get_instance_id() % 97)) > -0.6 else &"idle")
+
+
 ## Free to come and play dice (DiceGame): out at the tavern and settled in, nothing else on.
 func free_for_dice() -> bool:
+	if at_festival():
+		return state == State.IDLE and _seat == null and _at_post() and _target.has_meta(&"dice")
 	return _part == VillagerDay.Part.TAVERN and not _inside and not scripted and not _watching 		and _seat != null and _target == _seat and state == State.IDLE and (_seat.is_in_group("seat") or is_dancing())
 
 

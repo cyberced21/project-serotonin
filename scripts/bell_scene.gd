@@ -16,7 +16,7 @@ const MOLTEN := Color("ff8a2a")
 ## Where you stand and look for the casting (the gantry's frame).
 const SEAT := Vector3(-0.9, 0, 4.3)
 const CAST_REVEAL := 13.0
-const CAST_END := 21.0
+const CAST_END := 22.5
 ## The hoist: from the paving before the tower, up in front of the belfry, in over the parapet.
 ## Where you watch from (the tower's frame): back far enough to see into the belfry.
 const WATCH := Vector3(1.0, 0, 19.0)
@@ -24,11 +24,12 @@ const OUT := 3.9  # how far out from the tower's middle she goes up (m)
 const HOIST_FROM := 2.2
 const HOIST_TIME := 9.0
 const HANG_SWING_IN := 11.2
-const HANG_END := 19.5
+const HANG_END := 20.5
 const CHEERS: Array[String] = ["There she is!", "Look at her shine!", "Oh, she's lovely!", "Well poured, Greta!", "After all these years!"]
 const HAULS: Array[String] = ["Heave!", "And again!", "Mind the parapet!", "Heave!"]
 
 var _t := 0.0
+var _opens_black := true
 var _events: Array = []
 var _skip_to := 0.0
 var _player: Node3D
@@ -105,15 +106,20 @@ func _ready() -> void:
 		_hud.visible = false
 	Biome.hide_card()
 	Tutorial.hold_cards = true
-	_fade(_black, 1.0, 0.6)
+	if _opens_black:
+		_fade(_black, 1.0, 0.6)
 	var hush := create_tween().set_parallel()
 	hush.tween_property(Biome, "ambience_duck", 0.3, 0.8)
 	hush.tween_property(Music, "duck", 0.2, 0.8)
+	_plan()
+	_events.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+
+
+func _plan() -> void:
 	if _tower:
 		_plan_hang()
 	else:
 		_plan_cast()
-	_events.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 
 
 func _process(delta: float) -> void:
@@ -569,7 +575,7 @@ func _cheer(lines: Array) -> void:
 		if v != _greta or _tower:
 			v.script_play(&"cheer")
 			if k < lines.size():
-				PopupText.spawn(get_tree().current_scene, v.global_position + Vector3.UP * 2.3, lines[k], Color.WHITE, 10, 0.35 * k)
+				PopupText.spawn(get_tree().current_scene, v.global_position + Vector3.UP * 2.3, lines[k], Color.WHITE, 10, 0.85 * k)  # (one after another, to be read)
 			k += 1
 
 

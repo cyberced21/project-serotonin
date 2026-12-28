@@ -33,7 +33,15 @@ const JUMP := 0.02
 ## [offset, what's looked at].
 const CHATS: Array[Vector2] = [Vector2(-11.6, 9.0), Vector2(12.2, -5.6), Vector2(7.2, 8.4), Vector2(-7.4, -8.2), Vector2(13.4, 6.4), Vector2(-14.6, -2.2), Vector2(2.4, -8.6), Vector2(-3.0, 8.3)]
 const SIGHTS := [[Vector2(-13.9, -10.9), &"noticeboard"], [Vector2(13.0, 9.0), &"fountain/0"], [Vector2(-12.9, 7.4), &"well/0"], [Vector2(-9.2, -8.4), &""]]
-const STAY := {&"shop": Vector2(12, 28), &"chat": Vector2(35, 80), &"cafe": Vector2(60, 140), &"bench": Vector2(50, 110), &"look": Vector2(8, 20), &"stroll": Vector2(0.2, 3.0), &"post": Vector2(1e9, 1e9)}
+## The festival's night (Festival): this many out, whoever's stall it is; couples who dance before the stage
+## (the middle of each, offsets) and places round the bonfire (how many, how far out).
+const FESTIVE := 34
+const DANCES: Array[Vector2] = [Vector2(-5.0, -6.9), Vector2(-2.6, -6.2), Vector2(-0.3, -7.3), Vector2(4.6, -6.3), Vector2(6.8, -7.2)]
+const DANCE_APART := 0.55
+const FIRESIDE := 7
+const FIRE_OUT := 2.3
+const NIGHT_LIKES := {&"shop": 0.7, &"chat": 1.0, &"cafe": 1.2, &"bench": 0.2, &"look": 0.3, &"stroll": 0.4, &"dance": 7.0, &"fire": 1.1}
+const STAY := {&"dance": Vector2(45, 110), &"fire": Vector2(25, 70), &"shop": Vector2(12, 28), &"chat": Vector2(35, 80), &"cafe": Vector2(60, 140), &"bench": Vector2(50, 110), &"look": Vector2(8, 20), &"stroll": Vector2(0.2, 3.0), &"post": Vector2(1e9, 1e9)}
 ## How likely each is, by day, and in the evening once the stalls are shut.
 const LIKES := {&"shop": 1.2, &"chat": 1.0, &"cafe": 1.0, &"bench": 0.4, &"look": 0.25, &"stroll": 0.7}
 const EVENING := {&"shop": 0.0, &"chat": 1.0, &"cafe": 1.0, &"bench": 0.2, &"look": 0.15, &"stroll": 1.4}
@@ -62,6 +70,8 @@ var _folk: Array[Townsperson] = []
 var _homes: Array[Vector3] = []
 var _keepers := {}  # post's name -> Townsperson
 var _dirty := true
+## The festival's speech and river (FestivalScene) have them: nobody goes about their own evening.
+var _staged := false
 var _asleep := true
 var _think_in := 0.0
 var _last_time := -1.0
@@ -87,6 +97,8 @@ static func market_day(tree: SceneTree) -> bool:
 
 ## How many there are at midday.
 func size() -> int:
+	if Festival.is_night():
+		return FESTIVE
 	var m := float(MarketRows.mended())
 	var n := FEW + EACH * m + ((MARKET_FEW + MARKET_EACH * m) if market_day(get_tree()) else 0.0)
 	return roundi(n)
@@ -107,6 +119,44 @@ func out() -> Array[Townsperson]:
 ## How busy the square is, 0..1 (Ambience: the market's hum).
 func bustle() -> float:
 	return clampf(out().size() / 22.0, 0.0, 1.0)
+
+
+## Everyone out stands where a scene wants them: `places` are [at, facing (yaw), clip]. Those without one stay
+## where they are. Till `release`.
+func gather(places: Array) -> void:
+	_staged = true
+	_wants.clear()
+	var free := _folk.filter(func(p: Townsperson) -> bool: return not p.is_player())
+	while free.size() < places.size():
+		var p := _new_face()
+		if p == null:
+			break
+		free.append(p)
+	for i in mini(places.size(), free.size()):
+		var s := {"kind": &"scene", "at": places[i][0], "yaw": places[i][1], "clip": places[i][2], "seat": null, "by": null, "with": [], "stay": Vector2(1e6, 1e6), "id": ""}
+		(free[i] as Townsperson).put(s)
+		(free[i] as Townsperson).left = 1e6
+
+
+## Those a scene has, to a clip of its own.
+func staged_play(clip: StringName) -> void:
+	for p in _folk:
+		if p.is_out() and p.spot.get("kind") == &"scene":
+			p.spot["clip"] = clip
+			p.set("_clip_in", _rng.randf_range(0.0, 0.5))
+
+
+## Back to their evening: at once (`now`: behind a black screen), or walking there.
+func release(now := false) -> void:
+	_staged = false
+	for p in _folk:
+		if p.is_out() and p.spot.get("kind") == &"scene":
+			p.left = 0.0
+			if p.keeper and not now:
+				_wants.append(p)
+	if now:
+		_dirty = true
+		_last_time = -1.0
 
 
 ## The floor under `p`: the ground, a footbridge, the market hall's paving.
@@ -143,6 +193,11 @@ func line_for(p: Townsperson) -> String:
 		pool = LINES.duplicate()
 		if market_day(get_tree()):
 			pool.append_array(MARKET_LINES)
+	if Festival.is_night():
+		pool = Festival.folk_lines()
+		pool.erase(_said_last)
+		_said_last = pool[_rng.randi() % pool.size()]
+		return _said_last
 	if not p.keeper:
 		var mended := false
 		for n in NEWS:
@@ -202,6 +257,9 @@ func _physics_process(delta: float) -> void:
 		_dirty = false
 		_find_spots()
 		return  # (their own tick: the rest next time)
+	if _staged:
+		_last_time = DayNight.time
+		return
 	var t := DayNight.time
 	var jumped := _last_time < 0.0 or absf(fposmod(t - _last_time + 0.5, 1.0) - 0.5) > JUMP
 	_last_time = t
@@ -220,6 +278,8 @@ func _physics_process(delta: float) -> void:
 func _wanted_out() -> int:
 	if forced >= 0:
 		return forced
+	if Festival.is_night():
+		return FESTIVE - _posts().size()
 	var h := VillagerDay.hours(DayNight.time)
 	return roundi(maxf(size() - _posts().size(), FEW) * share(h)) if h > 5.0 else 0
 
@@ -229,6 +289,8 @@ func _posts() -> Array[Dictionary]:
 
 
 func _open() -> bool:
+	if Festival.is_night():
+		return true
 	var h := VillagerDay.hours(DayNight.time)
 	return h >= OPENS and h < SHUTS
 
@@ -322,7 +384,7 @@ func _send(p: Townsperson) -> void:
 ## Something to do next: by what they like at this hour, the nearer the likelier, and for company.
 func _choose(p: Townsperson, from: Vector3) -> Dictionary:
 	var h := VillagerDay.hours(DayNight.time)
-	var likes := LIKES if _open() else EVENING
+	var likes := NIGHT_LIKES if Festival.is_night() else LIKES if _open() else EVENING
 	var total := 0.0
 	var odds := PackedFloat32Array()
 	var n := {}
@@ -417,6 +479,8 @@ func _find_spots() -> void:
 		_open_spot(&"look", t.origin, atan2(at.x - t.origin.x, at.z - t.origin.z))
 	for m: Node3D in get_tree().get_nodes_in_group("look_spot"):  # (the festival's sights)
 		_open_spot(&"look", m.global_position, m.global_rotation.y)
+	if Festival.is_night():
+		_festive(decor)
 	var tables := {}
 	for m: Node in get_tree().get_nodes_in_group("seat"):
 		var seat := m as Marker3D
@@ -449,6 +513,36 @@ func _find_spots() -> void:
 			old["by"] = p
 			p.spot = old
 			p.left = 0.0
+
+
+## The night's own places: the fiddlers on the stage, the couples before it, the ring round the fire.
+func _festive(decor: VillageDecor) -> void:
+	var night := FestivalNight.here(get_tree())
+	if night == null:
+		return
+	for i in 2:
+		var at := night.fiddler(i)
+		if at != Transform3D():
+			var s := _add(&"post", at.origin, at.basis.get_euler().y)
+			s["id"] = "Fiddle%d" % (i + 1)
+			s["clip"] = &"fiddle"
+			s["exact"] = true
+	for i in DANCES.size():
+		var t := decor.frame(DANCES[i], 0.6 * i)
+		var yaw := t.basis.get_euler().y
+		var two := _pair(&"dance", t * Vector3(0, 0, -DANCE_APART), t * Vector3(0, 0, DANCE_APART), yaw, yaw + PI)
+		for s: Dictionary in two:
+			s["mid"] = Vector3(t.origin.x, floor_at(t.origin), t.origin.z)
+		if two.size() == 2:
+			two[0]["with"] = [two[1]]
+			two[1]["with"] = [two[0]]
+	var fire := night.fire_at()
+	if fire.is_finite():
+		for i in FIRESIDE:
+			var a := TAU * i / FIRESIDE + 0.3
+			var at := fire + Vector3(sin(a), 0.0, cos(a)) * FIRE_OUT
+			if night.villagers().all(func(v: Villager) -> bool: return at.distance_to(night.post_of(v.building.def.id).global_position) > 1.0):
+				_open_spot(&"fire", at, a + PI)
 
 
 func _pair(kind: StringName, a: Vector3, b: Vector3, yaw_a: float, yaw_b: float) -> Array:

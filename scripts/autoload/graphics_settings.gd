@@ -153,13 +153,14 @@ func _apply_to(n: Node) -> void:
 			env.sdfgi_bounce_feedback = 0.8
 	elif n is DirectionalLight3D:
 		var sun := n as DirectionalLight3D
+		sun.shadow_enabled = not Festival.is_night()  # (gone under the hill, and forty people out: FestivalNight)
 		sun.directional_shadow_max_distance = get_value(&"shadow_distance")
 		sun.directional_shadow_mode = (DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 				if int(get_value(&"shadow_splits")) >= 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 		sun.directional_shadow_blend_splits = int(get_value(&"shadow_splits")) >= 4
 	elif n is OmniLight3D and (n.is_in_group("night_light") or n.is_in_group("path_light")):  # lamps
 		var lamp := n as OmniLight3D
-		lamp.shadow_enabled = get_value(&"light_shadows")
+		lamp.shadow_enabled = get_value(&"light_shadows") and not Festival.is_night()
 		if not lamp.distance_fade_enabled:
 			lamp.distance_fade_enabled = true
 			lamp.distance_fade_begin = LAMP_REACH

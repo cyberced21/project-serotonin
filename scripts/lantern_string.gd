@@ -1,8 +1,8 @@
 class_name LanternString
 extends Node3D
 ## A string of the festival's lanterns sagging between two points (world), a lantern every GAP metres,
-## each swinging a little on its hook. `lit` (0 to 1) is how brightly they glow: dark by day and until
-## the night of it (plans/ending.md). The look is LOOK's model (tools/blender/fest_lanterns.py), picked on a page.
+## each swinging a little on its hook. `lit` (0 to 1) is how many are lit, from its far end (`to`) in to
+## the square: dark till the night of it (plans/ending.md). Lit, one soft light at its middle does for them all. The look is LOOK's model (tools/blender/fest_lanterns.py), picked on a page.
 
 const LOOK := "a"
 const GAP := 1.35
@@ -17,7 +17,12 @@ var lit := 0.0:
 		lit = v
 		if _lamps:
 			_lamps.set_instance_shader_parameter(&"lit", v)
+		_shine()
+const LIGHT := Color(1.0, 0.68, 0.38)
+const ENERGY := 1.5
+const REACH := 9.5
 var _lamps: MultiMeshInstance3D
+var _light: OmniLight3D
 
 
 func _ready() -> void:
@@ -38,6 +43,19 @@ func _ready() -> void:
 	_lamps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_lamps)
 	_lamps.set_instance_shader_parameter(&"lit", lit)
+	_lamps.set_instance_shader_parameter(&"many", float(n))
+	_light = OmniLight3D.new()
+	_light.light_color = LIGHT
+	_light.omni_range = REACH
+	_light.omni_attenuation = 0.8
+	_light.light_specular = 0.25
+	_light.light_volumetric_fog_energy = 0.3
+	_light.distance_fade_enabled = true
+	_light.distance_fade_begin = 60.0
+	_light.distance_fade_length = 20.0
+	add_child(_light)
+	_light.global_position = at(0.55) + Vector3.DOWN * 0.45
+	_shine()
 	var cord := ImmediateMesh.new()
 	var side := (to - from).cross(Vector3.UP).normalized() * 0.007
 	var up := Vector3.UP * 0.007
@@ -59,6 +77,12 @@ func _ready() -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.material_override = mat
 	add_child(m)
+
+
+func _shine() -> void:
+	if _light:
+		_light.visible = lit > 0.01
+		_light.light_energy = ENERGY * lit
 
 
 ## The cord's point a share `t` of the way along.

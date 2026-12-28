@@ -106,6 +106,11 @@ func _dress(model: Node3D) -> void:
 
 # --- what TownCrowd asks of them --------------------------------------------------------------------
 
+## One of the festival's fiddlers (a scene leaves them to play).
+func is_player() -> bool:
+	return spot.has("exact")
+
+
 func is_out() -> bool:
 	return state != State.HOME
 
@@ -265,6 +270,9 @@ func _arrive() -> void:
 		_yaw = atan2(f.x, f.z)
 		global_rotation.y = _yaw
 		_carry(false)
+	elif spot.has("exact"):  # (up on the stage)
+		global_position = spot["at"]
+		_carry(false)
 	else:
 		_place(spot["at"])
 
@@ -273,6 +281,18 @@ func _arrive() -> void:
 
 func _stay(delta: float) -> void:
 	var kind: StringName = spot["kind"]
+	if spot.has("clip"):  # (a scene's, or the fiddlers')
+		_turn_to(spot["yaw"], delta, 5.0)
+		_clip_in -= delta
+		if _clip_in <= 0.0:
+			_clip_in = _rng.randf_range(2.0, 5.0)
+			_body.joy = 0.7
+			_body.talking = false
+			_body.play(spot["clip"], _pace)
+		return
+	if kind == &"dance":
+		_dance(delta)
+		return
 	if spot.get("seat") == null:
 		_turn_to(spot["yaw"], delta, 5.0)
 	elif not is_instance_valid(spot["seat"]) or not (spot["seat"] as Node3D).is_visible_in_tree():
@@ -300,9 +320,26 @@ func _stay(delta: float) -> void:
 		&"shop":
 			_body.talking = _rng.randf() < 0.35
 			clip = &"talk" if _body.talking else &"idle"
-		&"chat":
+		&"chat", &"fire":
 			clip = &"talk" if _body.talking else &"fold_arms" if _rng.randf() < 0.3 else &"idle"
 	_body.play(clip)
+
+
+## Round each other, the two of them, one way and then the other; alone, on the spot till somebody comes.
+func _dance(delta: float) -> void:
+	var other := company()
+	_body.joy = 1.0
+	_body.talking = false
+	_body.play(&"dance", _pace)
+	if other == null:
+		_turn_to(spot["yaw"], delta, 5.0)
+		return
+	var mid: Vector3 = spot["mid"]
+	var t := Time.get_ticks_msec() / 1000.0 + mid.x * 3.0
+	var a := float(spot["yaw"]) + PI + sin(t * 0.21) * 7.0
+	var at := mid + Vector3(sin(a), 0.0, cos(a)) * TownCrowd.DANCE_APART
+	global_position = Vector3(at.x, mid.y, at.z) if global_position.distance_to(at) < 0.35 else global_position.lerp(at, 1.0 - exp(-4.0 * delta))
+	_turn_to(a + PI, delta, 9.0)
 
 
 ## Whoever they're chatting with: at the next spot or the same table, arrived.

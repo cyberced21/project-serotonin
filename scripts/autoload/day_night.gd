@@ -23,6 +23,9 @@ var time := START_TIME
 var frozen := false
 ## How fast the day goes by (1 = as usual). Your porch swing turns it up while you sit (Home).
 var speed := 1.0
+## Time stands still at this hour (the festival's blue hour, till the bell's rung: Festival). A night
+## slept through still passes.
+var hold := false
 var _was_night := false
 
 
@@ -34,7 +37,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if frozen:
 		return
-	time = fmod(time + delta * speed / DAY_LENGTH, 1.0)
+	if not hold:
+		time = fmod(time + delta * speed / DAY_LENGTH, 1.0)
 	var night := is_night()
 	if night != _was_night:
 		_was_night = night

@@ -40,6 +40,15 @@ func _ready() -> void:
 	set_physics_process(false)
 	Festival.changed.connect(_sync.bind(true))
 	_sync(false)
+	var night := FestivalNight.new()
+	night.name = "FestivalNight"
+	night.square = self
+	add_child(night)
+
+
+## The lantern strings are up.
+func is_strung() -> bool:
+	return _strung
 
 
 func props() -> Dictionary[String, Prop]:
