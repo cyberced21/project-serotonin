@@ -41,10 +41,37 @@ var done := false
 var crook_taken := false
 ## The credits have been all the way through, once.
 var credits_seen := false
+## His old hut on the hill is mended, and he lives there: from the morning after the walk.
+var home := false
+var _said := -1  # the last of his lines he said, and whether he's said one today
+var _said_today := false
+const HOME_NEWS := ["Smoke on the hill", "Old Rowan has mended his hut up by the lookout. He says the kettle's always on."]
+## What he has to say, one a day, round and round.
+const HOME_LINES: Array[String] = [
+	"I cut myself a new crook. It's not a patch on yours.",
+	"Noon and dusk. I don't need a clock any more, and I never had one.",
+	"This is the best seat in the valley. I should know, I tried them all.",
+	"The sheep went to my cousin over the pass. They write. Well, he does.",
+	"I count chimneys of an evening now. It sends me off quicker than sheep ever did.",
+	"Kettle's on. It's always on. That's the whole secret of living on a hill.",
+	"The roof leaked in one place. I moved the bed. Then I mended the roof.",
+	"I thought I'd miss the road. I thought about it for a whole morning.",
+	"You can hear the mill from here when the wind's right. Couldn't, before you.",
+	"I drew the town again yesterday. I needed a bigger sheet.",
+	"Somebody waved at me from the square this morning. I waved back with both arms.",
+	"Rosa sends a loaf up with whoever's passing. Nobody's ever just passing.",
+	"Sit a while if you like. Nothing up here is in a hurry.",
+	"A fox comes by at night. We don't talk, but we get along.",
+]
+const HOME_DOG := "Bring %s up any time. He's the only one who listens to my sheep stories."
+const HOME_LANTERNS := ["Lanterns soon! I'm coming down for it. I've packed twice.", "I've folded a lantern. That's one more than last time."]
+const HOME_FIRE := "Mine went in the water at last. I watched it all the way to the bridge."
+const HOME_AGAIN: Array[String] = ["Still here. So's the view.", "Mind your step going down.", "Come up again tomorrow."]
 
 
 func _ready() -> void:
 	SaveGame.register(&"rowan_walk", self)
+	DayNight.day_broke.connect(_on_day)
 
 
 ## He's back, and there's still some of the walk to go.
@@ -93,6 +120,32 @@ func credits_done() -> void:
 	SaveGame.mark_dirty()
 
 
+## The next morning he's in his old hut.
+func _on_day() -> void:
+	_said_today = false
+	if done and not home:
+		home = true
+		Festival.call("_tell", HOME_NEWS)
+		changed.emit()
+	SaveGame.mark_dirty()
+
+
+## What he says at home: something new each day, then a word or two more if you ask again.
+func home_line() -> String:
+	if Festival.is_night():
+		return HOME_FIRE
+	if _said_today:
+		return HOME_AGAIN.pick_random()
+	_said_today = true
+	SaveGame.mark_dirty()
+	if Festival.is_on():
+		return HOME_LANTERNS[clampi(Festival.day - Festival.first_day(), 0, 1)]
+	_said += 1
+	if _said % 5 == 4 and Companion.has_dog and Companion.dog_name != "":
+		return HOME_DOG % Companion.dog_name
+	return HOME_LINES[_said % HOME_LINES.size()]
+
+
 ## From the start again (the debug menu).
 func again() -> void:
 	from_dict({})
@@ -100,7 +153,7 @@ func again() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"stops": stops, "done": done, "crook": crook_taken, "credits": credits_seen}
+	return {"stops": stops, "done": done, "crook": crook_taken, "credits": credits_seen, "home": home, "said": _said, "said_today": _said_today}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -110,4 +163,7 @@ func from_dict(d: Dictionary) -> void:
 		stops = STOPS.size()
 	crook_taken = done and bool(d.get("crook", false))
 	credits_seen = bool(d.get("credits", false))
+	home = done and bool(d.get("home", false))
+	_said = int(d.get("said", -1))
+	_said_today = bool(d.get("said_today", false))
 	changed.emit()

@@ -1,6 +1,6 @@
 # The ending: the bell, the festival, Rowan's walk
 
-Status: approved 2026-12-27. **Phases 1 to 6 are built** (branch `old-town`); all seen in pictures from the game, none of it played or released.
+Status: approved 2026-12-27. **All 7 phases are built** (branch `old-town`); all seen in pictures from the game, none of it played or released.
 
 The user's goals: about **20 hours** to the ending; an ending that pays off the work; a world people
 want to stay in and come back to. Order agreed: this plan first, then daily requests from villagers, then
@@ -35,7 +35,7 @@ you round the places he showed you on your first day. Then you carry on, in a to
 | 18-20 h | Three days of preparations, then **the Lantern Festival**. | All eight buildings mended |
 | The next morning | **Rowan's walk.** | |
 
-The hours are targets, not measurements. Phase 7 checks them.
+The hours are targets, not measurements. Phase 7 measured them: they come much sooner (see phase 7).
 
 ## 1. The bell
 
@@ -187,6 +187,33 @@ Each phase is tested and committed on its own. Nothing is merged or released wit
 7. **The day after, and the length.** Bells by the hour, the new families, the smaller festivals. Then the length:
    the second level of the roads gets cheaper (1,550 stone of the 2,330 are in it), and the bot is taught to play on
    past the first hour, to see where the 20 hours really go.
+
+   **Built 2026-12-28**, seen in pictures from the game (64 fps on the small festival's square at 1080p), not yet played by hand.
+   - *The bell* (`scripts/bell_hours.gd`): five strokes at noon, three at sunset, 5 dB under her festival voice, once you've
+     rung her yourself. Not for an hour slept through.
+   - *Rowan's hut* (`town_fx_rowans_hut`, a stone one, picked on https://claude.ai/artifact/YFNBqFQRwo7oMRzsrSxM5a) stands empty by
+     the lookout path from the first day; the morning after the walk he lives there (`rowan_neighbour.gd`): by the door, on the
+     bench from five, by the fire on a festival's night. 14 lines, one a day, and a few for the dog and the lanterns.
+   - *The families* (`newcomers.gd`, `Festival.FAMILIES`): the Marlows two days after, the Penhales five; boxes by the
+     door for three days, four more people about.
+   - *The smaller festivals*: every 16 days (`Festival.EVERY`), announced the day before; half the jobs' asking, a few words
+     from the mayor and no speech.
+   - *The roads*: cobbles are 0.5 stone a metre, not 0.8 (about 970 stone in all, not 1,550).
+   - *A loop, found by the bot and shipped in v0.50:* the Grand Hall wants gold, gold wants the iron pickaxe, that wants the
+     third smithy, and the third smithy waited for the Grand Hall. Only trading got you past. The third smithy now
+     opens with the second hall; `tools/test_way_through.gd` climbs the whole chain by gathering alone.
+   - Checked by `tools/test_after_festival.gd`; pictures by `tools/after_shots.gd`.
+
+   **The length** (`tools/playtest_long.gd`, three plays, 2026-12-28):
+
+   | | Festival announced | Everything bought |
+   |---|---|---|
+   | Straight for the festival, nothing else | 3.0 h and 3.4 h | |
+   | Whatever's soonest paid for | 8.6 h | 10.5 h |
+
+   A bot's hours: it never looks round, gets lost, chats, farms or digs, and knows where everything is. It gathers by hand till it
+   has its own speed (half to three quarters is then taken as read), and gold, crystal, crops and the bell's pieces are at a
+   guess. A person takes longer; how much, only playing will tell. Still, 20 hours to the festival isn't there.
 
 ## To pick on a page, before it's built
 

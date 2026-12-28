@@ -7,6 +7,8 @@ extends Node
 ## square after dark (FestivalNight, FestivalScene): the lanterns, the party, the mayor's speech, and you
 ## ring the bell. Time stands still from the first lantern till then; sleep through it and it's held the next
 ## evening instead. The morning after, the square is itself again.
+## After that there's a smaller one every EVERY days (plans/ending.md, phase 7): announced the day before, half
+## the jobs' asking, and a word from the mayor in place of the speech. Two families move in after the first.
 ## Old-town maps only. Saved: the day, how far the night has come, what's been given and who has had their say.
 
 signal changed
@@ -31,6 +33,15 @@ const DAYS := 3
 const TOWN: Array[StringName] = [&"town_hall", &"tavern", &"baker_cottage", &"home", &"smithy", &"woodcutter", &"fisher", &"prospector_cottage"]
 const MENDED := 2
 
+## The later, smaller festivals: this many days from one to the next, and what a job asks then (a share).
+const EVERY := 16
+const SMALL_SHARE := 0.5
+## The families who move in after the first: [how many days after it, their name, the house, the news].
+const FAMILIES := [
+	[2, "The Marlows", "house_03", "The Marlows have moved in on the square, with a barrel, a cello and far too many boxes."],
+	[5, "The Penhales", "house_05", "The Penhales are here, from over the pass. They heard the bell and asked whose it was."],
+]
+
 const FISH: Array[StringName] = [&"perch", &"trout", &"grayling", &"pike", &"char", &"salmon"]
 const LOGS: Array[StringName] = [&"wood", &"birch", &"pine", &"oak"]
 const WHEAT: Array[StringName] = [&"wheat"]
@@ -54,9 +65,14 @@ const JOBS := {
 const NEWS := [["The Lantern Festival", "Three days from now the town lights its lanterns again. There's a notice on the board."],
 	["Two days to go", "Tables and flags are out on the square."],
 	["Festival day", "The stage is up. Come to the square when the sun goes down."]]
+const NEWS_SMALL := ["Lanterns tomorrow", "It's festival time again, a small one. The strings are going up on the square."]
+const TODAY_SMALL := ["Festival day", "Lanterns tonight. Come to the square when the sun goes down."]
 const WAITED := ["They waited for you", "Nobody would light a lantern without you. Come to the square tonight."]
 const MORNING_AFTER := ["The morning after", "The square's swept, and somebody is still humming."]
-const HELD := "You rang her on the night of the Lantern Festival, and the whole valley heard."
+const HELD := "You rang her on the night of the Lantern Festival, and the whole valley heard. She rings at noon and at dusk now."
+const NEXT := " The lanterns come out again in %s."
+const PAGE_SMALL := ["\"Lanterns tomorrow night! A small one this time. I am told I said that about my speech.\" (Mayor Hartwell)",
+	"Tonight! The lanterns are lit when the sun goes down, and somebody has to ring the bell."]
 const PAGE := ["\"The bell is home, and so are we. In three days we light the lanterns, as we did when I was a boy. All are welcome. Bring an appetite.\" (Mayor Hartwell)",
 	"Two days to go. The strings are up, the tables are out, and the mayor is practising his speech on the pigeons.",
 	"Today! Everything's ready. The lanterns are lit when the sun goes down."]
@@ -81,6 +97,29 @@ const LINES := {
 const FOLK := [["Three days! What do I wear?", "Have you seen the lanterns going up?", "My mother told me about the festival. I never thought I'd see one."],
 	["You can already smell Rosa's oven from the pass.", "I'm sitting at the end of that table there. I've told everyone.", "They say the mayor's written a speech. Bring a cushion."],
 	["Tonight! Have you ever seen so many lanterns?", "The children won't sit still, and neither can I.", "I've got my river lantern ready. It took me three goes."]]
+
+## The later ones: what each says the day before and on the day, and that night; the mayor's few words.
+const LINES_SMALL := {
+	&"town_hall": ["Lanterns tomorrow! No speech this time. A few words. A very few.", "I've written the few words on my cuff, so nobody can take them off me."],
+	&"fisher": ["Grill's coming out again. Four fish would see us right.", "Same grill, same apron. I washed one of them."],
+	&"baker_cottage": ["Festival bread again, love! Half a dozen sheaves would do it, if you're passing the field.", "It's in the oven. Follow your nose."],
+	&"woodcutter": ["Small festival, small fire. Fifteen logs.", "It's stacked. I looked. It's fine."],
+	&"smithy": ["I only had to make six new hooks. We're getting careful.", "I'll stand under the tower again tonight. I like to feel her in my boots."],
+	&"tavern": ["The fiddles never went back in their cases, truth be told.", "Save me a dance. Or a game of dice, if your feet hurt."],
+	&"prospector_cottage": ["I've folded my lantern already. I'm getting quick at it.", "Good boots, clean socks. I'm ready."],
+}
+const FOLK_SMALL := [["Tomorrow! I've still got my lantern from last time.", "Is it that time again? Good."],
+	["Tonight! We've got our places at the table.", "It's the river I come for. All those little lights."]]
+const FEW_WORDS := "My few words, then. Thank you all for coming home. That's all of them. Go on, my friend, ring her!"
+const SMALL_NIGHT := {
+	&"town_hall": "Look at them all. I used to be able to name everyone on this square. Now I have to ask.",
+	&"fisher": "Second helpings tonight! There's always second helpings.",
+	&"baker_cottage": "You came! I put a loaf by for you, just in case.",
+	&"woodcutter": "Good fire. Sit a while.",
+	&"smithy": "She sounds better every time. Bronze settles in, like people do.",
+	&"tavern": "Your cup's on the table there. No, that one. The big one.",
+	&"prospector_cottage": "I'd have come over the pass on my hands and knees for this. Now it's a short walk. Funny old life.",
+}
 
 const NIGHT_FOLK: Array[String] = ["I'd forgotten what this square sounds like full.", "My lantern's got my grandmother's name on it.", "Dance with somebody! It's the rule.",
 	"Look up. No, go on, look up.", "I came back for this. I think I'm staying.", "Have you tried the bread? Have you tried the fish? Have you tried them together?"]
@@ -125,6 +164,9 @@ var _said: Dictionary[StringName, int] = {}  # building -> the last day they spo
 ## How far its night has come, and how many festivals there have been.
 var night := Night.NONE
 var held := 0
+## Days since the last one, and how many of FAMILIES have moved in.
+var since := 0
+var families := 0
 var _thanked: Dictionary[StringName, bool] = {}  # who's thanked you tonight
 var _news: Array = []  # [title, line] not told yet: you're still in bed
 
@@ -138,6 +180,21 @@ func _ready() -> void:
 ## It's been announced: the square's being made ready.
 func is_on() -> bool:
 	return Bell.here() and day > 0
+
+
+## It's one of the later, smaller ones.
+func is_small() -> bool:
+	return held > 0
+
+
+## The day it's announced on: the first has three days of getting ready, the later ones two.
+func first_day() -> int:
+	return DAYS - 1 if is_small() else 1
+
+
+## What `job` asks for this time.
+func need(job: StringName) -> int:
+	return ceili(int(JOBS[job]["need"]) * (SMALL_SHARE if is_small() else 1.0))
 
 
 ## The bell's up and the town's mended: it's announced the next morning.
@@ -155,7 +212,8 @@ func waits_text() -> String:
 	if day > 0 or not Bell.is_hung():
 		return ""
 	if held > 0:
-		return HELD + (" Old Rowan is back, and waiting by your door." if RowanWalk.is_on() else "")
+		var left_ := maxi(EVERY - since, 1)
+		return HELD + (" Old Rowan is back, and waiting by your door." if RowanWalk.is_on() else NEXT % ("%d days" % left_ if left_ > 1 else "a day"))
 	var left := to_mend()
 	if left.is_empty():
 		return "The mayor has been seen counting lanterns. He'll have news in the morning."
@@ -166,6 +224,8 @@ func waits_text() -> String:
 
 
 func page_text() -> String:
+	if is_small():
+		return PAGE_SMALL[clampi(day - first_day(), 0, 1)]
 	return PAGE[clampi(day, 1, DAYS) - 1]
 
 
@@ -176,7 +236,7 @@ func amount(job: StringName) -> int:
 
 
 func is_done(job: StringName) -> bool:
-	return amount(job) >= int(JOBS[job]["need"])
+	return amount(job) >= need(job)
 
 
 ## How many you have with you that `job` could use.
@@ -191,7 +251,7 @@ func have(job: StringName) -> int:
 func give(job: StringName) -> int:
 	if not is_on():
 		return 0
-	var left := int(JOBS[job]["need"]) - amount(job)
+	var left := need(job) - amount(job)
 	var n := 0
 	for item: StringName in JOBS[job]["items"]:
 		var k := mini(int(Inventory.items.get(item, 0)), left - n)
@@ -214,7 +274,7 @@ func line_for(building: StringName) -> String:
 		return ""
 	_said[building] = day
 	SaveGame.mark_dirty()
-	return LINES[building][day - 1]
+	return LINES_SMALL[building][clampi(day - first_day(), 0, 1)] if is_small() else LINES[building][day - 1]
 
 
 ## What the townsfolk have to say of it today.
@@ -223,7 +283,7 @@ func folk_lines() -> Array[String]:
 	if is_night():
 		out.assign(RUNG_FOLK if night == Night.RUNG else NIGHT_FOLK)
 	elif is_on():
-		out.assign(FOLK[day - 1])
+		out.assign(FOLK_SMALL[clampi(day - first_day(), 0, 1)] if is_small() else FOLK[day - 1])
 	return out
 
 
@@ -232,6 +292,7 @@ func folk_lines() -> Array[String]:
 func _on_day() -> void:
 	if night == Night.RUNG:  # (it's been held: the square is itself again)
 		held += 1
+		since = 0
 		_given.clear()
 		_said.clear()
 		set_day(0)
@@ -241,9 +302,25 @@ func _on_day() -> void:
 		set_night(Night.NONE)
 		_tell(WAITED)
 		return
+	if day == 0 and held > 0:
+		_another_day()
+		return
 	if day == 0 and not can_start() or day >= DAYS:
 		return
 	set_day(day + 1)
+
+
+## A morning between two festivals: a family moves in, or it's nearly time for the next.
+func _another_day() -> void:
+	since += 1
+	SaveGame.mark_dirty()
+	if families < FAMILIES.size() and since >= int(FAMILIES[families][0]):
+		families += 1
+		_tell(["New neighbours", FAMILIES[families - 1][3]])
+	if since >= EVERY - 1:
+		set_day(first_day())
+	else:
+		changed.emit()
 
 
 func set_day(d: int) -> void:
@@ -253,7 +330,7 @@ func set_day(d: int) -> void:
 	changed.emit()
 	if day > 0:
 		day_came.emit(day)
-		_tell(NEWS[day - 1])
+		_tell((TODAY_SMALL if day == DAYS else NEWS_SMALL) if is_small() else NEWS[day - 1])
 
 
 ## `news` ([title, line]) for you, once you're up and about.
@@ -296,6 +373,8 @@ func night_line(building: StringName) -> String:
 	if not _thanked.has(building):
 		_thanked[building] = true
 		SaveGame.mark_dirty()
+		if is_small() and SMALL_NIGHT.has(building):
+			return SMALL_NIGHT[building]
 		for t: Array in THANKS.get(building, []):
 			if _did(t[0]):
 				return String(t[1]) % Companion.dog_name if String(t[1]).contains("%s") else String(t[1])
@@ -340,7 +419,7 @@ func to_dict() -> Dictionary:
 	var s := {}
 	for k in _said:
 		s[String(k)] = _said[k]
-	return {"day": day, "given": g, "said": s, "night": int(night), "held": held,
+	return {"day": day, "given": g, "said": s, "night": int(night), "held": held, "since": since, "families": families,
 			"thanked": _thanked.keys().map(func(id: StringName) -> String: return String(id))}
 
 
@@ -354,6 +433,8 @@ func from_dict(d: Dictionary) -> void:
 	for k: String in d.get("said", {}):
 		_said[StringName(k)] = int(d["said"][k])
 	held = int(d.get("held", 0))
+	since = int(d.get("since", 0))
+	families = clampi(int(d.get("families", 0)), 0, FAMILIES.size())
 	night = (clampi(int(d.get("night", 0)), 0, Night.RUNG) if day == DAYS else Night.NONE) as Night
 	_thanked.clear()
 	for id in d.get("thanked", []):

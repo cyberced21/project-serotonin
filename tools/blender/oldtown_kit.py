@@ -405,7 +405,8 @@ class House:
             if not any(p < x + b and x < q for p, q in doors):
                 s.stone(x + .006, -.05, 0, x + b - .006, .03, s.rnd.uniform(.36, .44), s.tone(), jit=.008, skip="bd")
             x += b
-        s.stone(0, -.05, o["floors"][0] - .06, w, .02, o["floors"][0] + .05, (1.05, 1.05, 1.05), skip="blr")
+        if o.get("band", True):  # (none on a hut: it'd be in the roof)
+            s.stone(0, -.05, o["floors"][0] - .06, w, .02, o["floors"][0] + .05, (1.05, 1.05, 1.05), skip="blr")
         s.roof_along() if o.get("gable") else s.roof()
         if o.get("chimney", 1):
             s.chimney(*o.get("chimney", (w * .74, d * .34)))

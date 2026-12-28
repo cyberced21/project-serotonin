@@ -62,7 +62,7 @@ func prompt() -> String:
 		Festival.Night.ROPE:
 			return "E  Ring the great bell"
 		Festival.Night.PARTY:
-			return "The bell's rope (after the mayor's speech)"
+			return "The bell's rope (after a word with the mayor)" if Festival.is_small() else "The bell's rope (after the mayor's speech)"
 	return "The bell's rope"
 
 

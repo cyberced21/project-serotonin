@@ -101,7 +101,7 @@ func _plan_opening() -> void:
 	_at(8.6, func() -> void: night.light_fire())
 	_at(9.2, func() -> void: night.playing = true)
 	_at(ALL_LIT, night.light_all)
-	_at(ALL_LIT + 0.3, _show_title.bind("THE LANTERN FESTIVAL", "The first since the road closed"))
+	_at(ALL_LIT + 0.3, _show_title.bind("THE LANTERN FESTIVAL", "The lanterns are out again" if Festival.is_small() else "The first since the road closed"))
 	_at(ALL_LIT + 0.9, _crowd_cheers.bind(CHEER_OPEN))
 	_at(ALL_LIT + 4.2, _hide_title)
 	_at(ALL_LIT + 5.2, _end)

@@ -60,7 +60,7 @@ func _ready() -> void:
 		for t in _has:
 			_make_state(t)
 	_settle.call_deferred()
-	if _in_town and project == &"" and variant == 0:
+	if _in_town and project == &"" and variant == 0 and not model.resource_path.contains("rowans_hut"):
 		_follow.call_deferred()  # (once the buildings are in place)
 	else:
 		_show(_wanted(), false)
@@ -72,6 +72,8 @@ func _ready() -> void:
 		great_bell.position = BELL_AT
 		great_bell.visible = Bell.in_tower()
 		add_child(great_bell)
+	if model.resource_path.contains("rowans_hut"):  # (a ruin till he's back for good: RowanWalk)
+		RowanWalk.changed.connect(func() -> void: _show(_wanted(), false))
 	Projects.completed.connect(func(id: StringName) -> void:
 		if id == project:
 			_show(2, true))
@@ -139,6 +141,8 @@ func footprint_radius() -> float:
 func _wanted() -> int:
 	if variant > 0:
 		return variant
+	if model.resource_path.contains("rowans_hut"):
+		return 2 if RowanWalk.home else 1
 	if _in_town and project == &"":
 		if follows == &"":  # (not yet: _follow)
 			return _has[0]

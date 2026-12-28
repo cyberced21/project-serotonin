@@ -632,8 +632,158 @@ def pump(tag, t):
     loose(tag, t, more, "pump")
 
 
-FIXTURES = {f.__name__: f for f in (barn, stable, storehouse, granary, cart_shed, chapel, clock_tower, washhouse, ore_store, woodshed, timber_yard, empty_cottage, pump)}
-PROJECT = ("barn", "granary", "empty_cottage")  # (two states: before the noticeboard's project, and after)
+# --- Old Rowan's hut on the hill (plans/ending.md, phase 7): three to pick from, the pick exported as rowans_hut.
+# They stand with their front on the origin and go back from it, into the bank: T1 as he left it, T2 lived in.
+
+def back_from_front(tag, t, name, sp, hd, more):
+    shell(tag, t, name, sp, cy=hd + ok.REVEAL)
+    loose(tag, t, more, name)
+    if t > 1 and sp.get("chimney"):
+        ob.smoke(mv.Kit(tag, 640), t, sp, hd + ok.REVEAL)
+
+
+def seat_by_door(s, x0, x1, y=-.62):
+    """A plank on two stones against the wall."""
+    for x in (x0 + .18, x1 - .18):
+        s.stone(x - .13, y + .06, -.1, x + .13, y + .36, .40, s.tone(), jit=.02)
+    s.m("Wood", "ot_wood").box(x0, y, .40, x1, y + .4, .47, OAK if s.t > 1 else GREY, jit=.008)
+
+
+def woodpile(s, x, y0, y1, rows, r=.09):
+    """Split logs stacked along a side wall, their ends out."""
+    for row in range(rows if s.t > 1 else 1):
+        n = int((y1 - y0) / (r * 2.05))
+        for i in range(n):
+            y = y0 + r + i * r * 2.05 + (row % 2) * r
+            q = s.rnd.uniform(r * .82, r)
+            s.log((x + s.rnd.uniform(-.03, .03), y, r + row * r * 1.8), (x + .42, y, r + row * r * 1.8), q, (.46, .33, .24), n=7)
+
+
+def hut_stone(tag, t):
+    hd = 1.6
+    sp = ob.spec(2.0, hd, [ok.door(-.55, .95, 2.0, arch=False), win(1.0, .85, .7, .85, box=RED)], [], left=[], right=[(0, .95, .7)], sw=.6, closed=True,
+                 col=SAND, trim=GREEN, floors=[2.35], band=False, chimney=(1.35, .6), pots=[(-1.45, PINK)])
+
+    def more(s):
+        seat_by_door(s, .45, 1.75)
+        woodpile(s, -2.8, .55, 2.7, 6)
+        s.weeds(-2, 2, -.5, 5)
+    back_from_front(tag, t, "hut_stone", sp, hd, more)
+
+
+def hut_plaster(tag, t):
+    hd = 1.6
+    sp = ob.spec(2.1, hd, [ok.door(.75, .95, 2.05), win(-.95, .85, .8, 1.0, box=PINK)], [], left=[(0, .9, .8)], right=[], sw=.6, closed=True,
+                 col=CREAM, trim=BLUE, floors=[2.45], band=False, chimney=(-1.3, .5), pots=[(1.65, RED)], vine=(-1.95, 2.3))
+
+    def more(s):
+        c = DARK if s.t > 1 else GREY  # a porch on two posts, the length of the front
+        for x in (-2.25, 2.25):
+            s.post(x, -1.65, -.1, 2.0, .07, c)
+        s.beam((-2.4, -1.65, 2.05), (2.4, -1.65, 2.05), .13, .14, c)
+        s.lean(-2.3, 2.3, (-1.65, 2.12), (-.02, 2.46), .25)
+        seat_by_door(s, -1.6, -.3)
+        woodpile(s, 2.45, .5, 2.6, 6)
+        s.weeds(-2, 2, -.5, 5)
+    back_from_front(tag, t, "hut_plaster", sp, hd, more)
+
+
+def hut_wagon(tag, t):
+    """A shepherd's wagon: planks on a bed with four iron-shod wheels, a round tin roof, a stove."""
+    def more(s):
+        W, P, I = s.m("Wood", "ot_wood"), s.m("Paint", "ot_paint"), s.m("Iron", "ot_paint")
+        old = s.t == 1
+        side = (.46, .44, .40) if old else (.20, .30, .22)
+        trim = (.40, .38, .34) if old else (.72, .66, .52)
+        iron = RUST if old else IRON
+        w, y0, y1, z0, z1 = 1.12, .35, 4.05, .82, 2.55
+        n = 20
+        for e in (-1, 1):  # the long sides, board by board
+            for i in range(n):
+                a, b = y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n
+                hole = not old and e > 0 and .38 < (a + b) / 2 / y1 < .62
+                c = tuple(q * k for q, k in zip(side, s.tone(.12)))
+                if hole or (e > 0 and .38 < (a + b) / 2 / y1 < .62):
+                    W.box(e * w - .025, a + .004, z0, e * w + .025, b - .004, 1.45, c), W.box(e * w - .025, a + .004, 2.12, e * w + .025, b - .004, z1, c)
+                else:
+                    W.box(e * w - .025, a + .004, z0, e * w + .025, b - .004, z1, c)
+        g0, g1 = .38 * y1, .62 * y1
+        s.m("Glass", "WindowGlass").box(w - .01, g0, 1.45, w + .005, g1, 2.12)
+        for q in ((g0 - .05, 1.40, g1 + .05, 1.47), (g0 - .05, 2.09, g1 + .05, 2.16), (g0 - .05, 1.40, g0 + .03, 2.16), (g1 - .03, 1.40, g1 + .05, 2.16), ((g0 + g1) / 2 - .025, 1.40, (g0 + g1) / 2 + .025, 2.16)):
+            W.box(w - .02, q[0], q[1], w + .055, q[2], q[3], trim)
+        rise = lambda x: z1 + .42 * (1 - (x / (w + .02)) ** 2)
+        k = 11
+        for y, out in ((y0, -1), (y1, 1)):  # the ends, up to the round roof
+            for i in range(k):
+                a, b = -w + 2 * w * i / k, -w + 2 * w * (i + 1) / k
+                c = tuple(q * v for q, v in zip(side, s.tone(.12)))
+                if out < 0 and abs((a + b) / 2) < .42:
+                    W.box(a + .004, y - .025, 2.62, b - .004, y + .025, min(rise(a), rise(b)), c)
+                    continue
+                W.box(a + .004, y - .025, z0, b - .004, y + .025, min(rise(a), rise(b)), c)
+        planks(s, -.44, z0, .44, 2.62, y0 + .01, (.42, .40, .36) if old else (.55, .24, .13))
+        for x in (-.47, .47):
+            W.box(x - .04, y0 - .05, z0, x + .04, y0 + .03, 2.68, trim)
+        W.box(-.55, y0 - .05, 2.62, .55, y0 + .03, 2.71, trim)
+        I.box(.29, y0 - .06, 1.62, .35, y0, 1.76, iron)
+        for e in (-1, 1):
+            for y in (y0, y1):
+                W.box(e * w - .05, y - .05, z0 - .05, e * w + .05, y + .05, z1 + .02, trim, jit=.005)
+            W.box(e * w - .06, y0 - .1, z0 - .14, e * w + .06, y1 + .1, z0, DARK, jit=.005)
+        W.box(-w, y0, z0 - .06, w, y1, z0, DARK)
+        m = 14  # the roof: tin over hoops, its seams standing
+        tin = (.30, .22, .16) if old else (.16, .20, .19)
+        ring = [(-w - .16 + (2 * w + .32) * i / m) for i in range(m + 1)]
+        up = lambda x, h=0.: z1 + .06 + .46 * (1 - (x / (w + .16)) ** 2) + h
+        R = s.m("Paint", "ot_paint")
+        for i in range(m):
+            a, b = ring[i], ring[i + 1]
+            c = tuple(v * s.rnd.uniform(.9, 1.1) for v in tin)
+            nrm = lambda x: Vector((.92 * x / (w + .16) ** 2, 0, 1)).normalized()
+            R.poly([(a, y0 - .3, up(a)), (b, y0 - .3, up(b)), (b, y1 + .25, up(b)), (a, y1 + .25, up(a))], c, n=[nrm(a), nrm(b), nrm(b), nrm(a)])
+            R.poly([(a, y1 + .25, up(a, -.04)), (b, y1 + .25, up(b, -.04)), (b, y0 - .3, up(b, -.04)), (a, y0 - .3, up(a, -.04))], tuple(v * .6 for v in c))
+            R.poly([(a, y0 - .3, up(a, -.04)), (b, y0 - .3, up(b, -.04)), (b, y0 - .3, up(b)), (a, y0 - .3, up(a))], c)
+            R.poly([(b, y1 + .25, up(b, -.04)), (a, y1 + .25, up(a, -.04)), (a, y1 + .25, up(a)), (b, y1 + .25, up(b))], c)
+        for j in range(6):
+            y = y0 - .28 + (y1 - y0 + .5) * j / 5
+            for i in range(m):
+                a, b = ring[i], ring[i + 1]
+                s.beam((a, y, up(a, .012)), (b, y, up(b, .012)), .035, .03, tuple(v * .8 for v in tin))
+        for y, r in ((.95, .46), (3.4, .52)):  # the wheels and their axles
+            s.log((-w - .02, y, r), (w + .02, y, r), .05, DARK, n=8)
+            W.box(-.5, y - .08, r, .5, y + .08, z0 - .1, DARK)
+            for e in (-1, 1):
+                x = e * (w + .08)
+                q = lambda a, d: (x, y + math.cos(a) * d, r + math.sin(a) * d)
+                for i in range(16):
+                    a, b = math.tau * i / 16, math.tau * (i + 1) / 16
+                    s.beam(q(a, r - .05), q(b, r - .05), .08, .08, OAK if not old else GREY)
+                    s.beam(q(a, r - .008), q(b, r - .008), .09, .02, iron)
+                    if i % 2 == 0:
+                        s.beam(q(a, .05), q(a, r - .07), .05, .045, (.46, .31, .21) if not old else GREY)
+                s.log((x - e * .06, y, r), (x + e * .07, y, r), .085, DARK, n=10)
+        for i in range(3):  # steps up to the door
+            W.box(-.42, y0 - .28 - .24 * (2 - i) - .02, .19 + .2 * i, .42, y0 - .04 - .24 * (2 - i), .235 + .2 * i, OAK if not old else GREY, jit=.006)
+        for e in (-1, 1):
+            s.beam((e * .38, y0 - .8, -.05), (e * .38, y0 - .02, .72), .05, .12, DARK)
+        if not old or True:
+            x, y = -.62, 3.35
+            s.lathe("Iron", "ot_paint", x, y, up(x, -.05), [(.075, 0), (.075, .72), (.12, .72), (.12, .75), (.02, .88)], iron, 10)
+            if not old:
+                mv.Kit(tag, 641).empty("Smoke", (x, y, up(x, .95)))
+        if not old:
+            s.tub(-1.75, .6, .32, .5)
+            woodpile(s, 1.45, 1.55, 2.9, 4)
+        s.weeds(-1.5, 1.5, -.1, 5)
+    loose(tag, t, more, "hut_wagon")
+
+
+FIXTURES = {f.__name__: f for f in (hut_stone, hut_plaster, hut_wagon, barn, stable, storehouse, granary, cart_shed, chapel, clock_tower, washhouse, ore_store, woodshed, timber_yard, empty_cottage, pump)}
+PROJECT = ("barn", "granary", "empty_cottage", "hut_stone", "hut_plaster", "hut_wagon", "rowans_hut")  # (two states: before the noticeboard's project, and after)
+ROWANS = "hut_stone"  # (the hut picked for him)
+FIXTURES["rowans_hut"] = FIXTURES[ROWANS]
+WEARS = {"hut_stone": {1: 1.0, 2: 1.0, 3: 1.0}, "hut_plaster": {1: .9, 2: .4, 3: .22}}  # (how bare a fixture's own walls are)
+WEARS["rowans_hut"] = WEARS.get(ROWANS, ok.WEAR)
 FARMS = ("barn", "stable", "granary", "cart_shed", "clock_tower")
 
 
@@ -1214,11 +1364,9 @@ def fixture(name, only=None):
     kb.reset()
     for n, t in states(name):
         if only in (None, n):
-            if name in FARMS:
-                keep, ok.WEAR = ok.WEAR, FARM
+            keep, ok.WEAR = ok.WEAR, FARM if name in FARMS else WEARS.get(name, ok.WEAR)
             FIXTURES[name]("T%d" % n, t)
-            if name in FARMS:
-                ok.WEAR = keep
+            ok.WEAR = keep
 
 
 def prop(name):

@@ -554,6 +554,10 @@ func _build_village() -> Control:
 		Festival.held = maxi(Festival.held, 1)
 		RowanWalk.again()))
 	festival_row.add_child(_button("Festival: off", func() -> void: Festival.set_day(0)))
+	festival_row.add_child(_button("After it: a day on", func() -> void:
+		Festival.held = maxi(Festival.held, 1)
+		Festival.call("_another_day")
+		RowanWalk.call("_on_day")))
 	box.add_child(festival_row)
 	_lamps_box = VBoxContainer.new()
 	box.add_child(_lamps_box)

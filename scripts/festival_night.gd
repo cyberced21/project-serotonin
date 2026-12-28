@@ -10,6 +10,8 @@ extends Node3D
 const NEAR := 21.0
 ## An evening it hasn't begun: they send for you from this hour.
 const SENT_FOR := 19.5
+## How long the mayor's few words are up at the later festivals, before you're told of the rope (s).
+const FEW_WORDS_TIME := 7.5
 ## Each villager's place: [offset on the green, facing (radians, 0: +Z), what they do there, plays dice].
 const POSTS := {
 	&"town_hall": [Vector2(5.1, -10.6), 0.0, &"fold_arms", false],
@@ -464,14 +466,21 @@ func _sounds(delta: float, on: bool) -> void:
 
 func prompt_for(v: Villager) -> String:
 	if v.building.def.id == &"town_hall" and Festival.night == Festival.Night.PARTY and Festival.has_thanked(&"town_hall"):
-		return "E  \"I'm ready for the speech\""
+		return "E  \"I'm ready to ring her\"" if Festival.is_small() else "E  \"I'm ready for the speech\""
 	return "E  Talk to %s" % v.display_name()
 
 
 func talk_to(v: Villager) -> void:
 	var id := v.building.def.id
 	if id == &"town_hall" and Festival.night == Festival.Night.PARTY and Festival.has_thanked(id):
-		if scene == null:
+		if scene == null and Festival.is_small():  # (no speech at the later ones: a few words, and up you go)
+			v.say(Festival.FEW_WORDS)
+			Festival.set_night(Festival.Night.ROPE)
+			SaveGame.save()
+			get_tree().create_timer(FEW_WORDS_TIME).timeout.connect(func() -> void:
+				if is_inside_tree() and scene == null:
+					_announce("The rope is yours", "It hangs by the door of the clock tower."))
+		elif scene == null:
 			FestivalScene.play(self, FestivalScene.Part.SPEECH)
 		return
 	var line := Festival.night_line(id)

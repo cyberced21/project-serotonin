@@ -58,6 +58,7 @@ cost = Dictionary[StringName, int]({
 &"iron": 20,
 &"coal": 10
 })
+hall_tier = 2
 lines = PackedStringArray("Look at that chimney smoke. That's the smell of honest work.", "Bellows, grindstone, quench trough. Couldn't ask for more.", "One day I'll forge you something special. When I know what.", "They say there's crystal at the bottom of the old quarry, west past the peak. Bring me some and I'll put an edge on your tools you won't believe.")
 effects = Array[ExtResource("4_effect")]([SubResource("Effect_3_0")])
 town_name = "Smithy"

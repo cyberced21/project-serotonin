@@ -132,6 +132,12 @@ func _ready() -> void:
 		var rowan := RowanPlace.new()
 		rowan.name = "RowanPlace"
 		add_child(rowan)
+		var hours := BellHours.new()
+		hours.name = "BellHours"
+		add_child(hours)
+		var newcomers := Newcomers.new()
+		newcomers.name = "Newcomers"
+		add_child(newcomers)
 
 
 func _process(delta: float) -> void:

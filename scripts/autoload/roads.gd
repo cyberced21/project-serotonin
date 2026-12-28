@@ -21,7 +21,7 @@ const MAX_LEVEL := 2
 const MARGIN := 0.6
 ## A level's cost by the road's length: stones a metre, and a log every so many metres. Never
 ## less than the minimum (a short path still takes a cartload).
-const STONE_PER_M := [0.0, 0.4, 0.8]
+const STONE_PER_M := [0.0, 0.4, 0.5]
 const LOG_EVERY := 10.0
 const MIN_STONE := 12
 const MIN_LOGS := 4

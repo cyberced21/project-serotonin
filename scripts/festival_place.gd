@@ -40,7 +40,7 @@ func filled() -> int:
 	if Festival.night != Festival.Night.NONE:
 		return _pieces.size()
 	var n := Festival.amount(job)
-	return clampi(int(float(n) / int(Festival.JOBS[job]["need"]) * _pieces.size()), 1 if n > 0 else 0, _pieces.size())
+	return clampi(int(float(n) / Festival.need(job) * _pieces.size()), 1 if n > 0 else 0, _pieces.size())
 
 
 func _fill(pop: bool) -> void:
@@ -57,7 +57,7 @@ func prompt() -> String:
 	var j: Dictionary = Festival.JOBS[job]
 	if Festival.is_done(job) or Festival.night != Festival.Night.NONE:
 		return j["place"]
-	var so_far := "%d of %d" % [Festival.amount(job), j["need"]]
+	var so_far := "%d of %d" % [Festival.amount(job), Festival.need(job)]
 	if Festival.have(job) == 0:
 		return "%s: wants %s (%s)" % [j["place"], j["what"], so_far]
 	return "E  Give %s for the festival (%s)" % [j["what"], so_far]
@@ -68,7 +68,7 @@ func interact() -> void:
 	if Festival.is_done(job) or Festival.night != Festival.Night.NONE:
 		return
 	if Festival.give(job) == 0:
-		_say("%d %s still wanted." % [int(j["need"]) - Festival.amount(job), j["what"]])
+		_say("%d %s still wanted." % [Festival.need(job) - Festival.amount(job), j["what"]])
 		return
 	var tok := AudioStreamPlayer3D.new()
 	tok.stream = VillageDecor.TOK

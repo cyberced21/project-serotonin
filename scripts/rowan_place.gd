@@ -21,6 +21,16 @@ const UNSEEN := 25.0
 const BEHIND_YOU := 10.0
 const BENCH := "LookoutBench"
 const PATH := "lookout_path"
+## His hut on the hill, beside the path to the lookout, its back in the bank (Fixture mends it), where he stands by it (its frame), and from
+## which hour he's on the bench instead. On a festival's night: by the fire (on the green).
+const HUT := "rowans_hut"
+const HUT_MODEL := preload("res://models/village/town_fx_rowans_hut.gltf")
+const HUT_AT := Vector3(175.6, 0.0, -25.5)
+const HUT_YAW := -PI / 2.0 - 0.1
+const BY_HUT := Vector3(1.15, 0.0, 1.0)
+const BENCH_FROM := 17.0
+const FIRE_FROM := 18.0
+const BY_FIRE := Vector2(-10.2, -10.2)
 ## Where the two of you sit, along the bench.
 const APART := 0.45
 ## Round the end of the bench and in from the front (he cuts his corners).
@@ -45,6 +55,9 @@ const CREDIT_FADE := 1.2
 const BEFORE_CREDITS := 4.0
 
 var rowan: RowanWalker
+## Him at home, once the walk's behind you.
+var neighbour: RowanNeighbour
+var _neighbour_at := &""
 var your_seat: Marker3D
 var his_seat: Marker3D
 var crook: RowanCrook
@@ -67,6 +80,13 @@ func _ready() -> void:
 	add_to_group("rowan_place")
 	RowanWalk.changed.connect(_sync)
 	_build_overlay()
+	var hut := Fixture.new()
+	hut.name = HUT
+	hut.model = HUT_MODEL
+	hut.doors_open = false
+	hut.position = HUT_AT
+	hut.rotation.y = HUT_YAW
+	add_child(hut)
 	_find_bench.call_deferred()
 
 
@@ -101,10 +121,61 @@ func _put_out() -> void:
 			_going_home = false
 		return
 	_going_home = false
+	_be_home(h)
 	if RowanWalk.is_on() and day and not is_instance_valid(Tutorial.elder()):
 		var at := door()
 		if at != Vector3.INF and _unseen(at):
 			put_at(at)
+
+
+## Him living here: by his hut, on the bench, by the fire, or in bed; moved while you aren't looking.
+func _be_home(h: float) -> void:
+	var want := &""
+	if RowanWalk.home:
+		var late := VillagerDay.evening_hours(DayNight.time)
+		if Festival.is_on() and Festival.day == Festival.DAYS and late >= FIRE_FROM and late < Festival.TILL:  # (down there before you are)
+			want = &"fire"
+		elif h >= HOURS.x + 1.0 and h < BENCH_FROM:
+			want = &"hut"
+		elif h >= BENCH_FROM and h < HOURS.y - 0.2:
+			want = &"bench"
+	if want == _neighbour_at and (want == &"" or is_instance_valid(neighbour)):
+		return
+	if is_instance_valid(neighbour) and not _unseen(neighbour.global_position):
+		return
+	var to := _home_spot(want)
+	if want != &"" and (to == Transform3D() or not _unseen(to.origin)):
+		return
+	if is_instance_valid(neighbour):
+		neighbour.free()
+	neighbour = null
+	_neighbour_at = want
+	if want == &"":
+		return
+	neighbour = RowanNeighbour.new()
+	neighbour.name = "RowanAtHome"
+	neighbour.place = self
+	neighbour.seat = his_seat if want == &"bench" else null
+	neighbour.position = to_local(to.origin)
+	neighbour.rotation.y = to.basis.get_euler().y
+	add_child(neighbour)
+
+
+func _home_spot(what: StringName) -> Transform3D:
+	match what:
+		&"bench":
+			return his_seat.global_transform if his_seat else Transform3D()
+		&"hut":
+			for f: Node3D in get_tree().get_nodes_in_group("fixture"):
+				if f.name == HUT:
+					return f.global_transform.orthonormalized() * Transform3D(Basis.IDENTITY, BY_HUT)
+			return his_seat.global_transform * Transform3D(Basis.IDENTITY, Vector3(-1.5, 0.0, 1.0)) if his_seat else Transform3D()
+		&"fire":
+			var t := (get_parent() as VillageDecor).frame(BY_FIRE, 0.0)
+			var fire := (get_parent() as VillageDecor).frame(Vector2(-12.6, -8.7), 0.0).origin
+			t.basis = Basis(Vector3.UP, atan2(fire.x - t.origin.x, fire.z - t.origin.z))
+			return t
+	return Transform3D()
 
 
 ## Him, at `at`, facing you (or where you'll come from).

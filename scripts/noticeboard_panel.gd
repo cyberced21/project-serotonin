@@ -282,7 +282,7 @@ func _fill(c: Dictionary) -> void:
 ## The festival's page, in the bell's place once it's announced (Festival): the mayor's words, then a
 ## note per job, how far along it is.
 func _fill_festival() -> void:
-	_list.add_child(_note("Day %d of %d" % [Festival.day, Festival.DAYS], Festival.page_text(), INK))
+	_list.add_child(_note("Day %d of %d" % [Festival.day - Festival.first_day() + 1, Festival.DAYS - Festival.first_day() + 1], Festival.page_text(), INK))
 	var line := _label("Three jobs, if you'd like to help. The festival is on either way.", 17, LATER)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_list.add_child(line)
@@ -291,7 +291,7 @@ func _fill_festival() -> void:
 		if Festival.is_done(job):
 			_list.add_child(_note("✓  " + String(j["title"]), j["done"], HAVE))
 		else:
-			_list.add_child(_note("%s: %d of %d" % [j["title"], Festival.amount(job), j["need"]], j["note"], INK))
+			_list.add_child(_note("%s: %d of %d" % [j["title"], Festival.amount(job), Festival.need(job)], j["note"], INK))
 
 
 func _note(title: String, text: String, color: Color) -> Control:

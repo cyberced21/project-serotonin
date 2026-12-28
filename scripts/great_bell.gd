@@ -24,6 +24,7 @@ var _clapper: Node3D
 var _words: Array[Node3D] = []
 var _left := 0  # tolls still to come
 var _t := 0.0  # into the swing (s)
+var _db := 0.0  # how far under her full voice
 var _wide := 0.0  # how widely it swings now (radians)
 
 
@@ -61,8 +62,9 @@ func _show_words() -> void:
 		_words[i].visible = i == Bell.line
 
 
-## Swings up and tolls `times`.
-func ring(times := 3) -> void:
+## Swings up and tolls `times`, `db` under her full voice (the hours are gentler than a festival).
+func ring(times := 3, db := 0.0) -> void:
+	_db = db
 	if _left == 0 and _wide < 0.02:
 		_t = 0.0
 	_left += times
@@ -84,7 +86,7 @@ func _process(delta: float) -> void:
 	# (it strikes once a swing, near its widest)
 	if _left > 0 and floorf(_t / BEAT - 0.3) > floorf(before / BEAT - 0.3) and _wide > SWING * 0.4:
 		_left -= 1
-		toll()
+		toll(_db)
 	if _left == 0 and _wide <= 0.0:
 		_hung.rotation.x = 0.0
 		if _clapper:

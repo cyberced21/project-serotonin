@@ -163,7 +163,7 @@ func categories() -> Array[Dictionary]:
 	for c in CATEGORIES:
 		if c[0] == &"bell" and not Bell.is_open():  # (its page comes with the mayor's word of it)
 			continue
-		var named: String = "The Lantern Festival" if c[0] == &"bell" and Festival.is_on() else c[1]
+		var named: String = "The Lantern Festival" if c[0] == &"bell" and (Festival.is_on() or Festival.held > 0) else c[1]
 		out.append({"id": c[0], "name": named, "projects": all().filter(func(p: Dictionary) -> bool: return p["cat"] == c[0] and not _elsewhere(p))})
 	return out
 

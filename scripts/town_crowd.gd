@@ -36,6 +36,9 @@ const SIGHTS := [[Vector2(-13.9, -10.9), &"noticeboard"], [Vector2(13.0, 9.0), &
 ## The festival's night (Festival): this many out, whoever's stall it is; couples who dance before the stage
 ## (the middle of each, offsets) and places round the bonfire (how many, how far out).
 const FESTIVE := 34
+const FESTIVE_SMALL := 27
+## Each family that's moved in since (Festival.families): this many more about.
+const FAMILY := 2.0
 const DANCES: Array[Vector2] = [Vector2(-5.0, -6.9), Vector2(-2.6, -6.2), Vector2(-0.3, -7.3), Vector2(4.6, -6.3), Vector2(6.8, -7.2)]
 const DANCE_APART := 0.55
 const FIRESIDE := 7
@@ -59,6 +62,10 @@ const NEWS := [[&"baker_cottage", 2, "Have you smelled Rosa's oven since you men
 	[&"smithy", 2, "You can hear Greta's hammer from the square again."], [&"fisher", 2, "Ollie's fish are so fresh they look surprised."],
 	[&"woodcutter", 2, "Bram's timber is in half these roofs now."], [&"prospector_cottage", 2, "Edda told me a story about a gold vein. It took all afternoon."],
 	[&"home", 2, "Your place is looking handsome, neighbour."], [&"home", 3, "We point out your house to visitors, you know."]]
+## Said once the first festival's been held, and by (and of) each family that's moved in since.
+const AFTER_LINES: Array[String] = ["That's her! Noon already?", "I set my supper by the bell now.", "I found a lantern caught in the reeds this morning. I let it go again."]
+const FAMILY_LINES := [["We're the Marlows, just moved in. Is it always this friendly?", "Have you heard the Marlows' cello? Whoever's playing it is getting better."],
+	["We're new here. We heard a bell from the far side of the pass and came to see.", "The Penhales asked me where the bell came from. I said, sit down, it's a good story."]]
 const FADED_LINES: Array[String] = ["It was a proper town once. Look at that plaster.", "There used to be a market under that roof, you know.", "My shutters fell off in spring. Nobody left to mend them."]
 
 var paths: VillagePaths
@@ -98,10 +105,15 @@ static func market_day(tree: SceneTree) -> bool:
 ## How many there are at midday.
 func size() -> int:
 	if Festival.is_night():
-		return FESTIVE
+		return festive()
 	var m := float(MarketRows.mended())
 	var n := FEW + EACH * m + ((MARKET_FEW + MARKET_EACH * m) if market_day(get_tree()) else 0.0)
-	return roundi(n)
+	return roundi(n + FAMILY * Festival.families)
+
+
+## How many are out on the festival's night.
+func festive() -> int:
+	return (FESTIVE_SMALL if Festival.is_small() else FESTIVE) + roundi(FAMILY * Festival.families)
 
 
 ## The share of them that's out at hour `h`.
@@ -207,6 +219,10 @@ func line_for(p: Townsperson) -> String:
 					pool.append(n[2])
 		if not mended:
 			pool.append_array(FADED_LINES)
+		if Festival.held > 0:
+			pool.append_array(AFTER_LINES)
+		for i in Festival.families:
+			pool.append_array(FAMILY_LINES[i])
 	if Festival.is_on():  # (it's all anyone talks about)
 		pool = Festival.folk_lines()
 	pool.erase(_said_last)
@@ -279,7 +295,7 @@ func _wanted_out() -> int:
 	if forced >= 0:
 		return forced
 	if Festival.is_night():
-		return FESTIVE - _posts().size()
+		return festive() - _posts().size()
 	var h := VillagerDay.hours(DayNight.time)
 	return roundi(maxf(size() - _posts().size(), FEW) * share(h)) if h > 5.0 else 0
 
