@@ -68,7 +68,8 @@ func _run() -> void:
 	_check(_bell.call("line_for", &"smithy").contains("All of her"), "Greta says what's next")
 	for i in 3:
 		await physics_frame
-	_yard()
+	await _yard()
+	_player.process_mode = Node.PROCESS_MODE_INHERIT
 	_village.call("set_tier", &"smithy", 3)
 	_check(_projects.call("get_project", &"bell_cast").is_empty(), "nor without the Crystal Forge")
 	_check((_bell.call("next_text") as String).contains("Crystal Forge"), "and the board says so")
@@ -259,6 +260,8 @@ func _clues() -> void:
 		root.get_node("DayNight").emit_signal("day_broke")
 		if i == 2:
 			_check(_bell.call("clue_level", &"rim") == 1, "after three days every clue is plainer")
+			var page: Array = _bell.call("page")
+			_check((page[0][1] as String).begins_with("Bram: ") and (page[1][1] as String).begins_with("It's at the end"), "signed only by who you asked")
 	var rings: Array = _bell.call("map_rings")
 	_check(rings.size() == 3, "after six there are three rings on the map (%d)" % rings.size())
 	for r: Dictionary in rings:
@@ -268,12 +271,18 @@ func _clues() -> void:
 	_check(_bell.get("days") == 6 and _bell.call("line_for", &"woodcutter") == "", "days and who you've asked are kept")
 
 
-## The three in Greta's yard: on the ground, in nobody's way, telling their story.
+## The three in Greta's yard, also after standing by them a while: on the ground, in nobody's way, telling their story.
 func _yard() -> void:
 	var yard: Dictionary = get_first_node_in_group("bell_quest").call("in_yard")
 	_check(yard.size() == 3, "all three stand in Greta's yard")
+	_player.process_mode = Node.PROCESS_MODE_DISABLED
+	_player.global_position = (yard[&"crown"] as Node3D).global_position + Vector3(3, 1, 0)
+	for i in 150:
+		await physics_frame
+	var land: Object = get_first_node_in_group("terrain").get("data")
 	for id: StringName in yard:
 		var p: Node3D = yard[id]
+		_check(absf(p.global_position.y - float(land.call("get_height", p.global_position))) < 0.05, "the %s stands on the ground" % id)
 		var ball := SphereShape3D.new()
 		ball.radius = 0.5
 		var q := PhysicsShapeQueryParameters3D.new()

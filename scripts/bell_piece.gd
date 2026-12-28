@@ -1,8 +1,7 @@
 class_name BellPiece
 extends StaticBody3D
 ## A piece of the great bell lying where it was left (plans/ending.md; Bell keeps what's found): big
-## old bronze you look at and pick up with E. It
-## rests on whatever ground is under it when you come near (the canyon's can be dug away). The dog
+## old bronze you look at and pick up with E. It rests on whatever ground is under it when you come near (the canyon's can be dug away). The dog
 ## finds it and it glints as a TrophyFind does. The crown has a fallen rock on it, to be broken off first
 ## (pin). One brought home stands on_show in Greta's yard, to look at.
 
@@ -12,7 +11,11 @@ const SETTLE_EVERY := 0.5
 const GLINT_SOUND := preload("res://audio/forge/glint.wav")
 
 const ROCK := "res://scenes/iron_rock.tscn"  # (takes a copper pick)
-const ROCK_OFF := Vector3(1.15, 0.0, 0.2)
+const ROCK_OFF := Vector3(1.12, 0.0, 0.15)  # (on its far side: the loops stick out to -x)
+const ROCK_SIZE := 0.72
+## The bronze's metal, as a share of the picture's: all metal is black in the shade, with nothing to mirror.
+const METAL := 0.45
+const ICE: Array[Vector3] = [Vector3(2.5, 1.15, 6), Vector3(4.4, 0.7, 5), Vector3(0.6, 0.45, 3)]
 
 var piece: StringName
 var on_show := false
@@ -36,6 +39,7 @@ static func make(id: StringName) -> BellPiece:
 	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		box = m.get_aabb()  # (the glb is one mesh at its origin)
 		m.visibility_range_end = 90.0
+		(m.mesh.surface_get_material(0) as BaseMaterial3D).metallic = METAL
 	var shape := CollisionShape3D.new()
 	var solid := BoxShape3D.new()
 	solid.size = box.size.max(Vector3(0.4, 0.3, 0.4))
@@ -49,8 +53,8 @@ static func make(id: StringName) -> BellPiece:
 func glimmer() -> void:
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.82, 0.55)
-	light.light_energy = 0.7
-	light.omni_range = 3.2
+	light.light_energy = 1.6
+	light.omni_range = 3.6
 	light.position = Vector3(-0.5, 1.3, 0.6)
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 25.0
@@ -58,25 +62,26 @@ func glimmer() -> void:
 	add_child(light)
 
 
-## Spikes of ice grown up round it (the Frost Vault's), leaning out.
+## Ice grown up round it (the Frost Vault's): a few clumps of spikes, tall and thin, none alike.
 func ice_over() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
-	for i in 11:
-		var a := TAU * i / 11.0 + rng.randf_range(-0.2, 0.2)
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = rng.randf_range(0.06, 0.13)
-		cone.height = rng.randf_range(0.2, 0.55)
-		cone.radial_segments = 6
-		cone.rings = 1
-		var spike := MeshInstance3D.new()
-		spike.mesh = cone
-		spike.material_override = VeiledHollow.ice_material()
-		var out := Vector3(cos(a), 0.0, sin(a))
-		spike.position = out * rng.randf_range(0.62, 0.74) + Vector3.UP * cone.height * 0.42
-		spike.rotation = Vector3(out.z, 0.0, -out.x) * rng.randf_range(0.15, 0.45)
-		add_child(spike)
+	for clump: Vector3 in ICE:  # (angle, how tall, how many)
+		for i in int(clump.z):
+			var a := clump.x + rng.randf_range(-0.42, 0.42)
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.0
+			cone.height = clump.y * (1.0 if i == 0 else rng.randf_range(0.3, 0.75))
+			cone.bottom_radius = 0.05 + cone.height * 0.09
+			cone.radial_segments = 6
+			cone.rings = 1
+			var spike := MeshInstance3D.new()
+			spike.mesh = cone
+			spike.material_override = VeiledHollow.ice_material()
+			var out := Vector3(cos(a), 0.0, sin(a))
+			spike.position = out * rng.randf_range(0.64, 0.92) + Vector3.UP * cone.height * 0.36
+			spike.rotation = Vector3(out.z, 0.0, -out.x) * rng.randf_range(-0.15, 0.35)
+			add_child(spike)
 
 
 ## In Greta's yard: nothing to find any more, something to look at (and solid).
@@ -84,7 +89,6 @@ func show_off() -> void:
 	on_show = true
 	remove_from_group("trophy_find")
 	collision_layer |= 1
-	set_physics_process(false)
 
 
 ## A fallen rock lies on it till it's broken.
@@ -96,6 +100,7 @@ func pin() -> void:
 	_rock.show_respawn_timer = false
 	_rock.show_respawn_ghost = false
 	_rock.position = ROCK_OFF
+	_rock.scale = Vector3.ONE * ROCK_SIZE
 	add_child(_rock)
 	_rock.depleted.connect(func(_n: ResourceNode) -> void:
 		var rock := _rock
@@ -111,6 +116,8 @@ func pinned() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if on_show:  # (it's solid, and stands where it was put)
+		return
 	_settle_in -= delta
 	if _settle_in > 0.0:
 		return
@@ -120,6 +127,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var from := global_position + Vector3.UP * 0.6
 	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 40.0, 1)
+	if _rock:
+		q.exclude = [_rock.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty() and not hit["collider"] is CharacterBody3D:
 		global_position.y = (hit["position"] as Vector3).y

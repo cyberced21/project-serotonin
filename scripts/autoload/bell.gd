@@ -179,10 +179,15 @@ func clue_level(piece: StringName) -> int:
 	return 1 if days >= PLAINER_DAYS or _asked.has(piece) else 0
 
 
-static func _plainer(piece: StringName) -> String:
+## (Signed by whoever told you; unsigned if it came by itself.)
+func _plainer(piece: StringName) -> String:
 	for k in KNOWS:
 		if k[0] == piece:
-			return k[3]
+			var said: String = k[3]
+			if _asked.has(piece):
+				return said
+			said = said.get_slice(": ", 1)
+			return said.left(1).to_upper() + said.substr(1)
 	return ""
 
 

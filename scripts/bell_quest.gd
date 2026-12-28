@@ -44,6 +44,10 @@ func _sync() -> void:
 				var b := BellPiece.make(id)
 				b.position = at
 				b.rotation.y = float(hash(id) % 628) / 100.0
+				if id == &"crown":  # (its loops towards you as you come in, the rock behind)
+					var cave: Array[Vector4] = QuarryBasin.BASIN_GENERATOR.BASIN_CAVE_FLOOR
+					var on := cave[-1] - cave[-2]
+					b.rotation.y = atan2(-on.z, on.x)
 				add_child(b)
 				_out[id] = b
 				if id != &"clapper":  # (those two lie in caves)

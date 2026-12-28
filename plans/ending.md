@@ -1,6 +1,6 @@
 # The ending: the bell, the festival, Rowan's walk
 
-Status: approved 2026-12-27. **Phases 1 and 2 are built** (branch `old-town`); not played, not seen in the game, not released.
+Status: approved 2026-12-27. **Phases 1 and 2 are built** (branch `old-town`); seen in pictures from the game, not played, not released.
 
 The user's goals: about **20 hours** to the ending; an ending that pays off the work; a world people
 want to stay in and come back to. Order agreed: this plan first, then daily requests from villagers, then
@@ -116,7 +116,8 @@ Each phase is tested and committed on its own. Nothing is merged or released wit
    - **Greta's yard:** found pieces stand along the smithy's wall. Look at one for its bit of the story. Greta has a word at
      one, two and three.
    - **The way in to the Frost Vault** was walked in the test, from the end of the path to the falls, dry all the way.
-   *Left:* a look at it all in the game (dark caves, bronze in shade), and a play.
+   *Seen in the game 2026-12-27* (`tools/bell_shots.gd`), which found pieces floating in the yard, the crown hidden by its rock
+   and the bronze near black in the caves; all fixed. *Left:* a play.
 3. **Casting and hanging.** The scene, the words you pick, the bell in the tower, its sound over the valley.
 4. **Preparations.** The three days, the square changing, the three small jobs.
 5. **The festival night.** Lanterns, music, dancing, the thanks, the speech, the rope, the river.
