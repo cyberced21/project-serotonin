@@ -1,16 +1,22 @@
 class_name BellPiece
 extends StaticBody3D
 ## A piece of the great bell lying where it was left (plans/ending.md; Bell keeps what's found): big
-## old bronze you look at and pick up with E. Stand-in shapes for now (phase 2 has the models). It
+## old bronze you look at and pick up with E. It
 ## rests on whatever ground is under it when you come near (the canyon's can be dug away). The dog
-## finds it and it glints as a TrophyFind does.
+## finds it and it glints as a TrophyFind does. The crown has a fallen rock on it, to be broken off first
+## (pin). One brought home stands on_show in Greta's yard, to look at.
 
-const BRONZE := Color("8a6a35")
+const MODELS := "res://models/bell/%s.glb"  # (tools/blender/great_bell.py)
 const NEAR := 18.0
 const SETTLE_EVERY := 0.5
 const GLINT_SOUND := preload("res://audio/forge/glint.wav")
 
+const ROCK := "res://scenes/iron_rock.tscn"  # (takes a copper pick)
+const ROCK_OFF := Vector3(1.15, 0.0, 0.2)
+
 var piece: StringName
+var on_show := false
+var _rock: ResourceNode
 var _settle_in := 0.0
 var _heard := false
 
@@ -23,50 +29,85 @@ static func make(id: StringName) -> BellPiece:
 	b.add_to_group("trophy_find")
 	b.collision_layer = LookObject.LAYER
 	b.collision_mask = 0
+	var box: AABB
+	var model := (load(MODELS % id) as PackedScene).instantiate() as Node3D
+	model.name = "Model"
+	b.add_child(model)
+	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		box = m.get_aabb()  # (the glb is one mesh at its origin)
+		m.visibility_range_end = 90.0
 	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(1.2, 0.8, 1.2)
-	shape.shape = box
-	shape.position.y = 0.4
+	var solid := BoxShape3D.new()
+	solid.size = box.size.max(Vector3(0.4, 0.3, 0.4))
+	shape.shape = solid
+	shape.position = box.get_center()
 	b.add_child(shape)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = BRONZE
-	mat.metallic = 0.7
-	mat.roughness = 0.45
-	mat.emission_enabled = true  # (a faint glint, so it can be spotted)
-	mat.emission = Color("fff3c4")
-	mat.emission_energy_multiplier = 0.12
-	match id:
-		&"clapper":  # a rod with a ball at its end, on its side
-			var rod := CylinderMesh.new()
-			rod.top_radius = 0.05
-			rod.bottom_radius = 0.07
-			rod.height = 0.9
-			b._part(rod, mat, Vector3(0, 0.14, 0), Vector3(PI / 2, 0, 0.0))
-			var ball := SphereMesh.new()
-			ball.radius = 0.16
-			ball.height = 0.32
-			b._part(ball, mat, Vector3(0, 0.15, 0.45))
-		&"crown":  # a stout loop, standing
-			var loop := TorusMesh.new()
-			loop.inner_radius = 0.17
-			loop.outer_radius = 0.33
-			b._part(loop, mat, Vector3(0, 0.3, 0), Vector3(PI / 2, 0, 0))
-		_:  # the rim: a wide ring, leaning
-			var ring := TorusMesh.new()
-			ring.inner_radius = 0.48
-			ring.outer_radius = 0.64
-			b._part(ring, mat, Vector3(0, 0.2, 0), Vector3(0.25, 0, 0))
 	return b
 
 
-func _part(mesh: Mesh, mat: Material, at: Vector3, turn := Vector3.ZERO) -> void:
-	var m := MeshInstance3D.new()
-	m.mesh = mesh
-	m.material_override = mat
-	m.position = at
-	m.rotation = turn
-	add_child(m)
+## A dim warm light on it, for one lying in the dark of a cave.
+func glimmer() -> void:
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.82, 0.55)
+	light.light_energy = 0.7
+	light.omni_range = 3.2
+	light.position = Vector3(-0.5, 1.3, 0.6)
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 25.0
+	light.distance_fade_length = 8.0
+	add_child(light)
+
+
+## Spikes of ice grown up round it (the Frost Vault's), leaning out.
+func ice_over() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	for i in 11:
+		var a := TAU * i / 11.0 + rng.randf_range(-0.2, 0.2)
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = rng.randf_range(0.06, 0.13)
+		cone.height = rng.randf_range(0.2, 0.55)
+		cone.radial_segments = 6
+		cone.rings = 1
+		var spike := MeshInstance3D.new()
+		spike.mesh = cone
+		spike.material_override = VeiledHollow.ice_material()
+		var out := Vector3(cos(a), 0.0, sin(a))
+		spike.position = out * rng.randf_range(0.62, 0.74) + Vector3.UP * cone.height * 0.42
+		spike.rotation = Vector3(out.z, 0.0, -out.x) * rng.randf_range(0.15, 0.45)
+		add_child(spike)
+
+
+## In Greta's yard: nothing to find any more, something to look at (and solid).
+func show_off() -> void:
+	on_show = true
+	remove_from_group("trophy_find")
+	collision_layer |= 1
+	set_physics_process(false)
+
+
+## A fallen rock lies on it till it's broken.
+func pin() -> void:
+	_rock = (load(ROCK) as PackedScene).instantiate() as ResourceNode
+	_rock.save_id = &"bell_crown_rock"
+	_rock.required_level = 1  # (the pick decides, not your mining)
+	_rock.name = "BellCrownRock"
+	_rock.show_respawn_timer = false
+	_rock.show_respawn_ghost = false
+	_rock.position = ROCK_OFF
+	add_child(_rock)
+	_rock.depleted.connect(func(_n: ResourceNode) -> void:
+		var rock := _rock
+		_rock = null
+		Bell.free_crown()
+		get_tree().create_timer(4.0).timeout.connect(func() -> void:  # (once its rubble has settled)
+			if is_instance_valid(rock):
+				rock.queue_free()))
+
+
+func pinned() -> bool:
+	return _rock != null
 
 
 func _physics_process(delta: float) -> void:
@@ -95,13 +136,22 @@ func _physics_process(delta: float) -> void:
 
 func prompt() -> String:
 	var n := Bell.piece_name(piece)
+	if on_show:
+		return "E  Look at %s" % (n.left(1).to_lower() + n.substr(1))
+	if pinned():
+		return "%s, held fast under a fallen rock" % n
 	return "E  Pick up %s of the great bell" % (n.left(1).to_lower() + n.substr(1))
 
 
 func interact() -> void:
+	if on_show:
+		Villager.speech(self, Bell.story(piece))
+		return
+	if pinned():
+		return
 	var scene := get_tree().current_scene
 	PopupText.spawn(scene, global_position + Vector3.UP * 1.2, "%s of the great bell!" % Bell.piece_name(piece), Trophies.FOUND_COLOR, 12)
-	PopupText.spawn(scene, global_position + Vector3.UP * 0.9, "What it tells is on the noticeboard", Trophies.FOUND_COLOR, 8, 0.5)
+	PopupText.spawn(scene, global_position + Vector3.UP * 0.9, "Off to Greta's yard with it", Trophies.FOUND_COLOR, 8, 0.5)
 	Music.play_cue(&"discovery")
 	Bell.find(piece)  # (BellQuest takes it away)
 

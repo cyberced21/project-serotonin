@@ -19,18 +19,42 @@ const FORGE_TIER := 4
 
 ## The pieces: [id, name, the clue on the board's page, what it tells once found].
 const PIECES := [
-	[&"clapper", "The clapper", "Bram's grandfather swore he heard it ring in the Pinewood, one windy night. There's a glade at the forest's heart, he said. Follow the little stream up.",
-			"Found in the glade. The last to leave carried it as far as the spring, and set it down where someone might come looking."],
-	[&"crown", "The crown", "The loop she hung by went to the canyon with the last miners. Edda has an old page of theirs: \"left her under the middle mesa, dry and safe\".",
+	[&"clapper", "The clapper", "An old woodcutters' tale has it ringing in the Pinewood, one windy night, with nobody there to ring it.",
+			"Found in the glade at the Pinewood's heart. The last to leave carried it as far as the spring, and set it down where someone might come looking."],
+	[&"crown", "The crown", "The loops she hung by went off to the canyon with the last miners. An old page of theirs says: \"left her in the dry, under the middle mesa\".",
 			"Found under the mesa. When the road over the pass closed, the miners were paid in bronze. They couldn't bring themselves to melt it."],
-	[&"rim", "The rim", "The biggest piece, with the maker's words round it. Ollie says something bronze shines in the ice behind the falls, past where anyone digs.",
+	[&"rim", "The rim", "The biggest piece, with the maker's words round it. Something bronze is said to shine in the ice, up where Frostveil falls.",
 			"Found in the ice. \"I call them home\", say the maker's words. Nobody broke her in anger: she cracked in the cold, the winter nobody was left to ring her."],
 ]
+## Who knows more of each: [piece, their building, what they say the first time you ask, and the
+## plainer clue the board has from then on (or after PLAINER_DAYS)].
+const KNOWS := [
+	[&"clapper", &"woodcutter", "The bell's clapper? My grandfather heard it, he swore. There's a glade right at the Pinewood's heart, by a spring. No path goes there. Find the little stream and follow it up.",
+			"Bram: there's a glade at the forest's heart, by a spring. No path goes there. Follow the little stream up to it."],
+	[&"crown", &"prospector_cottage", "The bell's crown! It's in the cave under the middle mesa, at the very end. Part of the roof has come down on it since. Bring a copper pickaxe, or better, and break the rock off it.",
+			"Edda: it's at the end of the cave under the middle mesa, with a fallen rock on it. A copper pickaxe will break it."],
+	[&"rim", &"fisher", "Bronze, behind the falls. I've seen it wink when the light's right. You can walk in behind the water, along the wet ledge. It's deep in, though, past two walls of ice, and the second wants an iron pickaxe.",
+			"Ollie: walk in behind Frostveil's falls, along the wet ledge. It's in the last chamber, past two walls of ice. The second wants an iron pickaxe."],
+]
+## Days with the page up till a clue gets plainer by itself, and till the map has a ring round the place.
+const PLAINER_DAYS := 3
+const MAP_DAYS := 6
+const RING := 45.0  # (m)
 const TOLD := "See the clock tower? Look up: an empty belfry. We had a bell you could hear at the pass, traveller. She's in pieces now, and the pieces are goodness knows where. I've pinned what we know to the noticeboard."
+## Greta, the first time you come by with one, two and all three in her yard.
+const GRETA := ["That's bell bronze. The town's bell! Leave it by my wall, I'll keep the rain off it. Bring me the rest and we'll see.",
+		"Two of three. I've been tapping them when nobody's looking. She still has a voice in there.",
+		"All of her. I can cast her whole again, but not in this fire. It wants a Crystal Forge, and good new metal to go with the old."]
 
 var _found: Dictionary[StringName, bool] = {}
 ## The mayor has spoken of it.
 var told := false
+## Who you've asked about their piece (by piece), and days the page has been up.
+var _asked: Dictionary[StringName, bool] = {}
+var days := 0
+## The rock's off the crown (it lies free to pick up).
+var crown_free := false
+var _greta := 0  # how many pieces she's had her say about
 
 
 func _ready() -> void:
@@ -38,6 +62,7 @@ func _ready() -> void:
 	changed.connect(Projects.changed.emit)  # (the casting goes up on the board)
 	Projects.changed.connect(_on_projects)
 	Village.tier_changed.connect(func(_id: StringName, _t: int) -> void: changed.emit())
+	DayNight.day_broke.connect(_on_day)
 
 
 ## This map has the clock tower, and so a bell to find.
@@ -84,6 +109,14 @@ static func piece_name(id: StringName) -> String:
 	return ""
 
 
+## What a piece tells, once found.
+static func story(id: StringName) -> String:
+	for p in PIECES:
+		if p[0] == id:
+			return p[3]
+	return ""
+
+
 ## A bell project's need (Projects).
 func need_met(need: StringName) -> bool:
 	match need:
@@ -99,7 +132,7 @@ func page() -> Array[Array]:
 	var out: Array[Array] = []
 	for p in PIECES:
 		var got := _found.has(p[0])
-		out.append([p[1], p[3] if got else p[2], got])
+		out.append([p[1], p[3] if got else (_plainer(p[0]) if clue_level(p[0]) > 0 else p[2]), got])
 	return out
 
 
@@ -117,11 +150,69 @@ func next_text() -> String:
 
 ## What `building`'s villager has to say about it now, once ("" for nothing).
 func line_for(building: StringName) -> String:
-	if building != Village.TOWN_HALL or told or is_hung() or not is_open() or Village.tier(Village.TOWN_HALL) < FROM_HALL:
+	if is_hung() or not is_open():
 		return ""
-	told = true
+	if building == Village.TOWN_HALL and not told and Village.tier(Village.TOWN_HALL) >= FROM_HALL:
+		told = true
+		SaveGame.mark_dirty()
+		return TOLD
+	if building == FORGE and _found.size() > _greta and not is_cast():
+		_greta = _found.size()
+		SaveGame.mark_dirty()
+		if _greta == PIECES.size() and Village.tier(FORGE) >= FORGE_TIER:
+			return "All of her, and a fire that can melt her. Say the word on the noticeboard, and bring the new metal."
+		return GRETA[_greta - 1]
+	for k in KNOWS:
+		if k[1] == building and not _found.has(k[0]) and not _asked.has(k[0]):
+			_asked[k[0]] = true
+			SaveGame.mark_dirty()
+			changed.emit()
+			return k[2]
+	return ""
+
+
+## How plain a piece's clue is: 0 as first pinned up, 1 what the one who knows says of it (asked, or
+## after a few days), 2 with a ring on the map as well.
+func clue_level(piece: StringName) -> int:
+	if days >= MAP_DAYS:
+		return 2
+	return 1 if days >= PLAINER_DAYS or _asked.has(piece) else 0
+
+
+static func _plainer(piece: StringName) -> String:
+	for k in KNOWS:
+		if k[0] == piece:
+			return k[3]
+	return ""
+
+
+## Rings for the map round the pieces still out, once their clues are that plain: {pos, radius}. The
+## piece is somewhere in the ring, not at its middle.
+func map_rings() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var quest := get_tree().get_first_node_in_group("bell_quest") as BellQuest
+	if quest == null or not is_open():
+		return out
+	for p in PIECES:
+		if not _found.has(p[0]) and clue_level(p[0]) >= 2:
+			var at := quest.place_of(p[0])
+			if at.is_finite():
+				var off := Vector2.from_angle(float(hash(p[0]) % 628) / 100.0) * RING * 0.45
+				out.append({"pos": Vector2(at.x, at.z) + off, "radius": RING})
+	return out
+
+
+func _on_day() -> void:
+	if is_open() and _found.size() < PIECES.size():
+		days += 1
+		SaveGame.mark_dirty()
+		changed.emit()
+
+
+func free_crown() -> void:
+	crown_free = true
 	SaveGame.mark_dirty()
-	return TOLD
+	changed.emit()
 
 
 var _was := [false, false]
@@ -136,7 +227,9 @@ func _on_projects() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"found": _found.keys().map(func(id: StringName) -> String: return String(id)), "told": told}
+	return {"found": _found.keys().map(func(id: StringName) -> String: return String(id)), "told": told,
+			"asked": _asked.keys().map(func(id: StringName) -> String: return String(id)), "days": days,
+			"crown_free": crown_free, "greta": _greta}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -144,4 +237,10 @@ func from_dict(d: Dictionary) -> void:
 	for id in d.get("found", []):
 		_found[StringName(id)] = true
 	told = bool(d.get("told", false))
+	_asked.clear()
+	for id in d.get("asked", []):
+		_asked[StringName(id)] = true
+	days = int(d.get("days", 0))
+	crown_free = bool(d.get("crown_free", false))
+	_greta = int(d.get("greta", 0))
 	changed.emit()

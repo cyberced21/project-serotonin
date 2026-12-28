@@ -112,6 +112,13 @@ func _draw_ink() -> void:
 			if _visible_px(px, dot):
 				_ink.draw_circle(px, dot + 1.0, INK)
 				_ink.draw_circle(px, dot, v[1])
+	for ring in Bell.map_rings():  # (a piece of the great bell is somewhere in it: plans/ending.md)
+		var px := world_to_px(ring["pos"])
+		var r: float = ring["radius"] / metres_per_px
+		if _visible_px(px, r if circular else 0.0):
+			for i in 14:
+				_ink.draw_arc(px, r, TAU * i / 14.0, TAU * (i + 0.6) / 14.0, 5, INK, 2.0, true)
+			_draw_label("?", px, label_size + 6)
 	var player := tree.get_first_node_in_group("player") as Node3D
 	var me := world_to_px(Vector2(player.global_position.x, player.global_position.z)) if player else Vector2.INF
 	# the biomes' names, each moved a line up or down if it would cover another or you, else left out

@@ -4,11 +4,20 @@ extends SceneTree
 ##   - nothing on the board, and an empty belfry, till the town hall is mended; then its page
 ##   - the mayor tells of it once
 ##   - each piece lies on the ground at its place with room to stand by it, and E picks it up
+##   - the clues get plainer: by asking the one who knows, or by themselves, at last with a ring on the map
+##   - the crown's rock takes a copper pick; found pieces stand in Greta's yard, clear of everything
+##   - from the path to the falls you walk in behind the water and on to the rim, once the ice is dug
 ##   - the casting waits for all three and the Crystal Forge, the hanging for the casting
 ##   - hung, the bell is in the tower
 ##   - a save made at every step loads back to that step, and so does the world itself
 ##   godot --headless --fixed-fps 60 --path . -s res://tools/test_bell.gd -- --map=valley --save-root=user://tmp
 ## (No game class names: an -s script compiles before the autoloads exist.)
+
+## The end of the path to the falls, round the pool's shore, over the stones, along the wet ledge and
+## through the three chambers.
+const WAY_IN: Array = [Vector2(52.2, -130.1), Vector2(54, -135), Vector2(54.5, -141), Vector2(54.5, -148), Vector2(51, -152.5), Vector2(46.2, -154.5), Vector2(42.2, -152.8), Vector2(41, -150.7),
+		Vector2(40.45, -148.5), Vector2(40, -146.5), Vector2(38.8, -145.7), Vector2(37, -144.5), Vector2(30.2, -144.6),
+		Vector2(25.7, -144.6), Vector2(20.6, -144.9), Vector2(16.6, -143.8), Vector2(11.2, -143.1), Vector2(5.6, -142.7), Vector2(0.8, -142.0)]
 
 var _fails := 0
 var _bell: Node
@@ -44,6 +53,8 @@ func _run() -> void:
 	_check(_bell.call("line_for", &"town_hall") == "", "and not again after loading")
 	_board(3, 0)
 
+	_clues()
+
 	# the forge first: it isn't enough without the pieces
 	_village.call("set_tier", &"smithy", 4)
 	for item in [&"ore", &"gold", &"crystal", &"coal", &"oak", &"iron"]:
@@ -54,6 +65,10 @@ func _run() -> void:
 		await _pick(id)
 		n += 1
 		_step("%d found" % n, true, n, false, false)
+	_check(_bell.call("line_for", &"smithy").contains("All of her"), "Greta says what's next")
+	for i in 3:
+		await physics_frame
+	_yard()
 	_village.call("set_tier", &"smithy", 3)
 	_check(_projects.call("get_project", &"bell_cast").is_empty(), "nor without the Crystal Forge")
 	_check((_bell.call("next_text") as String).contains("Crystal Forge"), "and the board says so")
@@ -70,6 +85,8 @@ func _run() -> void:
 	_check(not _projects.call("pay", &"bell_hang"), "no hanging before it's cast")
 	_board(3, 1)
 	_check(_projects.call("pay", &"bell_cast"), "cast")
+	await process_frame
+	_check((get_first_node_in_group("bell_quest").call("in_yard") as Dictionary).is_empty(), "the pieces are gone from the yard")
 	_step("cast", true, 3, true, false)
 	_board(3, 1)
 	_check(_projects.call("pay", &"bell_hang"), "hung")
@@ -149,6 +166,10 @@ func _pick(id: StringName) -> void:
 				break
 	print("  (%d ms for its ground)" % (Time.get_ticks_msec() - t0))
 	_player.process_mode = Node.PROCESS_MODE_INHERIT
+	if id == &"crown":
+		await _free_crown(p)
+	if id == &"rim":
+		await _walk_in(p)
 	_check(absf(gap) < 0.1, "the %s lies on the ground (%.2f m off) at %s" % [id, gap, p.global_position])
 	var ball := SphereShape3D.new()
 	ball.radius = 0.35
@@ -169,6 +190,100 @@ func _pick(id: StringName) -> void:
 	p.call("interact")
 	await process_frame
 	_check(not _pieces().has(id), "the %s is picked up" % id)
+
+
+## Rock off the crown: not with a stone pick.
+func _free_crown(p: Node3D) -> void:
+	_check(p.call("pinned") and (p.call("prompt") as String).contains("rock"), "a rock lies on the crown")
+	p.call("interact")
+	_check(not _bell.call("has_piece", &"crown"), "it can't be pulled out from under it")
+	var rock: Node3D = p.get("_rock")
+	var tools := root.get_node("Tools")
+	var info_script: GDScript = load("res://scripts/hit_info.gd")
+	var had: int = tools.call("tier", &"pickaxe")
+	for tier in [0, 1]:
+		tools.call("set_tier", &"pickaxe", tier)
+		for i in 14:
+			if not p.call("pinned"):
+				break
+			var at := rock.global_position + Vector3(1.0, 0.8, 0)
+			rock.call("hit", info_script.new(at, Vector3.LEFT, _player, at + Vector3.RIGHT * 1.4))
+			for f in 30:
+				await physics_frame
+		_check(p.call("pinned") == (tier == 0), "a stone pick bounces off it" if tier == 0 else "a copper pick breaks it")
+	tools.call("set_tier", &"pickaxe", had)
+	_round_trip("the crown freed")
+	_check(_bell.get("crown_free"), "freed for good")
+
+
+## On foot from the end of the path to the falls to the rim, the two walls of ice dug through.
+func _walk_in(p: Node3D) -> void:
+	var cave: Node = get_first_node_in_group("veiled_hollow")
+	for t: int in cave.call("plug_tunnels"):
+		var plug: Node = cave.call("plug", t)
+		plug.call("dig_layers", int(plug.get("give_way_at")))
+	for i in 30:
+		await physics_frame
+	var pts := WAY_IN + [Vector2(p.global_position.x + 1.0, p.global_position.z)]
+	var ground: float = get_first_node_in_group("terrain").get("data").call("get_height", Vector3(pts[0].x, 0, pts[0].y))
+	_player.call("teleport", Vector3(pts[0].x, ground + 0.3, pts[0].y), Vector3(pts[1].x, ground + 1.5, pts[1].y))
+	var k := 1
+	var swam := false
+	Input.action_press("move_up")
+	for i in 60 * 60:
+		var d: Vector2 = pts[k] - Vector2(_player.global_position.x, _player.global_position.z)
+		if d.length() < 0.9:
+			k += 1
+			if k == pts.size():
+				break
+			continue
+		_player.rotation.y = atan2(-d.x, -d.y)
+		if _player.get("swimming") and not swam:
+			swam = true
+			print("  swimming at %s, heading for point %d" % [_player.global_position, k])
+		await physics_frame
+	Input.action_release("move_up")
+	_check(k == pts.size(), "walked in to the rim (point %d of %d, at %s)" % [k, pts.size(), _player.global_position])
+	_check(not swam, "without swimming")
+
+
+## The clues: as pinned up, then asked about, then plainer by themselves, then rings on the map.
+func _clues() -> void:
+	var before: Array = _bell.call("page")
+	_check(_bell.call("clue_level", &"clapper") == 0, "clues start vague")
+	_check((_bell.call("line_for", &"woodcutter") as String).contains("stream"), "Bram knows of the glade")
+	_check(_bell.call("line_for", &"woodcutter") == "", "and says so once")
+	_check(_bell.call("page")[0][1] != before[0][1] and _bell.call("page")[1][1] == before[1][1], "his word goes up on the board, the others' clues stay")
+	_check((_bell.call("map_rings") as Array).is_empty(), "no rings on the map yet")
+	for i in 6:
+		root.get_node("DayNight").emit_signal("day_broke")
+		if i == 2:
+			_check(_bell.call("clue_level", &"rim") == 1, "after three days every clue is plainer")
+	var rings: Array = _bell.call("map_rings")
+	_check(rings.size() == 3, "after six there are three rings on the map (%d)" % rings.size())
+	for r: Dictionary in rings:
+		var inside := _pieces().values().any(func(p: Node3D) -> bool: return Vector2(p.global_position.x, p.global_position.z).distance_to(r["pos"]) < r["radius"])
+		_check(inside, "a piece is in the ring at %s" % r["pos"])
+	_round_trip("the clues")
+	_check(_bell.get("days") == 6 and _bell.call("line_for", &"woodcutter") == "", "days and who you've asked are kept")
+
+
+## The three in Greta's yard: on the ground, in nobody's way, telling their story.
+func _yard() -> void:
+	var yard: Dictionary = get_first_node_in_group("bell_quest").call("in_yard")
+	_check(yard.size() == 3, "all three stand in Greta's yard")
+	for id: StringName in yard:
+		var p: Node3D = yard[id]
+		var ball := SphereShape3D.new()
+		ball.radius = 0.5
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = ball
+		q.collision_mask = 1
+		q.exclude = [(p as CollisionObject3D).get_rid()]
+		q.transform.origin = p.global_position + Vector3.UP * 0.7
+		var over := p.get_world_3d().direct_space_state.intersect_shape(q).map(func(h: Dictionary) -> String: return String((h["collider"] as Node).get_path()))
+		_check(over.is_empty(), "the %s stands clear at %s %s" % [id, p.global_position, over])
+		_check((p.call("prompt") as String).contains("Look at"), p.call("prompt"))
 
 
 ## The board opened at the bell's page: `notes` pieces, `payable` projects.

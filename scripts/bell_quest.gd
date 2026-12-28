@@ -3,13 +3,18 @@ extends Node3D
 ## The great bell out in the world (plans/ending.md): puts out the pieces not found yet, each where
 ## it was left: the clapper in the haven's glade, the crown at the end of the cave under the
 ## canyon's middle mesa, the rim at the back of the Frost Vault. Made by VillageDecor on old-town
-## maps; Bell keeps the state.
+## maps; Bell keeps the state. The ones found stand along the smithy's wall in Greta's yard till they're
+## melted down.
 
 ## The clapper in the haven's frame: in front of the mossy ruin.
 const CLAPPER_AT := Vector3(-6.5, 0.0, 0.8)
 ## The rim, from the middle of the Frost Vault: before its far wall.
 const RIM_AT := Vector2(-3.2, 0.6)
 
+## Where each stands by the smithy (its frame), and its turn.
+const YARD := {&"rim": [Vector3(6.0, 0.0, -5.6), 0.4], &"crown": [Vector3(5.9, 0.0, -4.0), 1.9], &"clapper": [Vector3(5.8, 0.0, -2.7), 0.1]}
+
+var _yard: Dictionary[StringName, BellPiece] = {}
 var _out: Dictionary[StringName, BellPiece] = {}
 
 
@@ -41,6 +46,45 @@ func _sync() -> void:
 				b.rotation.y = float(hash(id) % 628) / 100.0
 				add_child(b)
 				_out[id] = b
+				if id != &"clapper":  # (those two lie in caves)
+					b.glimmer()
+				if id == &"rim":
+					b.ice_over()
+				if id == &"crown" and not Bell.crown_free:
+					b.pin()
+		_sync_yard(id)
+
+
+func _sync_yard(id: StringName) -> void:
+	var wanted := Bell.has_piece(id) and not Bell.is_cast()
+	if wanted == _yard.has(id):
+		return
+	if not wanted:
+		_yard[id].queue_free()
+		_yard.erase(id)
+		return
+	for b: Node3D in get_tree().get_nodes_in_group("building"):
+		if b.get("def") != null and (b.get("def") as BuildingDef).id == Bell.FORGE:
+			var at := b.global_transform * (YARD[id][0] as Vector3)
+			var p := BellPiece.make(id)
+			p.name = "Yard_%s" % id
+			p.show_off()
+			p.position = _on_land(at)
+			p.rotation.y = b.global_rotation.y + float(YARD[id][1])
+			add_child(p)
+			_yard[id] = p
+			return
+
+
+## The ones in Greta's yard, by id.
+func in_yard() -> Dictionary[StringName, BellPiece]:
+	return _yard
+
+
+func _on_land(at: Vector3) -> Vector3:
+	var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
+	var h: float = terrain.data.get_height(at) if terrain and terrain.data else NAN
+	return Vector3(at.x, h if not is_nan(h) else at.y, at.z)
 
 
 ## Where a piece lies, in the world (INF where this map hasn't the place).
@@ -49,10 +93,7 @@ func place_of(id: StringName) -> Vector3:
 		&"clapper":
 			for k in get_tree().get_nodes_in_group("keep_clear"):
 				if k is Haven:
-					var at: Vector3 = (k as Haven).global_transform * CLAPPER_AT
-					var terrain := get_tree().get_first_node_in_group("terrain") as Terrain3D
-					var h: float = terrain.data.get_height(at) if terrain and terrain.data else NAN
-					return Vector3(at.x, h if not is_nan(h) else at.y, at.z)
+					return _on_land((k as Haven).global_transform * CLAPPER_AT)
 		&"crown":
 			if QuarryBasin.live != null:
 				var c: Vector4 = QuarryBasin.BASIN_GENERATOR.BASIN_CAVE_FLOOR[-1]

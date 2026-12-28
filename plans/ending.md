@@ -1,6 +1,6 @@
 # The ending: the bell, the festival, Rowan's walk
 
-Status: approved 2026-12-27. **Phase 1 is built** (branch `old-town`), in plain shapes; not played, not released.
+Status: approved 2026-12-27. **Phases 1 and 2 are built** (branch `old-town`); not played, not seen in the game, not released.
 
 The user's goals: about **20 hours** to the ending; an ending that pays off the work; a world people
 want to stay in and come back to. Order agreed: this plan first, then daily requests from villagers, then
@@ -106,6 +106,17 @@ Each phase is tested and committed on its own. Nothing is merged or released wit
 2. **The three pieces.** Their models, places, clues, lines and the show at Greta's yard. The haven gives something
    to find; the canyon's cave and the Frost Vault each get a spot worth the walk.
    *Done when* each can be reached on foot with only the tools it asks for.
+   *Built 2026-12-27.* The look was picked on a page (https://claude.ai/artifact/DyQcMvynKFVhFstgM9YvRM): the church
+   bell's shape (A) with the harvest bell's wheat (B). `tools/blender/great_bell.py` makes the three pieces
+   (`models/bell/`, 4,000 to 26,000 triangles, one 1k texture set each) and will make the new bell in phase 3.
+   - **Places:** the clapper by the ruin in the glade; the crown at the end of the canyon's cave, held under a fallen rock
+     that takes a copper pickaxe; the rim among ice spikes in the Frost Vault. The two in caves have a dim light.
+   - **Clues:** vague at first. Bram, Edda and Ollie each tell more when asked, and their word goes up on the board. After
+     3 days all the clues are plainer by themselves; after 6 the map has a dashed ring round each piece still out.
+   - **Greta's yard:** found pieces stand along the smithy's wall. Look at one for its bit of the story. Greta has a word at
+     one, two and three.
+   - **The way in to the Frost Vault** was walked in the test, from the end of the path to the falls, dry all the way.
+   *Left:* a look at it all in the game (dark caves, bronze in shade), and a play.
 3. **Casting and hanging.** The scene, the words you pick, the bell in the tower, its sound over the valley.
 4. **Preparations.** The three days, the square changing, the three small jobs.
 5. **The festival night.** Lanterns, music, dancing, the thanks, the speech, the rope, the river.
