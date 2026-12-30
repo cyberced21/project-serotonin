@@ -1,8 +1,9 @@
 class_name ResourceStrip
 extends Control
 ## The HUD's calm resource corner (plans/satchel.md), top-left. Nothing sits there by default:
-##   pins: up to Satchel.MAX_PINS items that stay: the tracked project's needs ("12 / 40", gold
-##     once you have enough) and whatever you pinned from the satchel (just the count);
+##   the tracked project (the noticeboard's Track), on a card: what it is, what it's for, and its
+##     needs by name ("12 / 40  Oak logs", gold once you have enough), then where to pay for it;
+##   pins: whatever you pinned from the satchel (just the count; Satchel.MAX_PINS with the needs);
 ##   pickup toasts: under the pins, "+3 Pine logs" slides in when you gather something, keeps
 ##     adding up while you go on gathering it, and fades a few seconds after the last one.
 
@@ -17,6 +18,12 @@ const MAX_TOASTS := 4
 ## A pinned need met: the count turns this colour.
 const MET := Color("ffd27a")
 
+## The tracked project's card is this wide (its words wrap).
+const CARD_WIDTH := 300.0
+
+var _quest: PanelContainer
+var _quest_col: VBoxContainer
+var _needs: VBoxContainer
 var _pins: VBoxContainer
 var _toasts: VBoxContainer
 ## item -> its toast: {row, label, amount, tween}
@@ -32,6 +39,18 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 10)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
+	_quest = PanelContainer.new()
+	_quest.add_theme_stylebox_override("panel", MenuUI.box(Color(MenuUI.BG, 0.62), 12.0))
+	_quest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quest.visible = false
+	column.add_child(_quest)
+	_quest_col = VBoxContainer.new()
+	_quest_col.add_theme_constant_override("separation", 4)
+	_quest_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quest.add_child(_quest_col)
+	_needs = VBoxContainer.new()
+	_needs.add_theme_constant_override("separation", 0)
+	_needs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pins = VBoxContainer.new()
 	_pins.add_theme_constant_override("separation", 4)
 	column.add_child(_pins)
@@ -47,20 +66,59 @@ func _ready() -> void:
 
 ## Rebuilds the pinned rows (cheap: five at most).
 func refresh_pins() -> void:
-	for c in _pins.get_children():
-		c.queue_free()
+	for holder in [_pins, _needs]:
+		for c in holder.get_children():
+			holder.remove_child(c)
+			c.queue_free()
+	_show_quest()
 	for pin in Satchel.pins():
 		var item: StringName = pin["item"]
 		var need: int = pin["need"]
 		var have := Inventory.count(item)
-		var text := str(have) if need <= 0 else "%d / %d" % [have, need]
+		var text := str(have) if need <= 0 else "%d / %d  %s" % [have, need, Items.display_name(item)]
 		var row := _row(item, text, MET if need > 0 and have >= need else Color.WHITE)
 		row.set_meta("item", item)
-		_pins.add_child(row)
+		(_needs if need > 0 else _pins).add_child(row)
 
 
 func pin_count() -> int:
-	return _pins.get_child_count()
+	return _needs.get_child_count() + _pins.get_child_count()
+
+
+## The tracked project's card: its title, what it's for, its needs (refresh_pins fills them), and
+## what to do next.
+func _show_quest() -> void:
+	for c in _quest_col.get_children():
+		_quest_col.remove_child(c)
+		if c != _needs:
+			c.queue_free()
+	var cost := Satchel.tracked_cost()
+	_quest.visible = not cost.is_empty()
+	if cost.is_empty():
+		return
+	var p := Projects.get_project(Satchel.tracked)
+	_quest_col.add_child(_words("From the noticeboard", 13, MenuUI.DIM))
+	_quest_col.add_child(_words(p["title"], 20, MET))
+	_quest_col.add_child(_words(p["blurb"], 14, Color(1, 1, 1, 0.8)))
+	_quest_col.add_child(_needs)
+	var ready := cost.keys().all(func(item: Variant) -> bool: return Inventory.count(StringName(item)) >= int(cost[item]))
+	_quest_col.add_child(_words("You have it all: pay for it at the noticeboard." if ready else "Gather these, then pay at the noticeboard.",
+			14, MenuUI.GOOD if ready else MenuUI.DIM))
+
+
+func _words(text: String, font_size: int, colour: Color) -> Label:
+	var l := MenuUI.label(text, font_size, colour)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(CARD_WIDTH, 0)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## The card's words, top to bottom (for tests; "" with nothing tracked).
+func quest_text() -> String:
+	if not _quest.visible:
+		return ""
+	return "\n".join(_quest.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
 
 
 ## The live toasts' texts, oldest first (for tests).
@@ -102,7 +160,7 @@ func _label(text: String, colour: Color) -> Label:
 func _on_changed(item: StringName, count: int) -> void:
 	var delta: int = count - _counts.get(item, 0)
 	_counts[item] = count
-	for row in _pins.get_children():
+	for row in _pins.get_children() + _needs.get_children():
 		if row.get_meta("item", &"") == item:
 			refresh_pins()
 			break

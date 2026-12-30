@@ -115,10 +115,12 @@ func _run() -> void:
 	# Vein sense: the veins near you show
 	_talent(&"vein_sense")
 	var iron := _vein_middle(6)
+	player.process_mode = Node.PROCESS_MODE_DISABLED  # (it may be solid there: you'd be put straight back)
 	player.call("teleport", iron + Vector3(0, 3, 0))
 	await _settle(40)
 	var lines: Node3D = hill.get("_vein_lines")
 	_check(lines != null and lines.visible, "Vein sense: the veins near you show through the rock")
+	player.process_mode = Node.PROCESS_MODE_INHERIT
 
 	# Gem eye: glints on some clusters, and a pry on one finds a gem
 	_talent(&"gem_eye")

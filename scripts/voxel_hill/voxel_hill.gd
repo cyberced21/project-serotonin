@@ -48,6 +48,8 @@ const FIRST_ORE := 4
 const FRESH := 16
 ## The ore ring: a strike within this far (m) of a vein rings brighter, louder the nearer it is.
 const ORE_RING := 2.5
+## The same ore this near (m) to where it was heard is the same vein: it doesn't chime again.
+const SAME_VEIN := 12.0
 ## Careful digging (hold R): a flat-faced block this wide and tall (m), CAREFUL_DEEP deep, snapped to
 ## a CAREFUL_GRID grid along the way you're digging, so tunnels come out straight and square.
 const CAREFUL_SIZE := 1.0
@@ -103,6 +105,9 @@ var drops: Dictionary[StringName, int] = {}  # everything dug out, by item (test
 ## The last strike's ore ring: 0 none, up to 1 right beside a vein; and its ore index.
 var last_ring := 0.0
 var last_ring_ore := -1
+## Whether the last strike chimed, and where veins have been heard (x, y, z, ore) since you came.
+var last_chimed := false
+var _heard: Array[Vector4] = []
 var last_careful := false
 var folder := ""
 var lamps: Array[Node3D] = []
@@ -944,13 +949,15 @@ func _xp_tally(at: Vector3, gained: int) -> void:
 
 
 ## The ore ring (plans/voxel-world.md §2.1, "hearing the vein"): rock struck near a vein rings a
-## little brighter, the vein's own ore sound under the pick, louder and higher the nearer it is.
-## Struck ore itself rings too, at its fullest.
+## little brighter, the ore's own pitch, louder and higher the nearer it is. Once for each vein, as you
+## come on it, then it's quiet (on every swing it was unbearable: playtest, 2026-12-30); struck ore
+## itself, which you can see, never. Settings has it off altogether ("Ore chime").
 func _ring(at: Vector3, layer: int) -> void:
 	var near: Vector2 = _gen.call("nearest_vein", at)
 	var d := maxf(near.x, 0.0)
 	last_ring = 0.0
 	last_ring_ore = -1
+	last_chimed = false
 	if layer >= FIRST_ORE:
 		near = Vector2(0.0, layer)
 		d = 0.0
@@ -959,9 +966,17 @@ func _ring(at: Vector3, layer: int) -> void:
 		return
 	last_ring = 1.0 - d / reach
 	last_ring_ore = int(near.y)
+	var known := _heard.any(func(h: Vector4) -> bool:
+		return int(h.w) == last_ring_ore and Vector3(h.x, h.y, h.z).distance_to(at) < SAME_VEIN)
+	if known:
+		return
+	_heard.append(Vector4(at.x, at.y, at.z, last_ring_ore))  # (struck ore too: you've found it)
+	if layer >= FIRST_ORE or not Settings.ore_chime():
+		return
+	last_chimed = true
 	# a chime on top of the pick (audio/mining/vein): not a second pick hit, which sounded like
 	# someone digging under you; the ore's own pitch, higher the nearer
-	Sfx.play_at(VEIN_CHIME, at, ore_pitch(last_ring_ore) * (1.0 + last_ring * 0.15), lerpf(-16.0, -4.0, last_ring))
+	Sfx.play_at(VEIN_CHIME, at, ore_pitch(last_ring_ore) * (1.0 + last_ring * 0.15), lerpf(-18.0, -9.0, last_ring))
 
 
 ## Each ore's pitch for its chime and hum: coal lowest, crystal highest.
@@ -1684,7 +1699,7 @@ func _sense_veins(delta: float) -> void:
 			best_ore = int(v[3])
 		if d < SENSE_SHOW:
 			near.append(v)
-	_hum_follow(best < SENSE_HUM and best_ore >= FIRST_ORE, to_global(best_at), best_ore,
+	_hum_follow(Settings.ore_chime() and best < SENSE_HUM and best_ore >= FIRST_ORE, to_global(best_at), best_ore,
 		1.0 - clampf(best / SENSE_HUM, 0.0, 1.0))
 	_draw_veins(near)
 

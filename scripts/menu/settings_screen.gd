@@ -211,6 +211,9 @@ func _game() -> Control:
 	var note := MenuUI.label("A small card the first time you meet something new: the first night, a tool too weak, the canyon.", 14, MenuUI.DIM)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(note)
+	var chime := _check("Ore chime (a soft ring when you dig near a new vein)", func(on: bool) -> void: Settings.set_value("game", "ore_chime", on))
+	box.add_child(chime)
+	_refreshers.append(func() -> void: chime.set_pressed_no_signal(Settings.ore_chime()))
 	_refreshers.append(func() -> void: hints.set_pressed_no_signal(Settings.hints()))
 	return box
 

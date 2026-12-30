@@ -19,6 +19,17 @@ const BASIN_SEED := 2027
 const MARGIN := 8.0
 const BASIN_BOTTOM := -36.0
 const BASIN_BEDROCK := -32.0
+## The ground's solid this many levels of detail out: with only the finest, wherever that hadn't come
+## (or never did: _follow) you saw ground and fell through it.
+const COLLISION_LODS := 3
+## The voxel viewer comes after you at this speed at most (m/s). Moved a long way at once (put back
+## after a fall, the cart, the debug menu), it left patches of the ground stuck at a coarser level for
+## good (Voxel Tools 1.7's octrees): "half generated" (playtest, 2026-12-30).
+static var viewer_speed := 60.0
+## Held waiting for ground this long (s) at most.
+const HOLD_MOST := 5.0
+var _held_for := 0.0
+var _starting := true  # (loading the world: held till the ground's there, however long)
 const FALL_CATCH_Y := -110.0  # (well below the canyon floor and its caves)
 ## Terrain3D's vertices more than this far in from the outline (m) are cut out (the hole).
 const HOLE_IN := 0.5
@@ -239,7 +250,7 @@ func _build() -> void:
 	t.lod_distance = 64.0  # (voxels: LOD0, with collision and digging, ~32 m round you)
 	t.view_distance = 1100  # (voxels: the whole basin from the village)
 	t.generate_collisions = true
-	t.collision_lod_count = 1
+	t.collision_lod_count = COLLISION_LODS
 	t.collision_layer = 1
 	t.collision_mask = 0
 	_tune(t)
@@ -283,8 +294,7 @@ func _place_player() -> void:
 	if _player == null:
 		_player = get_parent().get_node_or_null("Player") as Node3D
 	if _player:
-		_viewer.reparent(_player, false)
-		_viewer.position = Vector3.ZERO
+		_viewer.global_position = _player.global_position
 		_held = covers(_player.global_position)
 		if _held:
 			_player.process_mode = Node.PROCESS_MODE_DISABLED
@@ -301,8 +311,18 @@ func _bring_dog() -> void:
 ## the game put you there), you wait in the air until it is; fallen through, you're put back on top.
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
-	if _player == null or _held:
+	if _player == null:
 		return
+	_follow(delta)
+	if _held:
+		_held_for += delta
+		if _held_for > HOLD_MOST and not _starting:  # (it isn't coming: back to where there is some)
+			_held = false
+			_player.process_mode = Node.PROCESS_MODE_INHERIT
+			_player.call("put_back", 1.0)
+		return
+	_held_for = 0.0
+	_starting = false
 	if _gen and (_seam_next or Engine.get_physics_frames() % 30 == 7):
 		_grow_seams()
 	var p := _player.global_position
@@ -314,13 +334,29 @@ func _physics_process(delta: float) -> void:
 			Projects.changed.emit()  # (the frames go up on the board)
 	if not covers(p):
 		# fell through the ground (no collision yet): catch them below the old mine's deepest level
-		if p.y < FALL_CATCH_Y and edge(p.x, p.z) > HOLE_IN:
+		var deepest := FALL_CATCH_Y if Maps.current() == Maps.DEFAULT else bedrock_y - 4.0
+		if p.y < deepest and edge(p.x, p.z) > HOLE_IN:
+			if _player.call("put_back"):
+				return
 			_player.global_position = Vector3(p.x, height(p.x, p.z) + 1.0, p.z)
 			_player.set("velocity", Vector3.ZERO)
 			_player.reset_physics_interpolation()
 			_hold()
-	elif not _tool.is_area_editable(AABB((to_local(p) / voxel).floor() - Vector3(4, 6, 4), Vector3(8, 12, 8))):
+	elif not _tool.is_area_editable(AABB((to_local(p) / voxel).floor() - Vector3(4, 6, 4), Vector3(8, 12, 8))) or _not_solid_yet(p):
 		_hold()
+
+
+func _follow(delta: float) -> void:
+	_viewer.global_position = _viewer.global_position.move_toward(_player.global_position, viewer_speed * delta)
+
+
+## There's ground in the voxels just under you, but nothing solid: its collision is still being made
+## (you came faster than it, or it's behind after a lot of digging). You'd drop through what you see.
+func _not_solid_yet(p: Vector3) -> bool:
+	if _player.call("is_on_floor") or blocked(p + Vector3.UP * 0.5) or not (blocked(p + Vector3.DOWN * 0.7) or blocked(p + Vector3.DOWN * 0.2)):
+		return false
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.9, p + Vector3.DOWN * 1.8, 1)
+	return not preload("res://scripts/voxel_hill/voxel_hill.gd").ground_under(get_world_3d(), q)
 
 
 ## Crystals on the veins the cave cuts through: only round those veins (the hill's way, every voxel
@@ -362,7 +398,9 @@ func ground_ready(p: Vector3) -> bool:
 		return true  # (taken out of the basin while held: Terrain3D's ground)
 	if not _tool.is_area_editable(AABB((to_local(p) / voxel).floor() - Vector3(8, 16, 8), Vector3(16, 32, 16))):
 		return false
-	for top in [Vector3(p.x, height(p.x, p.z) + 4.0, p.z), p + Vector3.UP * 1.0]:
+	var over := height(p.x, p.z)
+	# (down in a tunnel the untouched top being solid says nothing of the floor under you)
+	for top in ([Vector3(p.x, over + 4.0, p.z)] if p.y > over - 2.0 else []) + [p + Vector3.UP * 1.0]:
 		var q := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 10.0, 1)
 		if preload("res://scripts/voxel_hill/voxel_hill.gd").ground_under(get_world_3d(), q):  # (not the player held there while it loads)
 			return true

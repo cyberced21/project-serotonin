@@ -38,6 +38,13 @@ static func place(c: Control, area: Rect2, fit_height := false) -> void:
 		c.offset_bottom = 0.0
 
 
+## A press of a mouse button, not a turn of the wheel (which is one too, to the engine: a list
+## scrolled to its end lets it through to what's behind).
+static func is_click(e: InputEvent) -> bool:
+	var b := e as InputEventMouseButton
+	return b != null and b.pressed and b.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]
+
+
 ## A vertical scroll area that takes the room it's given (for a panel's list that can outgrow it).
 static func scroll(content: Control) -> ScrollContainer:
 	var s := ScrollContainer.new()

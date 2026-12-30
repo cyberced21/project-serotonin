@@ -20,10 +20,19 @@ const DIRECT := 8.0
 const CLEARANCE := 0.3
 const CHECK_HEIGHT := 0.7
 const WORLD_LAYER := 1
+## way(): a straight leg is checked this far at a time (so it follows the ground), and no wetter
+## than this; round what's in the way on a grid this fine, looking at no more than this many cells.
+const SWEEP := 3.0
+const WADE := 0.4
+const CELL := 1.0
+const MAX_CELLS := 1500
+## The steepest a way round climbs (metres up a metre).
+const STEEP := 1.2
 
 var _astar := AStar2D.new()
 var _names: Array[StringName] = []
 var _terrain: Terrain3D
+var _water: GDScript
 
 
 var _ring: PackedVector2Array  # the walkway villagers stroll round the green by (its "stroll" line)
@@ -180,10 +189,130 @@ func route(from: Vector3, to: Vector3) -> PackedVector3Array:
 	return out
 
 
+## As route(), for someone who goes anywhere, not just about the village (Old Rowan showing you
+## round): straight there if nothing's in the way, else by the network, and round whatever still
+## stands in the way of a leg. If there's no way at all it ends as near as it gets, never inside
+## or through anything.
+func way(from: Vector3, to: Vector3) -> PackedVector3Array:
+	if open(from, to):
+		return PackedVector3Array([to])
+	var out := PackedVector3Array()
+	var at := from
+	for p in (route(from, to) if not _names.is_empty() else PackedVector3Array([to])):
+		if open(at, p):
+			out.append(p)
+		else:
+			var round_it := _around(at, p)
+			out.append_array(round_it)
+			if round_it.is_empty() or _flat(round_it[-1]).distance_to(_flat(p)) > 0.1:
+				return out
+		at = p
+	return out
+
+
+## is_clear() for a leg of any length, over hills and round water too deep to wade.
+func open(a: Vector3, b: Vector3) -> bool:
+	var n := maxi(1, ceili(_flat(a).distance_to(_flat(b)) / SWEEP))
+	var last := a
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / n)
+		if _too_wet(p) or not is_clear(last, p):
+			return false
+		last = p
+	return true
+
+
+func _too_wet(p: Vector3) -> bool:
+	# (loaded, not named: the tools that draw the walkways compile this before the autoloads exist)
+	if _water == null:
+		_water = load("res://scripts/water_body.gd")
+	return float(_water.call("depth_at", get_tree(), Vector3(p.x, _height(p), p.z))) > WADE and is_nan(Footbridge.deck_over(get_tree(), p))
+
+
+## Across a room, round what's in it.
+func across(from: Vector3, to: Vector3) -> PackedVector3Array:
+	return PackedVector3Array([to]) if is_clear(from, to) else _around(from, to, 0.35)
+
+
+## Round what's between `a` and `b`: A* over a grid from `a`, each step checked only when it's
+## taken up. Ends at `b`, or at the cell nearest it that can be got to.
+func _around(a: Vector3, b: Vector3, cell := CELL) -> PackedVector3Array:
+	var start := _flat(a)
+	var goal := _flat(b)
+	var came := {}  # cell -> the one before it
+	var cost := {Vector2i.ZERO: 0.0}
+	var line: Array = [[-start.distance_to(goal), Vector2i.ZERO, Vector2i.ZERO]]  # [-(cost + left), cell, from], the best last
+	var by_score := func(x: Array, y: Array) -> bool: return x[0] < y[0]
+	var best := Vector2i.ZERO
+	var best_left := start.distance_to(goal)
+	var arrived := false
+	while not line.is_empty() and came.size() < MAX_CELLS:
+		var e: Array = line.pop_back()
+		var c: Vector2i = e[1]
+		if came.has(c):
+			continue
+		var here := _cell(start, c, cell)
+		if c != Vector2i.ZERO:
+			var before := _cell(start, e[2], cell)
+			if absf(here.y - before.y) > STEEP * _flat(here).distance_to(_flat(before)) or not open(before, here):
+				continue
+		came[c] = e[2]
+		var left := _flat(here).distance_to(goal)
+		if left < best_left:
+			best_left = left
+			best = c
+		if left < cell * 1.5 and open(here, b):
+			best = c
+			arrived = true
+			break
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				var n := c + Vector2i(dx, dy)
+				if came.has(n):
+					continue
+				var so_far: float = cost[c] + Vector2(dx, dy).length() * cell
+				if so_far < float(cost.get(n, INF)):
+					cost[n] = so_far
+					var item := [-(so_far + (start + Vector2(n) * cell).distance_to(goal) * 1.2), n, c]
+					line.insert(line.bsearch_custom(item, by_score), item)
+	var cells := PackedVector3Array()
+	var at := best
+	while at != Vector2i.ZERO:
+		cells.append(_cell(start, at, cell))
+		at = came[at]
+	cells.reverse()
+	if arrived:
+		cells.append(b)
+	# straighten it: from each stop, on to the furthest one in the open
+	var out := PackedVector3Array()
+	var from := a
+	var i := 0
+	while i < cells.size():
+		var j := mini(i + 12, cells.size() - 1)
+		while j > i and not open(from, cells[j]):
+			j -= 1
+		out.append(cells[j])
+		from = cells[j]
+		i = j + 1
+	return out
+
+
+func _cell(start: Vector2, c: Vector2i, size: float) -> Vector3:
+	var p := start + Vector2(c) * size
+	return Vector3(p.x, _height(Vector3(p.x, 0.0, p.y)), p.y)
+
+
 ## A network point on the ground.
 func point(id: int) -> Vector3:
 	var p := _astar.get_point_position(id)
 	return Vector3(p.x, _height(Vector3(p.x, 0.0, p.y)), p.y)
+
+
+func points() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for id in _names.size():
+		out.append(point(id))
+	return out
 
 
 ## The point called `n`, on the ground.

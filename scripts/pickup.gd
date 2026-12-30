@@ -26,6 +26,9 @@ const ORE_CRYSTALS := preload("res://scripts/voxel_hill/ore_crystals.gd")
 const ORE_LOOKS: Dictionary[StringName, int] = {&"coal": 4, &"ore": 5, &"iron": 6, &"gold": 7, &"crystal": 8}
 const ORE_SCALE := 1.5
 
+## Not picked up in this long (s), it goes to you by itself, quietly.
+const LEFT_BEHIND := 45.0
+
 var item: StringName = &"wood"
 ## The skill that dropped it: its long-reach perk (Perks) widens magnet_radius.
 var skill: StringName = &""
@@ -117,6 +120,9 @@ func _physics_process(delta: float) -> void:
 			_magnet = true
 			freeze = true  # kinematic: we move it ourselves from here on
 			_vel = Vector3.UP * 2.0  # small hop before it zips over
+		elif _age > LEFT_BEHIND:
+			Inventory.add(item)  # (you went off and left it: it's yours all the same, and the world doesn't fill up)
+			queue_free()
 		return
 
 	var to_target := target - global_position

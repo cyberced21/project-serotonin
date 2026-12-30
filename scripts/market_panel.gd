@@ -153,7 +153,7 @@ func _build() -> void:
 	_shade.color = Color(0, 0, 0, 0.5)
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_shade.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+		if MenuUI.is_click(e):
 			close())
 	add_child(_shade)
 	var frame := PanelContainer.new()

@@ -113,6 +113,18 @@ func _build_road_bridges(pts: PackedVector2Array) -> void:
 				bridge.from = p
 			else:
 				bridge.to = p
+		if terrain and terrain.data:  # (up clear of a bank that rises between its ends)
+			var over := 0.0
+			var side := Vector3(-along.y, 0.0, along.x) * bridge.width * 0.5
+			for i in 21:
+				for s: float in [-1.0, 0.0, 1.0]:
+					var p := bridge.deck_at(i / 20.0) + side * s
+					var h: float = terrain.data.get_height(p)
+					if not is_nan(h):
+						over = maxf(over, h + 0.03 - p.y)
+			over = minf(over, 0.35)  # (a step you still walk up)
+			bridge.from.y += over
+			bridge.to.y += over
 		bridge.name = "Bridge_%s" % r["id"]
 		add_child(bridge)
 

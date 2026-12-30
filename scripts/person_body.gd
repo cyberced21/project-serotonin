@@ -42,6 +42,8 @@ var _meshes: Array[MeshInstance3D] = []
 var _held: Dictionary[StringName, MeshInstance3D] = {}
 var _extra: Array[StringName] = []
 var _hold_at := -1.0
+var _held_at := 0.0
+var _quick := 16.0
 var _shift := Vector3.ZERO
 var _blink_in := 2.0
 var _clock := randf() * 100.0
@@ -138,10 +140,15 @@ func walk(speed: float, gait := &"walk") -> void:
 
 
 ## Stops part way through `c` (`at`, 0..1), easing there: a cutscene leading each stroke.
-func hold(c: StringName, at: float) -> void:
-	if c != clip:
-		play(c, 0.0, 0.25)
-	_anim.speed_scale = 0.0
+## `quick`: how fast it gets there (INF: at once, for a scene that moves it along itself).
+func hold(c: StringName, at: float, quick := 16.0) -> void:
+	if c != clip or not _anim.is_playing():
+		play(c, 1.0, 0.25)
+		_held_at = 0.0
+	elif _hold_at < 0.0:
+		_held_at = _anim.current_animation_position
+	_anim.speed_scale = 1.0  # (it's put back every frame: at a standstill the last clip would never blend away)
+	_quick = quick
 	_shift = Vector3.ZERO  # (the scene has put them where they should be)
 	_hold_at = at * _library.get_animation(c).length
 
@@ -190,6 +197,18 @@ func eyes() -> Vector3:
 	return skeleton.global_transform * (skeleton.get_bone_global_pose(skeleton.find_bone("head")).origin + Vector3.UP * 0.1)
 
 
+## The far end of a thing in hand (the tongs' jaws, the hammer's head), or INF.
+func tool_tip(what: StringName) -> Vector3:
+	if not holding(what):
+		return Vector3.INF
+	var m := _held[what]
+	var box := m.get_aabb()
+	var long := box.get_longest_axis_index()
+	var tip := box.get_center()
+	tip[long] = box.end[long] if absf(box.end[long]) > absf(box.position[long]) else box.position[long]
+	return m.global_transform * tip
+
+
 func holding(what: StringName) -> bool:
 	return _held.has(what) and _held[what].visible
 
@@ -217,7 +236,8 @@ func _process(delta: float) -> void:
 	var model := get_parent() as Node3D
 	model.position = _shift if clip == &"sleep" else model.position.lerp(_shift, 1.0 - exp(-7.0 * delta))
 	if _hold_at >= 0.0:
-		_anim.seek(lerpf(_anim.current_animation_position, _hold_at, 1.0 - exp(-16.0 * delta)), true)
+		_held_at = _hold_at if is_inf(_quick) else lerpf(_held_at, _hold_at, 1.0 - exp(-_quick * delta))
+		_anim.seek(_held_at, true)
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or not skeleton.is_visible_in_tree() or cam.global_position.distance_to(skeleton.global_position) > FACE_RANGE:
 		return

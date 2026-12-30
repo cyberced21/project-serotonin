@@ -260,6 +260,25 @@ var _state := State.NORMAL
 var grapple: Grapple
 var _crouch := 0.0  # 0 = standing, 1 = fully crouched
 var _stand_probe := CapsuleShape3D.new()
+var _crouch_probe := CapsuleShape3D.new()
+## Ducking by yourself, at a low way on in a dug tunnel (_duck_in): this much longer (s).
+var _duck_left := 0.0
+const DUCK_TIME := 0.5
+## Where you've stood lately, clear of any rock, the newest last: back to there if you end up in the
+## rock or under the world (_keep_safe), or ask to be (unstick).
+var _stood: Array[Vector3] = []
+const STOOD_APART := 0.5
+const STOOD_KEPT := 60
+## In the rock this many ticks running: put back (one can be the ground still changing under a dig).
+var _in_rock := 0
+const IN_ROCK_TICKS := 3
+var _wedged := 0
+var _was_at := Vector3.INF
+const WEDGED_TICKS := 30
+## This far under the land (m), with no cave there: fallen through it.
+const FALLEN := 4.0
+var _unstuck_at := -100000  # (ms) when you last asked to be unstuck
+const UNSTICK_AGAIN_MS := 30000
 
 var _target: ResourceNode
 var _dig_rock: Node  # the voxel spike's VoxelRock under the crosshair (when no _target is)
@@ -373,6 +392,8 @@ func _ready() -> void:
 	_tool_rest = tool_pivot.position
 	_stand_probe.radius = body_shape.radius - 0.01
 	_stand_probe.height = STAND_HEIGHT
+	_crouch_probe.radius = body_shape.radius - 0.01
+	_crouch_probe.height = CROUCH_HEIGHT
 	tool_pivot.rotation.x = DEFAULT_SWING["rest"]
 	_grip_default = grip.transform
 	_grip_rest = grip.transform
@@ -481,7 +502,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var dy := -motion.relative.y if Settings.invert_y() else motion.relative.y
 		_pitch = clampf(_pitch - dy * sens, -limit, limit)
 		_look_delta += motion.relative
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif MenuUI.is_click(event) and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 
@@ -578,6 +599,7 @@ func _physics_process(delta: float) -> void:
 			grapple.tick(delta, camera.global_position, -camera.global_basis.z)
 		_move(delta)
 	_update_crouch(delta)
+	_keep_safe()
 
 	_cooldown -= delta
 	var was := _clock
@@ -687,7 +709,7 @@ func _move(delta: float) -> void:
 
 	var horizontal := Vector2(velocity.x, velocity.z)
 	var jumped := false
-	if _jump_buffer > 0.0 and _coyote > 0.0 and not _swinging and _can_stand():
+	if _jump_buffer > 0.0 and _coyote > 0.0 and not _swinging:  # (under a low roof too: a hop as far as it goes)
 		velocity.y = jump_velocity
 		_jump_buffer = 0.0
 		_coyote = 0.0
@@ -696,7 +718,10 @@ func _move(delta: float) -> void:
 		velocity.y *= jump_cut
 
 	# the stroll / jog / crouch-walk speed you're easing toward (yaw only; the head pitches)
-	var crouched := Input.is_action_pressed("crouch") or not _can_stand()
+	_duck_left = maxf(_duck_left - delta, 0.0)
+	if on_floor and input.y < -0.3 and _duck_left <= 0.0 and is_on_wall():
+		_duck_in(wish_dir)
+	var crouched := Input.is_action_pressed("crouch") or _duck_left > 0.0 or not _can_stand()
 	var jogging := Input.is_action_pressed("sprint") and input.y < 0.0 and not _swinging and not crouched
 	var speed := crouch_speed if crouched else (sprint_speed if jogging else walk_speed)
 	speed *= spearfishing.pace() if spearfishing.is_busy() else move_slow_while_swinging if _swinging else 1.0
@@ -816,7 +841,7 @@ func _on_land(fall_speed: float) -> void:
 
 ## Smoothly lowers the eye and shrinks the capsule while crouching.
 func _update_crouch(delta: float) -> void:
-	var want := 1.0 if (Input.is_action_pressed("crouch") or not _can_stand()) and _state != State.MANTLE and not swimming else 0.0
+	var want := 1.0 if (Input.is_action_pressed("crouch") or _duck_left > 0.0 or not _can_stand()) and (_state != State.MANTLE or _duck_left > 0.0) and not swimming else 0.0
 	_crouch = move_toward(_crouch, want, delta / crouch_transition)
 	var height := lerpf(STAND_HEIGHT, CROUCH_HEIGHT, _crouch)
 	body_shape.height = height
@@ -829,11 +854,113 @@ func _can_stand() -> bool:
 	return _fits(global_position)
 
 
-## True if a standing capsule fits with its feet at `at`.
-func _fits(at: Vector3) -> bool:
+## Pushing at rock with a way on under it, in dug ground: down you go (you stay down while the roof's
+## low, and stand again by yourself past it).
+func _duck_in(way: Vector3) -> void:
+	if Ground.voxels_at(global_position) == null or way.length() < 0.1:
+		return
+	var dir := Vector3(way.x, 0.0, way.z).normalized()
+	for on: float in [0.3, 0.5, 0.75]:
+		for up: float in [0.05, 0.2, step_height]:
+			for aside: float in [0.0, 0.2, -0.2]:  # (you needn't line it up to the hand)
+				var at := global_position + dir * on + dir.cross(Vector3.UP) * aside + Vector3.UP * up
+				if _fits(at, true):
+					if not _fits(at):
+						_duck_left = DUCK_TIME
+						return
+					break
+
+
+# --- never stuck ------------------------------------------------------------------------------
+
+## Remembers where you've stood, and puts you back there if you're inside the rock (a dug floor's
+## collision a moment behind the hole, a lump you were pushed into) or have dropped through the land.
+func _keep_safe() -> void:
+	if _state == State.MANTLE or swimming or seat:
+		return
+	var v := Ground.voxels_at(global_position)
+	var inside := v != null and Ground.blocked(global_position + Vector3.UP * CROUCH_HEIGHT * 0.5)
+	_in_rock = _in_rock + 1 if inside else 0
+	if _in_rock >= IN_ROCK_TICKS or _fell_out():
+		put_back()
+		return
+	# (wedged in a crack: falling, and going nowhere)
+	_wedged = _wedged + 1 if v and not is_on_floor() and velocity.y < -2.0 and global_position.distance_to(_was_at) < 0.004 else 0
+	_was_at = global_position
+	if _wedged > WEDGED_TICKS:
+		_wedged = 0
+		put_back(0.5)
+		return
+	if inside or not is_on_floor():
+		return
+	if _stood.is_empty() or _stood[-1].distance_to(global_position) > STOOD_APART:
+		_stood.append(global_position)
+		if _stood.size() > STOOD_KEPT:
+			_stood.remove_at(0)
+
+
+func _fell_out() -> bool:
+	if is_on_floor():
+		return false
+	var p := global_position
+	if Ground.voxels_at(p):
+		return false  # (in the rock or in the air: seen to above, and by the ground itself)
+	if VeiledHollow.contains(p):
+		return false
+	var land := Ground.untouched_height(p)
+	return not is_nan(land) and p.y < land - FALLEN or p.y < -90.0
+
+
+## Back to the last place you stood with room and a floor, at least `apart` m off; false with none.
+func put_back(apart := 0.0) -> bool:
+	_in_rock = 0
+	for i in range(_stood.size() - 1, -1, -1):
+		var at := _stood[i]
+		if at.distance_to(global_position) < apart or not _fits(at + Vector3.UP * 0.05, true) \
+				or Ground.blocked(at + Vector3.UP * CROUCH_HEIGHT * 0.5):
+			continue
+		if _down(get_world_3d().direct_space_state, at, at.y + 0.5, at.y - 1.0).is_empty():
+			continue  # (its floor's been dug away, or isn't loaded)
+		_stood.resize(i + 1)
+		_duck_left = 0.0 if _fits(at + Vector3.UP * 0.05) else DUCK_TIME
+		if _duck_left > 0.0:
+			_crouch = 1.0
+		grapple.cancel()
+		teleport(at + Vector3.UP * 0.05)
+		return true
+	_stood.clear()
+	return _to_the_top()
+
+
+## Up onto the untouched land over where you are.
+func _to_the_top() -> bool:
+	var land := Ground.untouched_height(global_position)
+	if is_nan(land):
+		return false
+	grapple.cancel()
+	teleport(Vector3(global_position.x, land + 1.0, global_position.z))
+	return true
+
+
+## Asked for (the pause menu's Get unstuck): a few steps back the way you came; asked again soon
+## after, up onto the land above.
+func unstick() -> void:
+	if cutscene or _state == State.MANTLE:
+		return
+	if seat:
+		stand()
+	var now := Time.get_ticks_msec()
+	if now - _unstuck_at < UNSTICK_AGAIN_MS or not put_back(2.5):
+		_stood.clear()
+		_to_the_top()
+	_unstuck_at = now
+
+
+## True if a standing (or `low`: crouching) capsule fits with its feet at `at`.
+func _fits(at: Vector3, low := false) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = _stand_probe
-	query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * (STAND_HEIGHT / 2.0 + 0.02))
+	query.shape = _crouch_probe if low else _stand_probe
+	query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * ((CROUCH_HEIGHT if low else STAND_HEIGHT) / 2.0 + 0.02))
 	query.collision_mask = WORLD_MASK
 	query.exclude = [get_rid()]
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
@@ -893,9 +1020,16 @@ func _try_mantle(max_height := mantle_max_height) -> bool:
 	# 2. a flat top past it, low enough: cast down a little way past the face, then further in
 	# (past a rounded lip), and want flat ground a hand further still (a shelf, not a rail)
 	var base: Vector3 = wall["position"]
+	# (dug ground: nothing over a tunnel's roof is a ledge)
+	var in_dug := Ground.voxels_at(feet) != null
+	var from_y := feet.y + max_height + 0.1
+	if in_dug:
+		var roof := space.intersect_ray(PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 0.5, Vector3(feet.x, from_y, feet.z), WORLD_MASK, [get_rid()]))
+		if not roof.is_empty():
+			from_y = roof["position"].y - 0.05
 	for past in [0.3, 0.6, 0.9]:
 		var probe: Vector3 = base + into * past
-		var top := _down(space, probe, feet.y + max_height + 0.1, feet.y + mantle_min_height)
+		var top := _down(space, probe, from_y, feet.y + mantle_min_height)
 		if top.is_empty() or top["normal"].y < 0.7:
 			continue
 		var shelf := _down(space, probe + into * 0.4, top["position"].y + 0.4, top["position"].y - 0.4)
@@ -903,6 +1037,15 @@ func _try_mantle(max_height := mantle_max_height) -> bool:
 			return false
 		var land: Vector3 = top["position"] + into * 0.15
 		if not _fits(land + Vector3.UP * 0.02):
+			# (no room to stand up there: in on hands and knees, if the way up's clear too)
+			var crest := Vector3(feet.x, land.y + 0.06, feet.z)
+			if not _fits(land + Vector3.UP * 0.06, true) or not _fits(crest, true) or Ground.voxels_at(land) == null:
+				return false
+			if not _clear_climb(feet, land):
+				return false
+			_duck_left = DUCK_TIME * 2.0
+			_crouch = 1.0
+		elif in_dug and not _clear_climb(feet, land):
 			return false
 		_mantle(land)
 		return true
@@ -912,6 +1055,21 @@ func _try_mantle(max_height := mantle_max_height) -> bool:
 func _down(space: PhysicsDirectSpaceState3D, at: Vector3, from_y: float, to_y: float) -> Dictionary:
 	return space.intersect_ray(PhysicsRayQueryParameters3D.create(
 		Vector3(at.x, from_y, at.z), Vector3(at.x, to_y, at.z), WORLD_MASK, [get_rid()]))
+
+
+## Whether the climb (straight up, then in: _mantle, which moves you through whatever's there) keeps
+## out of the rock in dug ground.
+func _clear_climb(feet: Vector3, land: Vector3) -> bool:
+	var crest := Vector3(feet.x, land.y + 0.05, feet.z)
+	for leg: Array in [[feet, crest], [crest, land + Vector3.UP * 0.05]]:
+		var n := maxi(ceili((leg[0] as Vector3).distance_to(leg[1]) / 0.15), 1)
+		for i in n + 1:
+			var p: Vector3 = (leg[0] as Vector3).lerp(leg[1], float(i) / n)
+			for h: float in [0.35, 0.65]:
+				var v := Ground.voxels_at(p)
+				if v and float(v.call("sdf_at", p + Vector3.UP * h)) < 0.1:  # (nor through a crack)
+					return false
+	return true
 
 
 ## Pull up (fast, then slower as you crest), then step forward onto the ledge.
@@ -977,11 +1135,12 @@ func _use_tool_model(slot: Node3D, model: PackedScene) -> void:
 
 
 ## Ray from the centre of the screen. Only the world, villagers and the dog, so debris and drops
-## don't block it.
+## don't block it (nor the dog, while you're swinging or have only just stopped).
 func _aim(length := reach) -> Dictionary:
+	var pets := PET_MASK if _cooldown < -4.0 and not _swinging and not Input.is_action_pressed("gather") else 0
 	var from := camera.global_position
 	var to := from - camera.global_basis.z * length
-	var query := PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK | NPC_MASK | PET_MASK, [get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK | NPC_MASK | pets, [get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 

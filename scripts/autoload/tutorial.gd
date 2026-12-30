@@ -62,9 +62,11 @@ const HINT_BOTTOM := 150.0
 const MAP_HINT_AFTER := 240.0
 ## The evening hint: this close before sunset (fraction of a day).
 const EVENING_BEFORE := 0.04
-## The elder (scripts/elder.gd: their look is there) turns up this far in front of you.
+## The elder (scripts/elder.gd: their look is there) turns up in sight and walks over to you: this far
+## off, on the village's paths; with none there, this near in front of you.
 const ELDER_SCRIPT := "res://scripts/elder.gd"
 const ELDER_AHEAD := 3.0
+const ELDER_FROM := Vector2(8.0, 18.0)
 
 ## The tour is running (the elder is about).
 var active := false
@@ -230,9 +232,26 @@ func _process(delta: float) -> void:
 	ahead = ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD
 	_elder = (load(ELDER_SCRIPT) as GDScript).new()
 	_elder.name = "Elder"
-	_elder.position = scene.to_local(player.global_position + ahead * ELDER_AHEAD)
-	_elder.rotation.y = atan2(-ahead.x, -ahead.z)  # (facing you)
+	var at := _elder_from(player.global_position, ahead)
+	var to_you := player.global_position - at
+	_elder.position = scene.to_local(at)
+	_elder.rotation.y = atan2(to_you.x, to_you.z)
 	scene.add_child(_elder)
+
+
+## Where the elder turns up: a spot on the paths you can see, as near straight ahead as there is.
+func _elder_from(you: Vector3, ahead: Vector3) -> Vector3:
+	var paths := get_tree().get_first_node_in_group("village_paths") as VillagePaths
+	var best := you + ahead * ELDER_AHEAD
+	var best_dot := 0.5
+	for p in (paths.points() if paths else PackedVector3Array()):
+		var to := Vector3(p.x - you.x, 0.0, p.z - you.z)
+		var d := to.length()
+		if d < ELDER_FROM.x or d > ELDER_FROM.y or to.dot(ahead) / d <= best_dot or not paths.open(p, you):
+			continue
+		best_dot = to.dot(ahead) / d
+		best = p
+	return best
 
 
 func _physics_process(_delta: float) -> void:

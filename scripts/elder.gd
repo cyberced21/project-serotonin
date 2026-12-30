@@ -1,7 +1,9 @@
 extends AnimatableBody3D
 ## The village elder who shows a new player round (Tutorial, plans/tutorial.md): Old Rowan the
 ## shepherd, a real body with a crook (PersonBody); the looks that weren't picked are toys, posed in
-## code. No building: spawned by Tutorial while the tour runs. Walks ahead to the
+## code. No building: spawned by Tutorial while the tour runs. Walks up to you, wherever you are,
+## and says hello; then leads the way, waiting when you fall behind, and comes to find you if you
+## wander right off. He goes by the village's paths and round things (VillagePaths.way), to the
 ## current step's spot (found in the scene at runtime: the nearest birch, copper rock, lake shore,
 ## smithy, noticeboard, market stall, home), waits there facing you and says the step's line when
 ## you come near. After the last step: goodnight, then off down the road and gone.
@@ -52,9 +54,26 @@ const STICK_COLOR := Color("6b4a2e")
 
 const NPC_LAYER := 1 << 6
 const WALK_SPEED := 3.0
-## Further than this from you, the elder hurries on ahead (so they're waiting when you get there).
-const HURRY_FROM := 25.0
 const HURRY_SPEED := 6.5
+## Coming to you: this near is there; hurrying from this far.
+const MEET := 2.8
+const HURRY_FROM := 7.0
+## A moment together after hello (for reading it), and after finding you again.
+const HELLO_TIME := 4.5
+const FOUND_TIME := 1.5
+const FOUND_LINE := "There you are! This way, when you're ready."
+## Leading: right behind him he steps out, further back he slows, past LEAD_WAIT he stops for you.
+const LEAD_NEAR := 4.0
+const LEAD_FAR := 9.0
+const LEAD_WAIT := 13.0
+const LEAD_FAST := 5.2
+## Further off than this for this long, he comes to find you; not again for a while after.
+const STRAYED := 30.0
+const STRAYED_TIME := 8.0
+const FIND_AGAIN := 60.0
+## His way is planned again when where he's going has moved this far, at most this often.
+const REPLAN := 2.0
+const REPLAN_EVERY := 0.7
 const ARRIVE := 0.4
 ## Come this close and the elder says the step's line (again, after you've been away a while).
 const TALK_RADIUS := 8.0
@@ -72,7 +91,18 @@ var target := Vector3.INF
 var leaving := false
 ## The current step's line has been said since arriving (and you haven't wandered off since).
 var said := false
+## On his way to you: at first, and whenever you've wandered off.
+var finding := true
+## Has said hello.
+var met := false
 
+var _route := PackedVector3Array()
+var _planned := Vector3.INF
+var _replan_in := 0.0
+var _stay := 0.0
+var _lost := 0.0
+var _found_ago := INF
+var _paths: VillagePaths
 var _parts: Dictionary[StringName, Node3D] = {}
 var _rest: Dictionary[StringName, Transform3D] = {}
 var _surfaces: Array[GeometryInstance3D] = []
@@ -167,6 +197,8 @@ func leave() -> void:
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.01 else Vector3.FORWARD
 	target = global_position + away * LEAVE_DISTANCE
+	finding = false
+	_stay = 0.0
 	_speed = 0.0
 	# (a moment for the goodbye before setting off)
 	set_physics_process(false)
@@ -261,7 +293,8 @@ func _nearest_gatherable(item: StringName) -> Node3D:
 	return best
 
 
-## A spot `gap` metres off `n`, on the side the elder's coming from.
+## A spot `gap` metres off `n`, on the side the elder's coming from, or as near that side as there's
+## room to stand with nothing between (not in the house behind a door).
 func _beside(n: Node3D, gap: float) -> Vector3:
 	if n == null:
 		return Vector3.INF
@@ -269,7 +302,28 @@ func _beside(n: Node3D, gap: float) -> Vector3:
 	var side := global_position - at
 	side.y = 0.0
 	side = side.normalized() if side.length() > 0.01 else Vector3.BACK
+	for turn in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.2, -2.2, PI]:
+		var p := at + side.rotated(Vector3.UP, turn) * gap
+		if _room_at(p, n):
+			return p
 	return at + side * gap
+
+
+func _room_at(p: Vector3, by: Node3D) -> bool:
+	var space := get_world_3d().direct_space_state
+	var feet := Vector3(p.x, _ground_height(p), p.z)
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.35
+	q.shape = ball
+	q.transform.origin = feet + Vector3.UP * 0.8
+	q.collision_mask = 1
+	if not space.intersect_shape(q, 1).is_empty():
+		return false
+	var to := Vector3(by.global_position.x, feet.y + 0.8, by.global_position.z)
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 0.8, to, 1))
+	return hit.is_empty() or by == hit["collider"] or by.is_ancestor_of(hit["collider"]) and not by.is_in_group("building") \
+			or (hit["position"] as Vector3).distance_to(to) < 0.6
 
 
 ## Whether anything swimming there can be taken with the spear or the rod you have now.
@@ -314,48 +368,124 @@ func _shore() -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	_phase += delta
+	_found_ago += delta
 	var player := _player()
-	var to_target := Vector3.ZERO
-	if target != Vector3.INF:
-		to_target = target - global_position
-		to_target.y = 0.0
-	var walking := to_target.length() > ARRIVE
+	var away := player.global_position.distance_to(global_position) if player else 0.0
+	if player and not leaving:
+		_mind_you(delta, away)
+	var goal := target
+	if finding and player:
+		goal = player.global_position
+	_stay = maxf(_stay - delta, 0.0)
+	_plan(goal, delta)
 	var want := 0.0
-	if walking:
-		var far := player != null and player.global_position.distance_to(global_position) > HURRY_FROM
-		want = HURRY_SPEED if far and not leaving else WALK_SPEED
+	if not _route.is_empty() and _stay <= 0.0:
+		want = _pace(away)
 	_speed = move_toward(_speed, want, delta * 6.0)
-	if walking:
-		var dir := to_target.normalized()
-		var stride := minf(_speed * delta, to_target.length())
-		var p := global_position + dir * stride
-		p.y = _ground_height(p)
-		global_position = p
-		_turn_to(atan2(dir.x, dir.z), delta, 6.0)
-		_walk_cycle += delta * (4.0 + _speed * 1.6)
+	if want > 0.0:
+		_step(delta)
 		_animate_walk()
 	else:
-		if leaving:
+		if leaving and _route.is_empty():
 			queue_free()
 			return
 		_animate_idle()
-		if player:
-			var d := player.global_position.distance_to(global_position)
-			if d < LOOK_RADIUS:
-				var to_p := player.global_position - global_position
-				_turn_to(atan2(to_p.x, to_p.z), delta, 4.0)
-			if d < TALK_RADIUS and not said and not _line.is_empty():
+		if player and (away < LOOK_RADIUS or want == 0.0 and not _route.is_empty()):
+			var to_p := player.global_position - global_position
+			_turn_to(atan2(to_p.x, to_p.z), delta, 4.0)
+		if player and met and _stay <= 0.0 and _route.is_empty():
+			if away < TALK_RADIUS and not said and not _line.is_empty():
 				said = true
 				say(_line)
 				if step == &"market" and not _stall_built():
 					_explain_left = EXPLAIN_TIME
-			elif d > AWAY_RADIUS:
+			elif away > AWAY_RADIUS:
 				said = false  # (said again when you come back)
 	if _explain_left > 0.0:
 		_explain_left -= delta
 		if _explain_left <= 0.0:
 			Tutorial.complete(&"market")
 	_apply_poses(delta)
+
+
+## Whether he's looking for you: till he's said hello, and when you've been far off a while.
+func _mind_you(delta: float, away: float) -> void:
+	if finding:
+		if away < MEET:
+			_found()
+		return
+	_lost = _lost + delta if away > STRAYED and _found_ago > FIND_AGAIN else 0.0
+	if _lost > STRAYED_TIME:
+		_lost = 0.0
+		finding = true
+
+
+func _found() -> void:
+	finding = false
+	_found_ago = 0.0
+	_planned = Vector3.INF
+	_route.clear()
+	if met or _line.is_empty():
+		_stay = FOUND_TIME
+		say(FOUND_LINE)
+	else:
+		_stay = HELLO_TIME
+		say(Tutorial.line(&"move"))
+		said = step == &"move"  # (that was its line)
+	met = true
+	if step == &"move":  # (he stays by you till you've had a walk about)
+		target = global_position
+
+
+## The way to `goal`, worked out again when that has moved.
+func _plan(goal: Vector3, delta: float) -> void:
+	_replan_in -= delta
+	if goal == Vector3.INF:
+		_route.clear()
+		return
+	if _planned != Vector3.INF and (_planned.distance_to(goal) < (REPLAN if finding else 0.1) or _replan_in > 0.0):
+		return
+	_planned = goal
+	_replan_in = REPLAN_EVERY
+	var there := Vector2(goal.x - global_position.x, goal.z - global_position.z).length() < ARRIVE
+	if _paths == null:
+		_paths = get_tree().get_first_node_in_group("village_paths") as VillagePaths
+	_route = PackedVector3Array() if there else _paths.way(global_position, goal) if _paths else PackedVector3Array([goal])
+
+
+## How fast he goes with you `away` metres off (0: he waits for you).
+func _pace(away: float) -> float:
+	if leaving:
+		return WALK_SPEED
+	if finding:
+		return HURRY_SPEED if away > HURRY_FROM else WALK_SPEED
+	var player := _player()
+	if player == null or player.global_position.distance_to(target) < global_position.distance_to(target):
+		return HURRY_SPEED if away > LEAD_NEAR else LEAD_FAST  # (you're ahead of him)
+	if away > LEAD_WAIT or (_speed <= 0.0 and away > LEAD_FAR):
+		return 0.0
+	return lerpf(LEAD_FAST, WALK_SPEED, clampf(inverse_lerp(LEAD_NEAR, LEAD_FAR, away), 0.0, 1.0))
+
+
+## A step along the way.
+func _step(delta: float) -> void:
+	var left := _speed * delta
+	while left > 0.0 and not _route.is_empty():
+		var to := Vector2(_route[0].x - global_position.x, _route[0].z - global_position.z)
+		var d := to.length()
+		if d <= maxf(left, 0.02):
+			global_position.x = _route[0].x
+			global_position.z = _route[0].z
+			_route.remove_at(0)
+			left -= d
+			continue
+		to /= d
+		global_position.x += to.x * left
+		global_position.z += to.y * left
+		_turn_to(atan2(to.x, to.y), delta, 6.0)
+		left = 0.0
+	global_position.y = _ground_height(global_position)
+	_walk_cycle += delta * (4.0 + _speed * 1.6)
 
 
 func _turn_to(yaw: float, delta: float, rate: float) -> void:

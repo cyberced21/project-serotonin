@@ -75,6 +75,9 @@ ADDED = {
 
 def set_yard(k, yard):
     """The working yard as old_town.YARDS has it: things and the spots beside them moved."""
+    if k in old_town.OWN_YARDS:
+        yard.update(old_town.OWN_YARDS[k])
+        return
     things, stations = old_town.YARDS.get(k, ({}, {}))
     for p in yard["props"]:
         if p[0] in things:
@@ -180,7 +183,8 @@ RIDGE_PATHS = [
     ("rim_walk_south", "The canyon rim walk", [(86, 214), (85, 244), (85, 280), (84, 310), (82, 350), (80, 380)]),
     ("rim_walk_north", "The canyon rim walk north", [(86, 214), (85, 184), (86, 152), (84, 126), (84, 108)]),
     # over the lake's outlet, round its east shore, the falls' east side and up Frostpeak's shoulder to the tarn, looking back to the pass
-    ("shoulder_path", "The path up to the tarn", [(150, 132), (166, 138), (183, 139), (200, 128), (211, 112), (212, 92), (207, 74), (198, 58), (180, 50), (164, 38),
+    ("shoulder_path", "The path up to the tarn", [(150, 132), (166, 138), (176, 141), (185, 144.5), (192.5, 144), (200, 138), (207, 124), (211, 112),  # (over the river below the lake's high bank)
+                                                (212, 92), (207, 74), (198, 58), (180, 50), (164, 38),
                                                 (148, 22), (130, 22), (116, 32), (112, 48)]),
 ]
 # a bench at each path's end, facing its view: (id, x, z, yaw: 0 faces south, -90 west)

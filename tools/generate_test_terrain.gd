@@ -1791,7 +1791,7 @@ func _read_scene() -> void:
 		var p := _global(wheel)
 		_report["mill_wheel"] = [p.x, p.z]
 	main.free()
-	for lane in (ROAD_LANES if _has_village else []):  # (the village's own)
+	for lane in (ROAD_LANES if _has_village and not Maps.old_town() else []):  # (Hearthvale's own: the old town's lanes are roads and walkways, and houses stand where these ran)
 		var pts: Array = []
 		for p in lane:
 			pts.append(_on_green(p))

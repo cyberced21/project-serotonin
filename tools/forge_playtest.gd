@@ -12,8 +12,9 @@ extends SceneTree
 
 const OUT := "user://forge_playtest"
 const SAVE := "user://forge_playtest_save.json"
-const SHOTS := [["1_breath", 0.9], ["2_blow1", 1.53], ["3_blow3", 3.36], ["4_quench", 4.55],
-	["5_reveal", 5.9], ["6_title", 7.0], ["7_handover", 8.1], ["8_after", 9.2]]
+## [name, at (s, by the scene's own clock)]
+const SHOTS := [["1_stoke", 0.95], ["2_turn", 1.7], ["2_raise", 2.38], ["2_blow1", 2.52], ["3_raise3", 4.18], ["3_blow3", 4.33],
+	["4_to_water", 5.05], ["4_quench", 5.62], ["5_reveal", 7.0], ["6_title", 8.2], ["7_handover", 9.4]]
 
 var tier := 1
 var tool := &"pickaxe"
@@ -74,13 +75,15 @@ func _run() -> void:
 	var cut = current_scene.find_children("*", "ForgeCutscene", true, false)
 	print("cutscene running: ", not cut.is_empty())
 	for s in SHOTS:
-		if skip and s[0] == "2_blow1":
+		if cut.is_empty() or not is_instance_valid(cut[0]):
+			break
+		if skip and s[0] == "2_raise":
 			var e := InputEventAction.new()
 			e.action = &"interact"
 			e.pressed = true
 			Input.parse_input_event(e)
 			print("pressed E to skip at %.2f s" % ((Time.get_ticks_msec() - start) / 1000.0))
-		while (Time.get_ticks_msec() - start) / 1000.0 < s[1] - (3.3 if skip and s[1] > 2.0 else 0.0):
+		while is_instance_valid(cut[0]) and float(cut[0].get("_t")) < s[1]:
 			await process_frame
 		_shot(s[0])
 	while not current_scene.find_children("*", "ForgeCutscene", true, false).is_empty():

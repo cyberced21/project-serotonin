@@ -1,10 +1,10 @@
 extends CanvasLayer
 ## Esc in a world pauses the game (the whole tree: day and night, fish, villagers, a falling tree
-## all hold) and opens this: Resume, Satchel, Skills, Settings, Controls, Save & Quit to Menu, Quit to
+## all hold) and opens this: Resume, Satchel, Skills, Settings, Controls, Get unstuck, Save & Quit to Menu, Quit to
 ## Desktop. K opens Skills and I the Satchel straight from play (and close them again).
 ## Esc again resumes. The upgrade panel and the debug menu take Esc first while they're open.
 ## Leaving takes a picture for the world's card (thumb.png) without the menus in it, then shows a
-## "Saved" toast that stays up over the main menu.
+## "Saved" toast that stays up over the main menu. In the playground nothing's kept: leaving just leaves.
 
 const THUMB_SIZE := Vector2i(320, 180)
 
@@ -16,6 +16,7 @@ var _controls: ControlsScreen
 var _skills: SkillsScreen
 var _satchel: SatchelScreen
 var _skills_button: Button
+var _quit_button: Button
 var _settings: SettingsScreen
 var _toast: Label
 var _busy := false
@@ -33,10 +34,11 @@ func is_open() -> bool:
 
 
 func open() -> void:
-	if is_open() or Worlds.current.is_empty():
+	if is_open() or not Worlds.playing():
 		return
 	get_tree().paused = true
-	_world_label.text = Worlds.current_meta.get("name", "")
+	_world_label.text = Worlds.visiting if Worlds.current.is_empty() else Worlds.current_meta.get("name", "")
+	_quit_button.text = "Quit to Menu" if Worlds.current.is_empty() else "Save & Quit to Menu"
 	_skills_button.text = "Skills  · a talent to choose" if Skills.talents.any_waiting() else "Skills"
 	_shade.visible = true
 	_show_panel()
@@ -50,6 +52,14 @@ func resume() -> void:
 	_hide_all()
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Stuck somewhere: back to where you last stood freely (again soon after: up onto the land).
+func _unstick() -> void:
+	resume()
+	var player := get_tree().get_first_node_in_group("player")
+	if player:
+		player.call("unstick")
 
 
 func _input(event: InputEvent) -> void:
@@ -67,7 +77,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			resume()
 		get_viewport().set_input_as_handled()
-	elif not Worlds.current.is_empty() and not _other_menu_open():
+	elif Worlds.playing() and not _other_menu_open():
 		open()
 		get_viewport().set_input_as_handled()
 
@@ -80,7 +90,7 @@ func _toggle_page(page: Control) -> void:
 			resume()
 			get_viewport().set_input_as_handled()
 		return
-	if Worlds.current.is_empty() or _other_menu_open():
+	if not Worlds.playing() or _other_menu_open():
 		return
 	var cards := get_tree().get_first_node_in_group("talent_cards") as TalentCards
 	if cards and cards.is_open():
@@ -135,6 +145,13 @@ func _save_and_quit(to_desktop: bool) -> void:
 		return
 	_busy = true
 	_hide_all()
+	if Worlds.current.is_empty():  # (the playground: no card to picture, nothing saved)
+		if to_desktop:
+			get_tree().quit()
+			return
+		Worlds.leave()
+		_busy = false
+		return
 	await _take_thumbnail()
 	if to_desktop:
 		SaveGame.save()
@@ -220,8 +237,10 @@ func _build() -> void:
 	_column.add_child(_skills_button)
 	_column.add_child(MenuUI.button("Settings", _show_settings, 24))
 	_column.add_child(MenuUI.button("Controls", _show_controls, 24))
+	_column.add_child(MenuUI.button("Get unstuck", _unstick, 24))
 	_column.add_child(MenuUI.spacer(4))
-	_column.add_child(MenuUI.button("Save & Quit to Menu", _save_and_quit.bind(false), 24))
+	_quit_button = MenuUI.button("Save & Quit to Menu", _save_and_quit.bind(false), 24)
+	_column.add_child(_quit_button)
 	_column.add_child(MenuUI.button("Quit to Desktop", _save_and_quit.bind(true), 24))
 
 	_controls = ControlsScreen.new()

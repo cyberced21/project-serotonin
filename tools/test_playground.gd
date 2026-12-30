@@ -2,7 +2,8 @@ extends SceneTree
 ## Checks the playground (plans/fundamentals.md): it loads quickly and lets you go on the ground at
 ## the start; every tool is at its best tier; the trees, rocks, steps, platforms and posts are there;
 ## the block digs; falling off the map puts you back; and starting over (F5) brings the block back
-## whole, since nothing is kept.
+## whole, since nothing is kept. Then Esc pauses, and Quit to Menu goes back to the main menu with
+## none of the playground's tools or grapple left on you.
 ##   godot --headless --path . -s res://tools/test_playground.gd -- --save-root=user://tmp
 ## (No game class names: an -s script compiles before the autoloads exist.)
 
@@ -76,7 +77,46 @@ func _run() -> void:
 		await _hold_till_ground(Vector3(9.0, 0.2, -16.0))
 		await _settle(30)
 		_check(pg.call("material_at", spot) >= 0, "starting over brings the block back whole")
+	await _leave()
 	_finish()
+
+
+## Esc: the pause menu, Esc again: back to play; Esc and Quit to Menu: the main menu.
+func _leave() -> void:
+	var pause := root.get_node("PauseMenu")
+	var worlds := root.get_node("Worlds")
+	var tools := root.get_node("Tools")
+	await _esc()
+	_check(pause.call("is_open") and paused, "Esc pauses the playground")
+	await _esc()
+	_check(not pause.call("is_open") and not paused, "Esc again resumes")
+	await _esc()
+	var quit_button: Button = pause.get("_quit_button")
+	_check(quit_button.text == "Quit to Menu", "the button doesn't promise a save (%s)" % quit_button.text)
+	quit_button.pressed.emit()
+	for i in 10:
+		await process_frame
+	_check(current_scene != null and current_scene.scene_file_path == "res://scenes/menu/main_menu.tscn", "Quit to Menu goes to the main menu")
+	_check(not paused and not pause.call("is_open"), "unpaused, the pause menu closed")
+	_check(not worlds.call("playing"), "nothing is being played")
+	_check(root.get_node("SaveGame").get("path") == "", "the playground's save file is let go")
+	var plain := true
+	for t: StringName in tools.get("LADDER"):
+		plain = plain and int(tools.call("tier", t)) < int(tools.call("max_tier", t))
+	_check(plain, "the best tools stay behind")
+	_check(not load("res://scripts/grapple.gd").get("enabled"), "so does the grappling hook")
+	await _esc()
+	_check(not pause.call("is_open"), "Esc does nothing on the main menu")
+
+
+func _esc() -> void:
+	for down in [true, false]:
+		var e := InputEventAction.new()
+		e.action = &"ui_cancel"
+		e.pressed = down
+		Input.parse_input_event(e)
+		await process_frame
+		await process_frame
 
 
 func _load_scene() -> void:

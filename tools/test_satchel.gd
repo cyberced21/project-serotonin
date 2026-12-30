@@ -163,6 +163,9 @@ func _check_tracked() -> void:
 	await process_frame
 	var cost: Dictionary = target["cost"]
 	_check(strip.call("pin_count") == mini(cost.size() + 1, 5), "tracking pins its needs, and the hand pin stays")
+	var words: String = strip.call("quest_text")
+	_check(words.contains(String(target["title"])) and words.contains(String(target["blurb"])) and words.contains("noticeboard"),
+			"the card says what it's for and where to pay")
 	var first := _pin_text(strip, 0)
 	_check(first.contains("/ %d" % int(cost.values()[0])), "a need reads have / need (%s)" % first)
 	for item in cost:
@@ -170,12 +173,13 @@ func _check_tracked() -> void:
 	_check(projects.call("pay", target["id"]), "paying for it")
 	await process_frame
 	_check(satchel.get("tracked") == &"" and strip.call("pin_count") == 1, "paying clears the tracked pins")
+	_check(strip.call("quest_text") == "", "...and its card")
 	satchel.call("set_pinned", &"stone", false)
 
 
 func _pin_text(strip: Node, i: int) -> String:
-	var pins: Node = strip.get("_pins")
-	return (pins.get_child(i).get_child(1) as Label).text
+	var rows: Array = strip.get("_needs").get_children() + strip.get("_pins").get_children()
+	return (rows[i].get_child(1) as Label).text
 
 
 func _check(ok: bool, what: String) -> void:

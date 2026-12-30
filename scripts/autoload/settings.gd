@@ -10,7 +10,7 @@ extends Node
 ##   audio     volume per bus: Master, Effects, Ambience, Movement, Music (0..1)
 ##   controls  mouse sensitivity (× the player's own), invert Y, field of view, camera motion
 ##             (how much of the camera kicks, shakes and speed widening to keep, 0..1)
-##   game      first-time hints (Tutorial's one-time cards)
+##   game      first-time hints (Tutorial's one-time cards), the ore chime (VoxelHill: a vein near where you dig)
 
 signal changed
 
@@ -27,7 +27,7 @@ const DEFAULTS := {
 			"vsync": true, "max_fps": 0, "grain": true},
 	"audio": {"Master": 1.0, "Effects": 1.0, "Ambience": 1.0, "Movement": 1.0, "Music": 1.0},
 	"controls": {"sensitivity": 1.0, "invert_y": false, "fov": 75.0, "camera_motion": 1.0},
-	"game": {"hints": true},
+	"game": {"hints": true, "ore_chime": true},
 }
 
 ## False: changes aren't written to settings.cfg (tools).
@@ -70,6 +70,10 @@ func reset_section(section: String) -> void:
 # --- read by the game --------------------------------------------------------------------------
 
 ## First-time hint cards on (Tutorial).
+func ore_chime() -> bool:
+	return bool(get_value("game", "ore_chime"))
+
+
 func hints() -> bool:
 	return bool(get_value("game", "hints"))
 

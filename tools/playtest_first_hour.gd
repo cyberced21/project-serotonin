@@ -16,7 +16,7 @@ extends SceneTree
 
 const READ := 4.0  # a line of the elder's (s)
 const MENU := 8.0  # opening a panel, reading it, choosing (s)
-const CUTSCENE := 8.6  # Greta forging (ForgeCutscene.END_AT)
+const CUTSCENE := 10.0  # Greta forging (ForgeCutscene.END_AT)
 const FALLEN := -38.0
 const RELOAD := 60.0
 const JOG_FROM := 6.0  # Shift for anything further than this (m)

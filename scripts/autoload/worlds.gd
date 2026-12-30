@@ -31,6 +31,9 @@ var root := DEFAULT_ROOT
 ## The world being played ("" in the menu), and its meta.
 var current := ""
 var current_meta: Dictionary = {}
+## The name of the place being played that isn't a world, so nothing of it is kept (the playground
+## sets it while it's up), or "". The pause menu works there too.
+var visiting := ""
 ## True when the command line names a world: the menu skips its backdrop (it'd be gone next frame).
 var skip_menu := false
 ## True from enter() until its loading screen starts to fade: you're not in the world yet.
@@ -210,9 +213,14 @@ func play_fresh(show_around := false) -> void:
 	play(CLASSIC, show_around)
 
 
+## Whether there's something to pause and leave: a world, or a place that keeps nothing.
+func playing() -> bool:
+	return not current.is_empty() or not visiting.is_empty()
+
+
 ## Saves, lets go of the world and changes to `scene` (the main menu by default).
 func leave(scene := MENU_SCENE) -> void:
-	if current.is_empty():
+	if not playing():
 		get_tree().change_scene_to_file(scene)
 		return
 	SaveGame.save()

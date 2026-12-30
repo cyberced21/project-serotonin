@@ -3,6 +3,8 @@ extends AnimatableBody3D
 ## Your dog (plans/dog.md). Like the villagers, no rig and no navmesh: the model is separate parts
 ## (Body, Head, Jaw, EarL/R, Tail, LegFL/FR/BL/BR: tools/blender/make_village.py dog()) posed in
 ## code, easing toward target poses, and he walks in straight lines over the ground.
+## Go under rock in ground you dig (a tunnel, a cave) and he waits outside for you, where the sky last
+## was over you: in there he was only in the way (playtest, 2026-12-30).
 ## He follows you at a relaxed distance, off to one side (never in front of what you're hitting),
 ## trots ahead of you along roads and paths, sits when you stop, lies down while you gather, and
 ## now and then sniffs about while you stand still. Fall more than CATCH_UP behind and he pops in
@@ -123,6 +125,17 @@ var _terrain: Terrain3D
 ## Ground made of voxels (the voxel test hill, plans/voxel-world.md): he walks on its floors, in
 ## tunnels too, and doesn't walk into its rock. Its floor_near(p) and blocked(p).
 const VOXEL_CATCH_UP_Y := 2.5
+## In the canyon he keeps this much further off (times): you've a pickaxe going.
+const VOXEL_ROOM := 1.7
+## Rock within this far over your head: you're under it. Looked at every so often (s). He waits this
+## far (m) or more back from where you went in.
+const ROOF := 9.0
+const ROOF_EVERY := 0.2
+const MOUTH := 3.0
+var _waiting := false
+var _open_at := Vector3.INF  # the last open place you were
+var _open_before := Vector3.INF  # and the one MOUTH before it
+var _roof_in := 0.0
 var _parts: Dictionary[StringName, Node3D] = {}
 var _rest: Dictionary[StringName, Transform3D] = {}
 var _targets: Dictionary[StringName, Transform3D] = {}
@@ -356,7 +369,7 @@ func _build_lantern(model: Node3D) -> void:
 ## Whether he has the lantern now: yours, lit, you not holding it up (or only just let go), him
 ## near you and not a stray.
 func carrying() -> bool:
-	return not stray and _leaving == Vector3.INF and Lamps.has_lantern and Lamps.lantern_lit 			and _retake <= 0.0 and _player != null and _flat(_player.global_position - global_position) < CARRY_RANGE
+	return not stray and not _waiting and _leaving == Vector3.INF and Lamps.has_lantern and Lamps.lantern_lit 			and _retake <= 0.0 and _player != null and _flat(_player.global_position - global_position) < CARRY_RANGE
 
 
 func _lantern_tick(delta: float) -> void:
@@ -430,6 +443,8 @@ func _think(delta: float) -> void:
 		return
 	if _swim_watch(delta, pp):
 		return
+	if _wait_outside(delta, pp):
+		return
 	var rod: Node = _player.get("rodfishing")
 	var lure: Node3D = rod.get("lure") if rod else null
 	_watch = lure.global_position if rod and rod.call("is_busy") and is_instance_valid(lure) else Vector3.INF
@@ -444,6 +459,7 @@ func _think(delta: float) -> void:
 		return
 	var look := _look_dir()
 	var right := Vector3(-look.z, 0.0, look.x)
+	var room := VOXEL_ROOM if Ground.voxels_at(pp) else 1.0
 	if moving:
 		var dir := vel.normalized()
 		_sniff_at = Vector3.INF
@@ -452,9 +468,9 @@ func _think(delta: float) -> void:
 		elif _on_road(pp) and _flat(global_position - pp) < FOLLOW_DIST * 3.0:
 			_goal = pp + dir * AHEAD + Vector3(-dir.z, 0.0, dir.x) * _side * 0.6
 		else:
-			_goal = pp - dir * FOLLOW_DIST + Vector3(-dir.z, 0.0, dir.x) * _side * SIDE
+			_goal = pp - dir * FOLLOW_DIST * room + Vector3(-dir.z, 0.0, dir.x) * _side * SIDE
 	elif _busy > 0.0:  # out to the side of what you're hitting, a little behind
-		_goal = pp + right * _side * GATHER_SIDE - look * 0.8
+		_goal = pp + right * _side * GATHER_SIDE * room - look * 0.8 * room * room
 	elif DayNight.is_night() and _still > DOZE_AFTER:  # at your feet, dozing (no sniffing about)
 		_goal = pp + right * _side * AT_FEET - look * 0.3
 		_sniff_at = Vector3.INF
@@ -485,6 +501,55 @@ func _think(delta: float) -> void:
 		_sleeping = DayNight.is_night() and _busy <= 0.0
 	elif _still > SIT_AFTER or _busy > 0.0:
 		state = State.SIT
+
+
+## You're under rock: he goes and sits where you went in, till you're out again. True while he does.
+func _wait_outside(delta: float, pp: Vector3) -> bool:
+	_roof_in -= delta
+	if _roof_in <= 0.0:
+		_roof_in = ROOF_EVERY
+		var was := _waiting
+		_waiting = _under_rock(pp)
+		if not _waiting and (_open_at == Vector3.INF or _flat(pp - _open_at) > MOUTH):
+			_open_before = _open_at if _open_at != Vector3.INF and _flat(pp - _open_at) < MOUTH * 4.0 else pp
+			_open_at = pp
+		if _waiting and not was:
+			_still = 0.0
+			_sniff_at = Vector3.INF
+			_hint_at = Vector3.INF
+			_chase = null
+	if not _waiting:
+		return false
+	_goal = _open_before if _open_before != Vector3.INF else global_position
+	if _under_rock(_goal):
+		_goal = global_position
+	if _flat(_goal - global_position) > CATCH_UP:  # (he'd been left well behind: he's there already)
+		var g := _ground_or_nan(_goal)
+		if not is_nan(g):
+			global_position = Vector3(_goal.x, g, _goal.z)
+			reset_physics_interpolation()
+	_waited += delta
+	if _flat(_goal - global_position) > ARRIVE * (1.0 if state == State.FOLLOW else 2.2):
+		state = State.FOLLOW
+		_waited = 0.0
+	else:
+		state = State.LIE if _waited > 20.0 else State.SIT
+	return true
+
+
+var _waited := 0.0
+
+
+func _under_rock(p: Vector3) -> bool:
+	var v := Ground.voxels_at(p)
+	if v == null:
+		return false
+	var y := 2.0
+	while y < ROOF:
+		if int(v.call("material_at", p + Vector3.UP * y)) >= 0:
+			return true
+		y += 0.5
+	return false
 
 
 ## Night in the village with a kennel: off to bed in its doorway; by day, still there until you

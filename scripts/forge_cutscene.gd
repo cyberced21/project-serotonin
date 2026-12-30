@@ -1,23 +1,43 @@
 class_name ForgeCutscene
 extends Node
 ## The forge moment (plans/tool-progression.md T12): Greta forging the tool you just paid for, in
-## first person, about 8 s. A timeline of beats (_at), so a second E can skip to the reveal:
+## first person, about 10 s. A timeline of beats (_at), so a second E can skip to the reveal:
 ##   1. the village holds its breath: ambience ducks, the screen darkens round the forge, which
-##      flares (embers, a light), and the view eases to the anvil
-##   2. three blows, each heavier: sparks, a ring off the buildings, a growing (gentle) shake
-##   3. the quench: a huge hiss, steam, everything white for a beat
-##   4. the reveal: the tool in a shaft of light in its tier's colour, its name in big letters
-##   5. into your hands: it rises into the viewmodel with a glint; villagers nearby cheer
+##      flares (embers, a light) as Greta stokes it; you step up to the anvil
+##   2. she turns round with the iron glowing in her tongs: three blows, each heavier: sparks, a ring
+##      off the buildings, a growing (gentle) shake
+##   3. the quench: over to the trough and in with it, a huge hiss, steam, everything white for a beat
+##   4. the reveal: the tool in a shaft of light in its tier's colour, its name in big letters, Greta
+##      behind it, her hand held out
+##   5. into your hands: it rises into the viewmodel with a glint; she and villagers nearby cheer
+## Greta's a real body (PersonBody): the scene moves her clips along itself (_swing), so the hammer
+## lands on the beat. (A toy is posed in place, as it was.)
 ## It escalates by tier: copper is the plain version; iron adds a thunder roll and the town
 ## hall's bell; crystal is the finale (the sky darkens, a violet beam rises over the village,
 ## every villager cheers, the bell rings out twice).
 ## The first biting hit with the new tool then lands oversized (first_swing, from ResourceNode).
 
 const SOUND_DIR := "res://audio/forge/"
-const REVEAL_AT := 4.9
-const HANDOVER_AT := 7.6
-const END_AT := 8.6
-const BLOWS: Array[float] = [1.5, 2.4, 3.3]
+const REVEAL_AT := 6.1
+const HANDOVER_AT := 8.8
+const END_AT := 10.0
+const BLOWS: Array[float] = [2.5, 3.4, 4.3]
+## From the fire to the anvil; to the trough, and in.
+const TURN_AT := 1.3
+const TURN_TIME := 0.55
+const TO_WATER_AT := 4.75
+const TO_WATER_TIME := 0.5
+const QUENCH_AT := 5.55
+## Her swing: up over this long, landing on the beat (the hammer clip: up by .55, hangs to .64, down at .76).
+const LIFT := 0.62
+const DROP := 0.1
+## How far from the anvil's middle she stands to strike it, from the hearth's and the water's to reach
+## in; where you stand to watch (from the anvil: across it from her, and to the side), in the old town.
+const TO_ANVIL := 0.75
+const TO_HEARTH := 1.05
+const TO_WATER := 1.0
+const WATCH := Vector2(1.7, 0.45)
+const BESIDE := 0.7
 ## How big the tool shows at the reveal, 0.75 m in front of the eye.
 const REVEAL_SCALE := 1.4
 ## The tier's colour: copper warm, iron cold steel, crystal violet (index = tool tier).
@@ -33,6 +53,11 @@ var _t := 0.0
 var _events: Array = []  # [time, Callable], sorted
 var _skipped := false
 var _greta: Villager
+var _body: PersonBody  # hers (null: a toy)
+var _side := Vector3.BACK  # from the anvil toward where she stands to strike it
+var _move := {}  # her step across the smithy: {from, to, face, t, time}
+var _blow_i := -1  # the blow she's swinging for (-1: none)
+var _in_tongs := false
 var _player: Node3D
 var _anvil := Vector3.ZERO
 var _hearth := Vector3.ZERO
@@ -109,6 +134,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_act(delta)
 	while not _events.is_empty() and _events[0][0] <= _t:
 		var e: Array = _events.pop_front()
 		(e[1] as Callable).call()
@@ -131,12 +157,14 @@ func _at(time: float, f: Callable) -> void:
 
 
 func _plan() -> void:
+	_at(TURN_AT, _to_anvil)
 	for i in BLOWS.size():
-		_at(BLOWS[i] - 0.45, _raise_hammer)
+		_at(BLOWS[i] - LIFT, _raise_hammer.bind(i))
 		_at(BLOWS[i], _blow.bind(i))
-	_at(3.9, _lift_blank)
-	_at(4.25, _quench_it)
-	_at(4.55, _look_up)
+	_at(TO_WATER_AT, _to_water)
+	_at(QUENCH_AT - 0.3, _lift_blank)
+	_at(QUENCH_AT, _quench_it)
+	_at(REVEAL_AT - 0.35, _look_up)
 	_at(REVEAL_AT, _reveal)
 	_at(HANDOVER_AT, _handover)
 	_at(END_AT, _end)
@@ -145,23 +173,37 @@ func _plan() -> void:
 		_at(REVEAL_AT + 0.1, Juice.shake.bind(1.0))
 		_at(REVEAL_AT + 1.3, _sound.bind("bell", -3.0))
 	if tier >= 3:  # crystal: the beam, and the bell again
-		_at(3.6, _raise_beam)
+		_at(BLOWS[2] + 0.3, _raise_beam)
 		_at(REVEAL_AT + 2.4, _sound.bind("bell", -5.0, 1.0))
 	_events.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 
 
 func _begin() -> void:
 	_player.call("set_cutscene", true)
+	Tutorial.hold_cards = true
 	_greta.scripted = true
-	var from := _player.global_position
-	var across := _anvil - from
-	across.y = 0.0
-	var mark := _anvil + across.normalized() * 0.7
-	mark.y = _greta.building.global_position.y  # (the smithy's floor, not the top of the anvil)
-	_greta.script_place(mark, _anvil)
-	_greta.script_pose(&"ArmL", -0.8, -0.1)
-	_greta.script_pose(&"ArmR", -0.9, 0.05)
-	_player.call("face_point", _anvil + Vector3.UP * 0.15, 1.1)
+	_greta.hush()
+	if _body:
+		var fire := _by(_hearth, TO_HEARTH, _anvil - _hearth)
+		_greta.script_place(fire, _floor(_hearth))
+		_body.look(0.0, 0.0)
+		_body.talking = false
+		_body.joy = 0.0
+		_body.play(&"stoke", 1.3, 0.2)
+		_blank.visible = false
+	else:
+		_greta.script_place(_by(_anvil, 0.7, _side), _floor(_anvil))
+		_greta.script_pose(&"ArmL", -0.8, -0.1)
+		_greta.script_pose(&"ArmR", -0.9, 0.05)
+	if _greta.building.def.in_town:  # step up to it, clear of the wall and the anvil
+		var watch := _floor(_anvil) - _side * WATCH.x + _side.cross(Vector3.UP) * WATCH.y
+		watch.y = maxf(watch.y, _floor(_anvil).y) + 0.02
+		_player.set("velocity", Vector3.ZERO)
+		create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(_player, "global_position", watch, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var eye := (_player.get("camera") as Camera3D).global_position - _player.global_position
+		_face_from(watch + eye, _anvil.lerp(_hearth, 0.3) + Vector3.UP * 0.3, 1.1)
+	else:
+		_player.call("face_point", _anvil + Vector3.UP * 0.15, 1.1)
 	_hud = get_tree().current_scene.get_node_or_null("HUD") as CanvasLayer
 	if _hud:
 		_hud.visible = false
@@ -169,7 +211,7 @@ func _begin() -> void:
 	t.tween_property(Biome, "ambience_duck", 0.12, 0.8)
 	t.tween_property(Music, "duck", 0.15, 0.8)
 	t.tween_method(_set_vignette, 0.0, 1.0, 0.9)
-	t.tween_property(_forge_light, "light_energy", 7.0, 0.6).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	t.tween_property(_forge_light, "light_energy", 4.0, 0.6).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	if tier >= 3:
 		t.tween_property(_sky, "color:a", 0.5, 2.5)
 	_embers.emitting = true
@@ -178,31 +220,118 @@ func _begin() -> void:
 	_sound("drone", -6.0)
 
 
-func _raise_hammer() -> void:
+## The view turns to `point` as it'll be seen from `eye` (you're on your way there).
+func _face_from(eye: Vector3, point: Vector3, time: float) -> void:
+	_player.call("face_point", (_player.get("camera") as Camera3D).global_position + (point - eye), time)
+
+
+## `p` on the smithy's floor.
+func _floor(p: Vector3) -> Vector3:
+	return Vector3(p.x, _greta.building.global_position.y, p.z)
+
+
+## On the floor, `gap` from `p` toward `way`.
+func _by(p: Vector3, gap: float, way: Vector3) -> Vector3:
+	return _floor(p) + Vector3(way.x, 0.0, way.z).normalized() * gap
+
+
+## Greta steps over to `to` in `time` s, turning to face `toward`.
+func _step_to(to: Vector3, toward: Vector3, time: float) -> void:
+	_move = {"from": _greta.global_position, "to": to, "yaw": _greta.global_rotation.y,
+			"face": atan2(toward.x - to.x, toward.z - to.z), "t": 0.0, "time": time}
+	_body.walk(_greta.global_position.distance_to(to) / time)
+
+
+## Her part, every frame: stepping across, and each swing timed to land on its beat.
+func _act(delta: float) -> void:
+	if _body == null:
+		return
+	if not _move.is_empty():
+		_move["t"] = minf(float(_move["t"]) + delta / float(_move["time"]), 1.0)
+		var k := smoothstep(0.0, 1.0, float(_move["t"]))
+		var at: Vector3 = (_move["from"] as Vector3).lerp(_move["to"], k)
+		var yaw := lerp_angle(float(_move["yaw"]), float(_move["face"]), k)
+		_greta.script_place(at, at + Vector3(sin(yaw), 0.0, cos(yaw)))
+		if float(_move["t"]) >= 1.0:
+			_move = {}
+			if _t < BLOWS[-1]:
+				_body.hold(&"hammer", 0.0)
+	if _blow_i >= 0:
+		_body.hold(&"hammer", _swing(_t - BLOWS[_blow_i]), INF)
+	if _in_tongs and _blank.visible:
+		var tip := _body.tool_tip(&"tongs")
+		if tip != Vector3.INF:
+			_blank.global_position = tip
+
+
+## Where in the hammer clip she is, `t` s from the blow landing.
+static func _swing(t: float) -> float:
+	if t < -DROP:
+		return 0.62 * clampf((t + LIFT) / (LIFT - DROP), 0.0, 1.0)
+	if t < 0.0:
+		return lerpf(0.64, 0.76, (t + DROP) / DROP)
+	return minf(0.76 + t * 0.8, 0.99)  # (the bounce, and at rest on the iron)
+
+
+## Round from the fire with the iron in her tongs.
+func _to_anvil() -> void:
+	if _body == null:
+		return
+	_step_to(_by(_anvil, TO_ANVIL, _side), _floor(_anvil), TURN_TIME)
+	_body.also_hold([&"tongs"] as Array[StringName])
+	_blank.visible = true
+	_in_tongs = true
+	_sparks(_hearth, 25, 2.0)
+	_sound("flare", -9.0, 1.3)
+
+
+func _to_water() -> void:
+	if _body == null:
+		return
+	_blow_i = -1
+	_in_tongs = true
+	_step_to(_by(_quench, TO_WATER, _anvil - _quench), _floor(_quench), TO_WATER_TIME)
+	_body.also_hold([&"tongs"] as Array[StringName])
+
+
+func _raise_hammer(i: int) -> void:
+	if _body:
+		_blow_i = i
+		_in_tongs = false
+		_blank.global_position = _anvil + Vector3.UP * 0.1
+		return
 	_greta.script_pose(&"ArmR", -2.3, 0.05)
 	_greta.script_pose(&"Body", 0.05)
 
 
 func _blow(i: int) -> void:
 	var heavy := float(i) / (BLOWS.size() - 1)  # 0, 0.5, 1
-	_greta.script_pose(&"ArmR", -0.85, 0.05)
-	_greta.script_pose(&"Body", -0.12)
+	if _body == null:
+		_greta.script_pose(&"ArmR", -0.85, 0.05)
+		_greta.script_pose(&"Body", -0.12)
 	_sound("blow_%d" % (i + 1), -1.0 + 2.0 * heavy)
 	Juice.shake(0.6 + 0.5 * i)
 	_sparks(_blank.global_position, 30 + 25 * i, 3.0 + 1.5 * i)
-	_forge_light.light_energy = 14.0 + 4.0 * i
+	_forge_light.light_energy = 7.0 + 2.0 * i
+	create_tween().tween_property(_forge_light, "light_energy", 4.0, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var mat := _blank.material_override as StandardMaterial3D
 	mat.emission_energy_multiplier = 3.0 + 2.0 * i
 
 
 func _lift_blank() -> void:
-	_greta.script_pose(&"ArmR", -1.3, 0.3)
+	if _body:
+		_move = {}
+		_body.play(&"dunk", 1.9, 0.15)
+		_in_tongs = false
+	else:
+		_greta.script_pose(&"ArmR", -1.3, 0.3)
 	var t := create_tween()
 	t.tween_property(_blank, "global_position", _quench + Vector3.UP * 0.25, 0.3).set_trans(Tween.TRANS_SINE)
 
 
 func _quench_it() -> void:
-	_greta.script_pose(&"ArmR", -0.5, 0.3)
+	if _body == null:
+		_greta.script_pose(&"ArmR", -0.5, 0.3)
 	create_tween().tween_property(_blank, "global_position", _quench - Vector3.UP * 0.05, 0.12)
 	_sound("hiss", 0.0)
 	_steam(_quench)
@@ -214,6 +343,22 @@ func _quench_it() -> void:
 func _look_up() -> void:
 	var cam := (_player.get("camera") as Camera3D)
 	_player.call("face_point", cam.global_position + _level_forward() * 3.0, 0.3)
+	if _body:
+		_present()
+
+
+## Greta behind the anvil again, facing you, her hand held out: here, it's yours.
+func _present() -> void:
+	_move = {}
+	_blow_i = -1
+	_in_tongs = false
+	# (a step to the side: the tool's held up in the middle of the view)
+	_greta.script_place(_by(_anvil, TO_ANVIL, _side) + _side.cross(Vector3.UP) * BESIDE, _floor(_player.global_position))
+	_body.also_hold([] as Array[StringName])
+	_body.play(&"offer", 1.0, 0.0)
+	_body.joy = 1.0
+	var to := _greta.global_basis.inverse() * ((_player.get("camera") as Camera3D).global_position - _body.eyes())
+	_body.look(0.0, clampf(-atan2(to.y, Vector2(to.x, to.z).length()), -0.3, 0.3))
 
 
 func _level_forward() -> Vector3:
@@ -224,8 +369,11 @@ func _level_forward() -> Vector3:
 
 func _reveal() -> void:
 	_blank.visible = false
-	_greta.script_pose(&"ArmR", -0.9, 0.05)
-	_greta.script_pose(&"Body", 0.0)
+	if _body:
+		_present()  # (skipped here, she may be anywhere)
+	else:
+		_greta.script_pose(&"ArmR", -0.9, 0.05)
+		_greta.script_pose(&"Body", 0.0)
 	var color := tier_color(tier)
 	var cam := (_player.get("camera") as Camera3D)
 	var at := cam.global_position + _level_forward() * 0.75 + Vector3.DOWN * 0.05
@@ -289,6 +437,7 @@ func _handover() -> void:
 
 func _end() -> void:
 	_player.call("set_cutscene", false)
+	Tutorial.hold_cards = false
 	_greta.scripted = false
 	if _hud:
 		_hud.visible = true
@@ -314,6 +463,8 @@ func _skip() -> void:
 # --- the beats' pieces ----------------------------------------------------------------------
 
 func _cheers() -> void:
+	if _body:
+		_body.play(&"cheer")
 	PopupText.spawn(get_tree().current_scene, _greta.global_position + Vector3.UP * 2.3,
 		GRETA_LINES[randi() % GRETA_LINES.size()], Color("ffd27a"), 12)
 	var lines := LINES.duplicate()
@@ -482,11 +633,22 @@ static func _soft_dot() -> Texture2D:
 func _find_spots() -> void:
 	var b := _greta.building
 	var anvil := _visible_mesh(b, "AnvilTop", "")
-	_anvil = anvil.global_position if anvil else _greta.global_position + _greta.global_basis.z * 0.8 + Vector3.UP * 0.75
+	_anvil = _middle(anvil) if anvil else _greta.global_position + _greta.global_basis.z * 0.8 + Vector3.UP * 0.75
 	var hearth := _visible_mesh(b, "Forge", "Crystal")
-	_hearth = hearth.global_position if hearth else _anvil + Vector3(0, 0.3, 0)
+	_hearth = _middle(hearth) if hearth else _anvil + Vector3(0, 0.3, 0)
 	var water := _visible_mesh(b, "Water", "")  # (the trough, or the stone forge's barrel)
-	_quench = water.global_position if water else _anvil + _greta.global_basis.x * 0.9 - Vector3.UP * 0.3
+	_quench = _middle(water) if water else _anvil + _greta.global_basis.x * 0.9 - Vector3.UP * 0.3
+	_body = _greta.get("_body")
+	_side = _hearth - _anvil
+	_side.y = 0.0
+	if not b.def.in_town or _side.length() < 0.8:  # (no room between: across the anvil from you)
+		_side = _anvil - _player.global_position
+		_side.y = 0.0
+	_side = _side.normalized() if _side.length() > 0.01 else Vector3.BACK
+
+
+static func _middle(m: MeshInstance3D) -> Vector3:
+	return m.global_transform * m.get_aabb().get_center()
 
 
 static func _visible_mesh(root: Node, contains: String, excludes: String) -> MeshInstance3D:

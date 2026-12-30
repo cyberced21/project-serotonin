@@ -31,8 +31,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get("GODOT", r"E:\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe")
 USER_DATA = os.path.join(os.environ.get("APPDATA", ""), "Godot", "app_userdata", "Project serotonin")
 SAVE_ROOT = {"test_worlds": "user://test_worlds"}
-VALLEY = {"test_valley", "test_airborne", "test_forest_life", "test_tutorial", "test_world_flow", "test_lake_weeds", "test_loading_screen", "test_town_buildings", "test_town_fixtures", "test_town_crowd", "test_first_hour", "test_bell", "test_festival", "test_festival_night", "test_rowan_walk", "test_after_festival", "test_way_through"}  # (the tests of the valley's own things; the rest run on Hearthvale)
+VALLEY = {"test_valley", "test_airborne", "test_forest_life", "test_tutorial", "test_world_flow", "test_lake_weeds", "test_loading_screen", "test_town_buildings", "test_town_fixtures", "test_town_crowd", "test_first_hour", "test_bell", "test_festival", "test_festival_night", "test_rowan_walk", "test_after_festival", "test_way_through", "test_smithy", "test_lanes_clear", "test_quarry_solid"}  # (the tests of the valley's own things; the rest run on Hearthvale)
 TOO = {"test_paths", "test_day", "test_visits", "test_interiors"}  # (these run on both: the village is a different one there; "paths@valley" by name)
+PACED = {"test_quarry_solid"}  # (the clock's pace always: the voxels' threads keep up with it, not with a fixed step)
 TIMEOUT = 900
 TIMINGS = os.path.join(USER_DATA, "test_run", "timings.json")
 RESULT = re.compile(r"^(test_\w+): (.*)$|all passed|\d+ FAILED")
@@ -46,7 +47,7 @@ def run(name: str) -> tuple[str, float, bool, str]:
     full = name
     name, _, there = name.partition("@")
     root = SAVE_ROOT.get(name, f"user://test_run/{full}")
-    pace = [] if REAL_TIME else ["--fixed-fps", "60", "--audio-driver", "Dummy"]
+    pace = ["--audio-driver", "Dummy"] if name in PACED else [] if REAL_TIME else ["--fixed-fps", "60", "--audio-driver", "Dummy"]
     cmd = [GODOT, "--headless", *pace, "--path", ROOT, "-s", f"res://tools/{name}.gd", "--", f"--save-root={root}", *(["--fresh-hill"] if name.startswith("test_voxel_hill") or name == "test_dig_talents" else [] if name.startswith("test_voxel") else ["--classic-mine"]), *(["--map=valley"] if there or name in VALLEY else ["--map=hearthvale"]), *EXTRA]
     start = time.monotonic()
     try:

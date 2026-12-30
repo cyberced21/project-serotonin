@@ -118,6 +118,19 @@ func _run() -> void:
 	hill.call("dig", _hit(near, Vector3.UP, near + Vector3.UP * 2.0))
 	var ring: float = hill.get("last_ring")
 	_check(ring > 0.3, "rock struck a metre from a vein rings (%.2f, %s)" % [ring, ORE_NAMES.get(hill.get("last_ring_ore"), "-")])
+	_check(hill.get("last_chimed"), "...and chimes, as you come on it")
+	hill.call("_ring", near + Vector3(0.2, 0.0, 0.2), 1)
+	_check(not hill.get("last_chimed") and float(hill.get("last_ring")) > 0.0, "...once: not on the next swing at it")
+	(hill.get("_heard") as Array).clear()
+	hill.call("_ring", near, 5)
+	_check(not hill.get("last_chimed"), "...nor on striking the ore itself")
+	(hill.get("_heard") as Array).clear()
+	var settings := root.get_node("Settings")
+	settings.set("persist", false)
+	settings.call("set_value", "game", "ore_chime", false)
+	hill.call("_ring", near, 1)
+	_check(not hill.get("last_chimed"), "...and not at all with the setting off")
+	settings.call("set_value", "game", "ore_chime", true)
 	hill.call("dig", _hit(far, Vector3.UP, far + Vector3.UP * 2.0))
 	_check(float(hill.get("last_ring")) == 0.0, "far from every vein it doesn't")
 
@@ -166,9 +179,8 @@ func _run() -> void:
 	var pp := player.global_position
 	var dp := dog.global_position
 	print("in the chamber: you at %s, the dog at %s" % [pp, dp])
-	_check(dp.distance_to(pp) < 7.0, "the dog followed you into the cave (%.1f m away)" % dp.distance_to(pp))
+	_check(bool(dog.get("_waiting")) and dp.distance_to(mouth) < 14.0, "the dog waits outside the cave, by its mouth (%.1f m from it)" % dp.distance_to(mouth))
 	_check(not hill.call("blocked", dp + Vector3.UP * 0.35), "and he isn't in the rock")
-	_check(dp.y < pp.y + 1.5, "he walks on the cave's floor, not the hill's top")
 
 	# lamps: on the floor, on a wall, on the roof
 	var floor_hit := _ray(pp + Vector3.UP * 0.5, Vector3.DOWN, 4.0)

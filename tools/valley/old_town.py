@@ -139,12 +139,18 @@ BOX = {
 YARDS = {
     "town_hall": ({}, {"TEND": [-1.1, 11.1, -116]}),  # (at the noticeboard, before it, a little to its side)
     "tavern": ({"table_large": [4.4, 7.6, 0]}, {"WIPE": [4.4, 8.9, 180]}),
-    "smithy": ({"anvil_log": [10.8, -2.3, 0]}, {"HAMMER": [10.8, -1.1, 180]}),
     "woodcutter": ({"chopping_log": [6.0, 7.2, 0], "woodpile": [6.6, -7.6, 0], "workbench": [3.6, -8.4, 0], "axe": [7.2, 8.0, 0]},
                    {"CHOP": [6.0, 8.4, 180], "TEND": [6.6, -5.9, 180], "SAW": [3.6, -7.1, 180]}),
     # the jetty across the quay; the fish cleaned and hung beside the house
     "fisher": ({"jetty_deck": [0.6, 14.6, 90], "gutting_table": [5.6, 3.6, 90], "fish_rack": [7.0, 5.2, 0]},
                {"FISH": [0.6, 16.0, 0], "SORT": [7.0, 3.6, -90], "HANG": [7.0, 6.15, 180]}),
+}
+
+# ...and a yard of its own, whole. Greta works indoors, open to the lane: one forge, the one that's mended
+# and bettered (the anvil, the hearth, the barrel or trough, the grindstone: oldtown_buildings.smithy).
+OWN_YARDS = {
+    "smithy": {"props": [["metal_crate", [8.4, -6.6], 17.19, True]],
+               "stations": [[[0.5, -0.47], 0.0, "HAMMER", 1], [[0.0, -1.15], 180.0, "STOKE", 1], [[-0.85, 0.9], -90.0, "DUNK", 1], [[1.2, 1.25], 90.0, "GRIND", 3]]},
 }
 
 # --- on the square (the green's frame: metres from its middle, and which way it faces) --------------

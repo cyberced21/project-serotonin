@@ -666,7 +666,7 @@ func _pick_spot() -> Marker3D:
 				free.append(m)
 		return free.pick_random() if not free.is_empty() else (stations[0] if _target == null else _target)
 	var options: Array[Marker3D] = []
-	var work_m := building.work_spot()
+	var work_m := _work_place()  # (their yard if they have one: the house's own old spots face nothing now)
 	for m in [work_m, work_m, work_m, building.spot("Door"), building.spot("Bench"), building.spot("Square")]:
 		if m and m != _target and not _taken(m):
 			options.append(m)
@@ -979,6 +979,19 @@ func _route_to(to: Vector3) -> PackedVector3Array:
 		var out := PackedVector3Array([doorway.global_position, door.global_position])  # coming out
 		out.append_array(_paths.route(door.global_position, to) if _paths else PackedVector3Array([to]))
 		return out
+	if _paths and building.def.in_town and doorway == null and door:  # (open to the lane, no door: the smithy)
+		var goes_in := building.inside(to)
+		var comes_out := building.inside(global_position)
+		if goes_in and (comes_out or global_position.distance_to(door.global_position) < 3.0):
+			return _paths.across(global_position, to)
+		if goes_in:
+			var way := _paths.route(global_position, door.global_position)
+			way.append_array(_paths.across(door.global_position, to))
+			return way
+		if comes_out:
+			var out := _paths.across(global_position, door.global_position)
+			out.append_array(_paths.route(door.global_position, to))
+			return out
 	if _paths:
 		return _paths.route(global_position, to)
 	return PackedVector3Array([to])

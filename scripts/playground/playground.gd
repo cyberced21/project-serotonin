@@ -18,6 +18,7 @@ extends "res://scripts/voxel_hill/voxel_hill.gd"
 ## over), shown on a sign by the start. Or --dig-style=N on the command line.
 ##
 ## Every tool at its best tier, and the grappling hook. F5 starts it over; fall off the map and you're put back.
+## Esc pauses, as in a world: Quit to Menu is there.
 ##   godot --path . res://scenes/playground/playground.tscn
 ## (Or Playground on the main menu, in debug builds.)
 
@@ -96,6 +97,7 @@ func _enter_tree() -> void:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 	SaveGame.use_file(folder.path_join("save.json"))
+	Worlds.visiting = "Playground"
 
 
 func _ready() -> void:
@@ -109,7 +111,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	GatherSkill.on = false  # (a prototype: the valley plays as before)
+	GatherSkill.on = false  # (prototypes: the valley plays as before)
+	Grapple.enabled = false
+	Worlds.visiting = ""
 
 
 func _make_generator() -> Object:
